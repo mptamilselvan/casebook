@@ -10,7 +10,7 @@
             </div>
             <h2 class="text-center text-xl font-bold text-gray-900">Delete this case?</h2>
             <p class="mt-3 text-center text-sm font-semibold text-gray-800">{{ $active->title }}</p>
-            <p class="mt-2 text-center text-sm text-gray-500">Documents, events, and files for this case will be removed.</p>
+            <p class="mt-2 text-center text-sm text-gray-500">This case will be removed from your lists.</p>
         </div>
         <div class="grid grid-cols-2 gap-3 bg-gray-50 px-7 py-5">
             <button type="button" @click="deleteCaseOpen = false" class="rounded-xl border border-gray-200 bg-white py-3 text-sm font-semibold text-gray-700">Cancel</button>
@@ -106,10 +106,19 @@
                 <p class="text-sm text-red-500 mb-4">{{ $errors->first() }}</p>
             @endif
             <div x-show="modalStep === 1" class="space-y-5">
-                <input type="hidden" name="state" :value="state">
-                <input type="hidden" name="district" :value="district">
-                <input type="hidden" name="area" :value="area">
+                <input type="hidden" name="state" :value="courtType === 'supreme' ? '' : state">
+                <input type="hidden" name="district" :value="courtType === 'supreme' ? '' : district">
+                <input type="hidden" name="area" :value="courtType === 'supreme' ? '' : area">
                 <input type="hidden" name="court" :value="courtValue()">
+                <div>
+                    <label for="new-case-court-type" class="block text-xs font-semibold text-gray-500 mb-1">Court type</label>
+                    <select id="new-case-court-type" name="court_type" x-model="courtType" @change="applyCourtType()" class="{{ $inputClass }}">
+                        <option value="">Select court type</option>
+                        @foreach (\App\Support\Casebook::COURT_TYPES as $value => $label)
+                            <option value="{{ $value }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <div>
                     <label for="new-case-type" class="block text-xs font-semibold text-gray-500 mb-1">Case type</label>
                     <select id="new-case-type" name="case_type_id" x-model="caseTypeId" class="{{ $inputClass }}">
@@ -119,6 +128,11 @@
                         @endforeach
                     </select>
                 </div>
+                <div x-show="courtType === 'supreme'" x-cloak>
+                    <label class="block text-xs font-semibold text-gray-500 mb-1">Court</label>
+                    <input type="text" readonly value="{{ \App\Support\Casebook::SUPREME_COURT }}" class="{{ $inputClass }}">
+                </div>
+                <div x-show="courtType !== 'supreme'" class="space-y-5">
                 <div class="relative" @click.outside.capture="stateMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) stateMenu = false">
                     <label for="new-case-state" class="block text-xs font-semibold text-gray-500 mb-1">State</label>
                     <input id="new-case-state" type="text" x-model="stateQuery" @focus="stateMenu = true; districtMenu = false; areaMenu = false; courtMenu = false" @input="stateMenu = true; if (stateQuery !== state) { state = ''; selectState(); districtQuery = ''; areaQuery = ''; courtQuery = ''; }" placeholder="Search state" autocomplete="off" class="{{ $inputClass }}">
@@ -162,14 +176,6 @@
                         <input id="new-case-court-other" type="text" x-ref="newCourt" x-model="courtOther" placeholder="Enter the court name" class="{{ $inputClass }}">
                     </div>
                 </div>
-                <div>
-                    <label for="new-case-court-type" class="block text-xs font-semibold text-gray-500 mb-1">Court type</label>
-                    <select id="new-case-court-type" name="court_type" x-model="courtType" class="{{ $inputClass }}">
-                        <option value="">Select court type</option>
-                        @foreach (\App\Support\Casebook::COURT_TYPES as $value => $label)
-                            <option value="{{ $value }}">{{ $label }}</option>
-                        @endforeach
-                    </select>
                 </div>
                 <button type="button" @click="if (caseTypeId !== '' && courtType !== '' && courtValue().trim() !== '') modalStep = 2" :disabled="caseTypeId === '' || courtType === '' || courtValue().trim() === ''" class="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold disabled:opacity-50">Next Details <x-icon name="chevron-right" class="w-4 h-4 inline" /></button>
             </div>
@@ -196,6 +202,10 @@
                 <div>
                     <label for="new-case-hearing" class="block text-xs font-semibold text-gray-500 mb-1">Next hearing date</label>
                     <input id="new-case-hearing" type="date" name="next_hearing" value="{{ old('next_hearing') }}" class="{{ $inputClass }}">
+                </div>
+                <div>
+                    <label for="new-case-phone" class="block text-xs font-semibold text-gray-500 mb-1">Client phone number</label>
+                    <input id="new-case-phone" type="tel" name="client_phone" value="{{ old('client_phone') }}" inputmode="tel" maxlength="20" placeholder="Client phone number" class="{{ $inputClass }}">
                 </div>
                 <div class="bg-white dark:bg-[#1A1C23] p-4 rounded-xl border border-gray-200 dark:border-[#262833]">
                     <div class="space-y-3">

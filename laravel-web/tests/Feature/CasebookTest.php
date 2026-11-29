@@ -35,7 +35,9 @@ class CasebookTest extends TestCase
 
     public function test_casebook_page_loads(): void
     {
-        $this->get('/')->assertOk()->assertSee('Case Book')->assertSee('New Case')->assertSee('id="new-case-hearing"', false);
+        $this->get('/')->assertOk()->assertSee('Case Book')->assertSee('New Case')->assertSee('id="new-case-hearing"', false)
+            ->assertSee('id="new-case-phone"', false)
+            ->assertSeeInOrder(['id="new-case-court-type"', 'id="new-case-type"', 'id="new-case-state"'], false);
     }
 
     public function test_advocate_can_create_a_case_with_parties(): void
@@ -49,6 +51,7 @@ class CasebookTest extends TestCase
             'court' => 'Madras High Court',
             'case_type_id' => $type->id,
             'court_type' => 'high',
+            'client_phone' => '9876543210',
             'case_number' => 'O.S. 10',
             'case_year' => '2026',
             'next_hearing' => '2026-12-01',
@@ -78,6 +81,7 @@ class CasebookTest extends TestCase
         $this->assertSame('2026-12-01', $case->next_hearing->toDateString());
         $this->assertSame($type->id, $case->case_type_id);
         $this->assertSame('high', $case->court_type);
+        $this->assertSame('9876543210', $case->client_phone);
         $this->assertSame(15, CaseType::query()->count());
         $this->assertDatabaseCount('case_parties', 2);
         $this->assertSame(['Ramesh Kumar'], $case->fresh()->counsel);
@@ -102,6 +106,29 @@ class CasebookTest extends TestCase
         $this->get(route('cases.index', ['filter' => 'District court']))
             ->assertOk()
             ->assertDontSee('O.S. 10/2026');
+    }
+
+    public function test_a_supreme_court_case_skips_location(): void
+    {
+        $response = $this->post(route('cases.store'), [
+            'court_type' => 'supreme',
+            'client_phone' => '9000000000',
+            'case_number' => 'SLP 1',
+            'case_year' => '2026',
+            'party1_role' => 'Petitioner',
+            'party2_role' => 'Respondent',
+        ]);
+
+        $case = CourtCase::query()->where('title', 'SLP 1/2026')->first();
+
+        $response->assertRedirect();
+        $this->assertNotNull($case);
+        $this->assertSame('supreme', $case->court_type);
+        $this->assertSame(Casebook::SUPREME_COURT, $case->court);
+        $this->assertNull($case->state);
+        $this->assertNull($case->district);
+        $this->assertNull($case->area);
+        $this->assertSame('9000000000', $case->client_phone);
     }
 
     public function test_a_new_case_opens_on_its_own_page(): void
@@ -237,6 +264,7 @@ class CasebookTest extends TestCase
             'party1_role' => 'Petitioner',
             'party2_role' => 'Respondent',
             'side1' => ['Lakshmi'],
+            'side1_phone' => ['9876500000'],
             'side2' => [''],
             'tab' => 'Parties',
             'case' => $case->id,
@@ -246,7 +274,10 @@ class CasebookTest extends TestCase
             'case' => $case->id,
         ]));
 
-        $this->assertSame('Lakshmi', $case->caseParties()->where('side', 1)->value('name'));
+        $party = $case->caseParties()->where('side', 1)->first();
+        $this->assertSame('Lakshmi', $party->name);
+        $this->assertSame('9876500000', $party->phone);
+        $this->assertNull($case->caseParties()->where('side', 2)->value('phone'));
     }
 
     public function test_priority_is_saved_and_delete_stays_on_the_case(): void
@@ -279,6 +310,7 @@ class CasebookTest extends TestCase
 
         $this->get('/?case='.$case->id)
             ->assertOk()
+            ->assertSee('Settings')
             ->assertSee('Delete this case?')
             ->assertDontSee('Delete this case and its files?');
 
@@ -286,6 +318,10 @@ class CasebookTest extends TestCase
         $this->putJson('/api/cases/'.$case->id.'/priority', ['priority' => 'low'])
             ->assertOk()
             ->assertJsonPath('priority', 'low');
+
+        $this->deleteJson('/api/cases/'.$case->id)->assertOk();
+        $this->assertSoftDeleted('cases', ['id' => $case->id]);
+        $this->get(route('cases.index'))->assertDontSee('O.S. 3/2026');
     }
 
     public function test_starred_cases_and_future_hearings_open_on_their_lists(): void
@@ -336,8 +372,8 @@ class CasebookTest extends TestCase
             ->assertOk()
             ->assertSee('Tomorrow hearing')
             ->assertDontSee('Future hearing')
-            ->assertSee('>Today<', false)
-            ->assertSee('>Tomorrow<', false);
+            ->assertSee('>Today (0)<', false)
+            ->assertSee('>Tomorrow (1)<', false);
 
         CourtCase::query()->create([
             'user_id' => $this->user->id,
@@ -347,7 +383,7 @@ class CasebookTest extends TestCase
 
         $this->get(route('cases.index', ['filter' => 'Unscheduled']))
             ->assertOk()
-            ->assertSee('>Unscheduled<', false)
+            ->assertSee('>Unscheduled (3)<', false)
             ->assertSee('Past hearing')
             ->assertSee('Starred hearing')
             ->assertSee('Open hearing')
@@ -506,5 +542,45 @@ class CasebookTest extends TestCase
             [$elder->id],
             $case->viewers()->pluck('users.id')->map(fn ($id) => (int) $id)->all(),
         );
+    }
+
+    public function test_each_case_tab_shows_its_count_and_pages_the_list(): void
+    {
+        foreach (range(1, 11) as $number) {
+            $case = CourtCase::query()->create([
+                'user_id' => $this->user->id,
+                'title' => sprintf('Paged %02d', $number),
+                'court' => 'Madras High Court',
+                'court_type' => 'district',
+            ]);
+            $case->forceFill(['updated_at' => now()->addSeconds($number)])->save();
+        }
+
+        $this->get(route('cases.index', ['filter' => 'All']))
+            ->assertOk()
+            ->assertSee('All (11)')
+            ->assertSee('District court (11)')
+            ->assertSee('High court (0)')
+            ->assertSee('Paged 11')
+            ->assertSee('Paged 02')
+            ->assertDontSee('Paged 01')
+            ->assertSee('1 of 2')
+            ->assertSee('Next');
+
+        $this->get(route('cases.index', ['filter' => 'All', 'page' => 2]))
+            ->assertOk()
+            ->assertSee('Paged 01')
+            ->assertDontSee('Paged 11')
+            ->assertSee('2 of 2')
+            ->assertSee('Previous');
+
+        Sanctum::actingAs($this->user);
+        $this->getJson('/api/casebook?filter=District%20court&page=2')
+            ->assertOk()
+            ->assertJsonPath('page', 2)
+            ->assertJsonPath('last_page', 2)
+            ->assertJsonPath('total', 11)
+            ->assertJsonCount(1, 'cases')
+            ->assertJsonPath('counts.All', 11);
     }
 }

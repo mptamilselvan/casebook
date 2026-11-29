@@ -152,9 +152,7 @@ class _CasebookPageState extends State<CasebookPage> {
         onCases: () => setState(() => screen = _Screen.list),
         onCalendar: () {
           setState(() => screen = _Screen.calendar);
-          if (state.filter != 'All' && state.filter != 'All Cases') {
-            _run(state.setFilter('All'));
-          }
+          _run(state.loadCalendar());
         },
       ),
       body: SafeArea(
@@ -168,6 +166,7 @@ class _CasebookPageState extends State<CasebookPage> {
                   onMenu: _openMenu,
                   onAccount: _account,
                   onFilter: (filter) => _run(state.setFilter(filter)),
+                  onPage: (page) => _run(state.setPage(page)),
                   onOpenCase: (item) {
                     setState(() => screen = _Screen.caseView);
                     _run(state.load(caseId: item.id));
@@ -370,6 +369,7 @@ class _CaseListScreen extends StatelessWidget {
     required this.onMenu,
     required this.onAccount,
     required this.onFilter,
+    required this.onPage,
     required this.onOpenCase,
   });
 
@@ -378,6 +378,7 @@ class _CaseListScreen extends StatelessWidget {
   final VoidCallback onMenu;
   final VoidCallback onAccount;
   final ValueChanged<String> onFilter;
+  final ValueChanged<int> onPage;
   final ValueChanged<CaseSummary> onOpenCase;
 
   @override
@@ -399,7 +400,11 @@ class _CaseListScreen extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: _CaseListTabs(filter: state.filter, onFilter: onFilter),
+            child: _CaseListTabs(
+              filter: state.filter,
+              counts: state.workspace?.counts ?? const {},
+              onFilter: onFilter,
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -414,6 +419,12 @@ class _CaseListScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          if ((state.workspace?.lastPage ?? 1) > 1)
+            _PageBar(
+              page: state.workspace?.page ?? state.page,
+              lastPage: state.workspace?.lastPage ?? 1,
+              onPage: onPage,
+            ),
           Expanded(
             child: cases.isEmpty
                 ? const Center(
@@ -490,11 +501,65 @@ class _AccountSubtitle extends StatelessWidget {
   }
 }
 
+class _PageBar extends StatelessWidget {
+  const _PageBar({
+    required this.page,
+    required this.lastPage,
+    required this.onPage,
+  });
+
+  final int page;
+  final int lastPage;
+  final ValueChanged<int> onPage;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: Row(
+        children: [
+          TextButton(
+            onPressed: page > 1 ? () => onPage(page - 1) : null,
+            child: const Text('Previous'),
+          ),
+          Expanded(
+            child: Text(
+              '$page of $lastPage',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: casebookMuted,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: page < lastPage ? () => onPage(page + 1) : null,
+            child: const Text('Next'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CaseListTabs extends StatelessWidget {
-  const _CaseListTabs({required this.filter, required this.onFilter});
+  const _CaseListTabs({
+    required this.filter,
+    required this.counts,
+    required this.onFilter,
+  });
 
   final String filter;
+  final Map<String, int> counts;
   final ValueChanged<String> onFilter;
+
+  int _count(String label) {
+    return switch (label) {
+      'All' => counts['All'] ?? counts['All Cases'] ?? 0,
+      'Today' => counts['Today'] ?? counts["Today's Hearings"] ?? 0,
+      _ => counts[label] ?? 0,
+    };
+  }
 
   static const labels = [
     'All',
@@ -519,46 +584,62 @@ class _CaseListTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 36,
+      height: 52,
       width: double.infinity,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final label in labels)
-              Padding(
-                padding: EdgeInsets.only(right: label == labels.last ? 0 : 14),
-                child: InkWell(
-                  onTap: () => onFilter(label),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Text(
-                        label,
-                        style: TextStyle(
-                          color: _selected(label)
-                              ? casebookPurple
-                              : casebookMuted,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final tabWidth = constraints.maxWidth / 3;
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final label in labels)
+                  SizedBox(
+                    width: tabWidth,
+                    child: InkWell(
+                      onTap: () => onFilter(label),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: _selected(label)
+                                  ? casebookMenu
+                                  : casebookMuted,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            '${_count(label)}',
+                            style: TextStyle(
+                              color: _selected(label)
+                                  ? casebookMenu
+                                  : casebookMuted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Container(
+                            height: 2,
+                            width: 36,
+                            color: _selected(label)
+                                ? casebookMenu
+                                : Colors.transparent,
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 6),
-                      Container(
-                        height: 2,
-                        width: 28,
-                        color: _selected(label)
-                            ? casebookPurple
-                            : Colors.transparent,
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
-          ],
-        ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -581,7 +662,7 @@ class _StatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = accent ?? (selected ? casebookPurple : casebookMuted);
+    final color = selected ? casebookMenu : (accent ?? casebookMuted);
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -837,7 +918,7 @@ class _NavItem extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 8),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF3730A3) : Colors.transparent,
+          color: active ? casebookMenu : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
@@ -1026,7 +1107,9 @@ class _CalendarScreenState extends State<_CalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cases = widget.state.workspace?.cases ?? [];
+    final cases = widget.state.calendarCases.isNotEmpty
+        ? widget.state.calendarCases
+        : (widget.state.workspace?.cases ?? []);
     final firstWeekday = DateTime(month.year, month.month).weekday % 7;
     final days = DateTime(month.year, month.month + 1, 0).day;
     final cells = <int?>[

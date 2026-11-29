@@ -5,6 +5,8 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 
+const supremeCourtName = 'Supreme Court of India';
+
 Future<CaseDetail?> openNewCase(BuildContext context, AppState state) {
   return Navigator.of(context).push<CaseDetail>(
     MaterialPageRoute(builder: (_) => NewCasePage(state: state)),
@@ -35,6 +37,9 @@ class _NewCasePageState extends State<NewCasePage> {
     text: widget.caseFile?.caseYear ?? DateTime.now().year.toString(),
   );
   final hearing = TextEditingController();
+  late final phone = TextEditingController(
+    text: widget.caseFile?.clientPhone ?? '',
+  );
   late String role1 = _knownRole(
     widget.caseFile?.party1Role,
     widget.state.workspace?.party1Roles ?? {},
@@ -63,6 +68,7 @@ class _NewCasePageState extends State<NewCasePage> {
       number,
       year,
       hearing,
+      phone,
       ...petitioners,
       ...respondents,
     ]) {
@@ -111,10 +117,11 @@ class _NewCasePageState extends State<NewCasePage> {
     });
     final editing = widget.caseFile;
     final payload = {
-      'state': selectedState ?? '',
-      'district': selectedDistrict ?? '',
-      'area': selectedArea ?? '',
-      'court': _courtName(),
+      'state': courtType == 'supreme' ? '' : (selectedState ?? ''),
+      'district': courtType == 'supreme' ? '' : (selectedDistrict ?? ''),
+      'area': courtType == 'supreme' ? '' : (selectedArea ?? ''),
+      'court': courtType == 'supreme' ? supremeCourtName : _courtName(),
+      'client_phone': phone.text.trim(),
       if (caseTypeId != null) 'case_type_id': caseTypeId,
       if (courtType != null) 'court_type': courtType,
       'case_number': number.text,
@@ -195,6 +202,30 @@ class _NewCasePageState extends State<NewCasePage> {
           if (error != null)
             Text(error!, style: const TextStyle(color: Color(0xFFDC2626))),
           if (step == 1) ...[
+            DropdownButtonFormField<String>(
+              initialValue: const ['district', 'high', 'supreme'].contains(courtType)
+                  ? courtType
+                  : null,
+              decoration: casebookField('Court type'),
+              items: const [
+                DropdownMenuItem(value: 'district', child: Text('District')),
+                DropdownMenuItem(value: 'high', child: Text('High')),
+                DropdownMenuItem(value: 'supreme', child: Text('Supreme')),
+              ],
+              onChanged: (value) => setState(() {
+                courtType = value;
+                if (value == 'supreme') {
+                  selectedState = null;
+                  selectedDistrict = null;
+                  selectedArea = null;
+                  selectedCourt = supremeCourtName;
+                  courtOther.clear();
+                } else if (selectedCourt == supremeCourtName) {
+                  selectedCourt = null;
+                }
+              }),
+            ),
+            const SizedBox(height: 12),
             if (types.isEmpty)
               TextField(
                 enabled: false,
@@ -212,6 +243,14 @@ class _NewCasePageState extends State<NewCasePage> {
                 ],
                 onChanged: (value) => setState(() => caseTypeId = value),
               ),
+            if (courtType == 'supreme') ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                initialValue: supremeCourtName,
+                readOnly: true,
+                decoration: casebookField('Court'),
+              ),
+            ] else ...[
             const SizedBox(height: 12),
             SearchChoice(
               label: 'State',
@@ -287,36 +326,28 @@ class _NewCasePageState extends State<NewCasePage> {
                 ),
               ),
             ],
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: const ['district', 'high', 'supreme'].contains(courtType)
-                  ? courtType
-                  : null,
-              decoration: casebookField('Court type'),
-              items: const [
-                DropdownMenuItem(value: 'district', child: Text('District')),
-                DropdownMenuItem(value: 'high', child: Text('High')),
-                DropdownMenuItem(value: 'supreme', child: Text('Supreme')),
-              ],
-              onChanged: (value) => setState(() => courtType = value),
-            ),
+            ],
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () {
                 final types = widget.state.workspace?.caseTypes ?? const <CaseKind>[];
-                final courtName = _courtName();
-                if (courtType == null ||
-                    (types.isNotEmpty && caseTypeId == null) ||
-                    selectedState == null ||
-                    selectedDistrict == null ||
-                    (areas.isNotEmpty && selectedArea == null) ||
-                    courtName.isEmpty) {
+                final supreme = courtType == 'supreme';
+                final courtName = supreme ? supremeCourtName : _courtName();
+                if (courtType == null || (types.isNotEmpty && caseTypeId == null)) {
                   setState(
                     () => error = courtType == null
-                        ? 'Court type, state, district, and court are required.'
-                        : types.isNotEmpty && caseTypeId == null
-                        ? 'Case type, state, district, and court are required.'
-                        : areas.isNotEmpty && selectedArea == null
+                        ? 'Court type and case type are required.'
+                        : 'Case type is required.',
+                  );
+                  return;
+                }
+                if (!supreme &&
+                    (selectedState == null ||
+                        selectedDistrict == null ||
+                        (areas.isNotEmpty && selectedArea == null) ||
+                        courtName.isEmpty)) {
+                  setState(
+                    () => error = areas.isNotEmpty && selectedArea == null
                         ? 'State, district, area, and court are required.'
                         : 'State, district, and court are required.',
                   );
@@ -383,6 +414,12 @@ class _NewCasePageState extends State<NewCasePage> {
                 onTap: _pickHearing,
               ),
             ],
+            const SizedBox(height: 12),
+            TextField(
+              controller: phone,
+              keyboardType: TextInputType.phone,
+              decoration: casebookField('Client phone number'),
+            ),
             const SizedBox(height: 12),
             _dropdown(
               'Side 1 role',
@@ -604,7 +641,7 @@ Future<bool> confirmCaseDelete(BuildContext context, String title) async {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Documents, events, and files for this case will be removed.',
+              'This case will be removed from your lists.',
               textAlign: TextAlign.center,
               style: TextStyle(color: casebookMuted, height: 1.4),
             ),
@@ -1051,6 +1088,7 @@ class _PartyForm extends StatefulWidget {
 
 class _PartyFormState extends State<_PartyForm> {
   late final name = TextEditingController(text: widget.party?.name ?? '');
+  late final phone = TextEditingController(text: widget.party?.phone ?? '');
   late String role =
       (widget.side == 1 ? widget.item.party1Role : widget.item.party2Role) ??
       (widget.side == 1 ? 'Petitioner' : 'Respondent');
@@ -1059,6 +1097,7 @@ class _PartyFormState extends State<_PartyForm> {
   @override
   void dispose() {
     name.dispose();
+    phone.dispose();
     super.dispose();
   }
 
@@ -1073,21 +1112,27 @@ class _PartyFormState extends State<_PartyForm> {
     try {
       final side1 = <String>[];
       final side2 = <String>[];
+      final phone1 = <String>[];
+      final phone2 = <String>[];
       var included = false;
       for (final party in widget.item.parties) {
         final bucket = party.side == 1 ? side1 : side2;
+        final phones = party.side == 1 ? phone1 : phone2;
         if (widget.party != null && party.id == widget.party!.id) {
           bucket.add(trimmed);
+          phones.add(phone.text.trim());
           included = true;
           continue;
         }
         final existing = party.name.trim();
         if (existing.isNotEmpty) {
           bucket.add(existing);
+          phones.add(party.phone ?? '');
         }
       }
       if (!included) {
         (widget.side == 1 ? side1 : side2).add(trimmed);
+        (widget.side == 1 ? phone1 : phone2).add(phone.text.trim());
       }
       final roles1 = widget.state.workspace?.party1Roles ?? {};
       final roles2 = widget.state.workspace?.party2Roles ?? {};
@@ -1104,6 +1149,8 @@ class _PartyFormState extends State<_PartyForm> {
         ),
         'side1': side1,
         'side2': side2,
+        'side1_phone': phone1,
+        'side2_phone': phone2,
       });
       if (mounted) {
         Navigator.pop(context);
@@ -1145,9 +1192,16 @@ class _PartyFormState extends State<_PartyForm> {
         TextField(
           controller: name,
           autofocus: true,
+          textInputAction: TextInputAction.next,
+          decoration: const InputDecoration(hintText: 'Enter name'),
+        ),
+        formLabel('Phone number'),
+        TextField(
+          controller: phone,
+          keyboardType: TextInputType.phone,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => save(),
-          decoration: const InputDecoration(hintText: 'Enter name'),
+          decoration: const InputDecoration(hintText: 'Phone number'),
         ),
         formLabel('Role / Designation'),
         DropdownButtonFormField<String>(

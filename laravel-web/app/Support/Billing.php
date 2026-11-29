@@ -117,19 +117,9 @@ class Billing
      */
     public static function verify(User $user, string $subscriptionId, string $paymentId, string $signature): array
     {
-        $transaction = Transaction::query()
-            ->where('user_id', $user->id)
-            ->where('razorpay_subscription_id', $subscriptionId)
-            ->first();
+        $transaction = self::signedTransaction($user, $subscriptionId, $paymentId, $signature);
 
         if ($transaction === null) {
-            throw ValidationException::withMessages([
-                'razorpay_subscription_id' => 'This payment does not match an open subscription.',
-            ]);
-        }
-
-        $expected = hash_hmac('sha256', $paymentId.'|'.$subscriptionId, (string) config('services.razorpay.secret'));
-        if (! hash_equals($expected, $signature)) {
             throw ValidationException::withMessages([
                 'razorpay_signature' => 'This payment could not be verified.',
             ]);
@@ -138,7 +128,7 @@ class Billing
         $transaction = self::activate($transaction, [
             'payment_id' => $paymentId,
             'signature' => $signature,
-            'subscription_id' => $subscriptionId,
+            'subscription_id' => $transaction->razorpay_subscription_id,
             'subscription_status' => 'active',
         ]);
         $plan = Plan::query()->find($transaction->plan_id);
@@ -327,6 +317,35 @@ class Billing
     /**
      * @param  array{payment_id?: string|null, signature?: string|null, method?: string|null, gateway?: array<string, mixed>|null, subscription_id?: string|null, subscription_status?: string|null, renews_on?: string|null}  $details
      */
+    private static function signedTransaction(User $user, string $subscriptionId, string $paymentId, string $signature): ?Transaction
+    {
+        $pendingId = Transaction::query()
+            ->where('user_id', $user->id)
+            ->where('status', Transaction::PENDING)
+            ->whereNotNull('razorpay_subscription_id')
+            ->latest('id')
+            ->value('razorpay_subscription_id');
+        $ids = array_values(array_unique(array_filter(
+            [$subscriptionId, is_string($pendingId) ? $pendingId : null],
+            fn ($id) => is_string($id) && $id !== '',
+        )));
+
+        foreach ($ids as $id) {
+            $expected = hash_hmac('sha256', $paymentId.'|'.$id, (string) config('services.razorpay.secret'));
+            if (! hash_equals($expected, $signature)) {
+                continue;
+            }
+
+            return Transaction::query()
+                ->where('user_id', $user->id)
+                ->where('razorpay_subscription_id', $id)
+                ->latest('id')
+                ->first();
+        }
+
+        return null;
+    }
+
     private static function activate(Transaction $transaction, array $details): Transaction
     {
         $previous = User::query()->find($transaction->user_id)?->razorpay_subscription_id;

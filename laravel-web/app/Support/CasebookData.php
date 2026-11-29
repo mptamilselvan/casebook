@@ -46,6 +46,7 @@ class CasebookData
             'district' => $case->district,
             'area' => $case->area,
             'court' => $case->court,
+            'client_phone' => $case->client_phone,
             'case_number' => $case->case_number,
             'case_year' => $case->case_year,
             'type' => $case->type,
@@ -91,6 +92,7 @@ class CasebookData
                 'id' => $party->id,
                 'side' => $party->side,
                 'name' => $party->name,
+                'phone' => $party->phone,
                 'sort_order' => $party->sort_order,
             ])->values(),
             'events' => $user && ! RoleAccess::allows($user, 'TIMELINE', 'view')

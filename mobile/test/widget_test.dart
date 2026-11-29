@@ -144,6 +144,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Initial_Plaint.pdf'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Parties'));
     await tester.tap(find.text('Parties'));
     await tester.pumpAndSettle();
     expect(find.text('Ramesh'), findsOneWidget);

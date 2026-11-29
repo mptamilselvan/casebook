@@ -20,11 +20,6 @@
                     </button>
                 </form>
                 @endif
-                @if ($can['CASE']['delete'])
-                <button type="button" aria-label="Delete case" @click.stop="deleteCaseOpen = true; centerMenuOpen = false; topMenuOpen = false; sidebarMenu = null; notificationsOpen = false" class="p-1.5 rounded-md border border-red-200 text-red-600 hover:bg-red-50">
-                    <x-icon name="trash" class="w-4 h-4" />
-                </button>
-                @endif
                     @if ($can['CASE']['edit'])
                     <div class="relative">
                     <button type="button" @click.stop="centerMenuOpen = !centerMenuOpen; topMenuOpen = false; sidebarMenu = null; notificationsOpen = false; deleteCaseOpen = false" class="p-1.5 rounded-md border border-gray-200 dark:border-[#262833] hover:bg-gray-100 dark:hover:bg-[#20222B]">
@@ -97,6 +92,9 @@
                                 <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full">{{ $active->caseType->label() }}</span>
                             @endif
                             <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full">{{ $active->court }}</span>
+                            @if (filled($active->client_phone))
+                                <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full">{{ $active->client_phone }}</span>
+                            @endif
                             @php
                                 $priorityTone = match ($active->priority ?? 'medium') {
                                     'high' => 'bg-red-100 text-red-700',
@@ -200,9 +198,9 @@
 
                 <div x-show="!draftFullscreen" class="flex items-center justify-between border-b border-gray-200 dark:border-[#262833] mb-6">
                     <div class="flex gap-6 overflow-x-auto no-scrollbar">
-                        @foreach (['Timeline' => $can['TIMELINE']['view'], 'Documents' => $can['DOCUMENT']['view'], 'Templates' => true, 'Parties' => true, 'Tasks' => true] as $item => $visible)
+                        @foreach (['Timeline' => $can['TIMELINE']['view'], 'Documents' => $can['DOCUMENT']['view'], 'Templates' => true, 'Parties' => true, 'Tasks' => true, 'Settings' => $can['CASE']['delete']] as $item => $visible)
                             @if ($visible)
-                            <button type="button" @click="tab = '{{ $item }}'; draftFullscreen = false" class="pb-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap" :class="tab === '{{ $item }}' ? 'border-blue-500 text-blue-500' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-blue-400'">{{ $item === 'Timeline' ? 'Case history' : $item }}</button>
+                            <button type="button" @click="tab = '{{ $item }}'; draftFullscreen = false" class="pb-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap" :class="tab === '{{ $item }}' ? '' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-blue-400'" :style="tab === '{{ $item }}' ? 'color:#782fe4;border-color:#782fe4' : ''">{{ $item === 'Timeline' ? 'Case history' : $item }}</button>
                             @endif
                         @endforeach
                     </div>
@@ -347,9 +345,15 @@
                                 </div>
                                 <div class="space-y-3">
                                     @forelse ($sideOne as $party)
-                                        <input type="text" name="side1[]" value="{{ $party->name }}" @readonly(! $can['CASE']['edit']) class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500" placeholder="{{ $active->party1_role }} {{ $loop->iteration }}">
+                                        <div>
+                                            <input type="text" name="side1[]" value="{{ $party->name }}" @readonly(! $can['CASE']['edit']) class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500" placeholder="{{ $active->party1_role }} {{ $loop->iteration }}">
+                                            <input type="tel" name="side1_phone[]" value="{{ $party->phone }}" @readonly(! $can['CASE']['edit']) maxlength="20" inputmode="tel" class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500 mt-2" placeholder="Phone number">
+                                        </div>
                                     @empty
-                                        <input type="text" name="side1[]" value="" @readonly(! $can['CASE']['edit']) class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500" placeholder="{{ $active->party1_role }} 1">
+                                        <div>
+                                            <input type="text" name="side1[]" value="" @readonly(! $can['CASE']['edit']) class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500" placeholder="{{ $active->party1_role }} 1">
+                                            <input type="tel" name="side1_phone[]" value="" @readonly(! $can['CASE']['edit']) maxlength="20" inputmode="tel" class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500 mt-2" placeholder="Phone number">
+                                        </div>
                                     @endforelse
                                     @if ($can['CASE']['edit'])
                                     <div class="flex items-center gap-4 mt-2">
@@ -373,9 +377,15 @@
                                 </div>
                                 <div class="space-y-3">
                                     @forelse ($sideTwo as $party)
-                                        <input type="text" name="side2[]" value="{{ $party->name }}" @readonly(! $can['CASE']['edit']) class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500" placeholder="{{ $active->party2_role }} {{ $loop->iteration }}">
+                                        <div>
+                                            <input type="text" name="side2[]" value="{{ $party->name }}" @readonly(! $can['CASE']['edit']) class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500" placeholder="{{ $active->party2_role }} {{ $loop->iteration }}">
+                                            <input type="tel" name="side2_phone[]" value="{{ $party->phone }}" @readonly(! $can['CASE']['edit']) maxlength="20" inputmode="tel" class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500 mt-2" placeholder="Phone number">
+                                        </div>
                                     @empty
-                                        <input type="text" name="side2[]" value="" @readonly(! $can['CASE']['edit']) class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500" placeholder="{{ $active->party2_role }} 1">
+                                        <div>
+                                            <input type="text" name="side2[]" value="" @readonly(! $can['CASE']['edit']) class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500" placeholder="{{ $active->party2_role }} 1">
+                                            <input type="tel" name="side2_phone[]" value="" @readonly(! $can['CASE']['edit']) maxlength="20" inputmode="tel" class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500 mt-2" placeholder="Phone number">
+                                        </div>
                                     @endforelse
                                     @if ($can['CASE']['edit'])
                                     <div class="flex items-center gap-4 mt-2">
@@ -403,6 +413,15 @@
                     </form>
                 </div>
 
+                @if ($can['CASE']['delete'])
+                <div x-show="tab === 'Settings'" @if ($tab !== 'Settings') x-cloak @endif class="max-w-md">
+                    <h3 class="font-bold mb-1">Case settings</h3>
+                    <p class="text-sm text-gray-500 mb-4">Remove this case from your lists.</p>
+                    <button type="button" @click="deleteCaseOpen = true" class="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-3 text-sm font-semibold text-red-600">
+                        <x-icon name="trash" class="w-4 h-4" /> Delete case
+                    </button>
+                </div>
+                @endif
                 <div x-show="tab === 'Templates'" @if ($tab !== 'Templates') x-cloak @endif class="flex overflow-hidden bg-gray-50 dark:bg-[#0E0F14]" :class="draftFullscreen ? 'h-full border-0 rounded-none' : 'h-[500px] border border-gray-200 dark:border-[#262833] rounded-xl'">
                     <div x-show="!draftFullscreen" class="w-1/3 border-r border-gray-200 dark:border-[#262833] bg-white dark:bg-[#14151B] flex flex-col">
                         <div class="p-3 border-b border-gray-200 dark:border-[#262833]">
@@ -462,7 +481,7 @@
             <div class="flex gap-6 overflow-x-auto border-b border-gray-200 dark:border-[#262833] mb-4">
                 @foreach (\App\Support\Casebook::FILTERS as $item)
                     <a :href="caseUrl(@js(route('cases.index', ['filter' => $item])))"
-                       class="pb-2 text-sm whitespace-nowrap border-b-2 {{ $filter === $item ? 'border-blue-500 text-blue-500 font-semibold' : 'border-transparent text-gray-500' }}">{{ $item }}</a>
+                       class="pb-2 text-sm whitespace-nowrap border-b-2 {{ $filter === $item ? 'font-semibold' : 'border-transparent text-gray-500' }}" @if ($filter === $item) style="color:#782fe4;border-color:#782fe4" @endif>{{ $item }} ({{ $counts[$item] ?? 0 }})</a>
                 @endforeach
             </div>
             <div class="mb-4 relative max-w-xl">
@@ -536,6 +555,21 @@
                     <p class="px-4 py-8 text-center text-gray-500 italic">No cases in this list.</p>
                 @endforelse
             </div>
+            @if ($cases->lastPage() > 1)
+                <div class="mt-4 flex items-center justify-between">
+                    @if ($cases->onFirstPage())
+                        <span class="text-sm text-gray-500">Previous</span>
+                    @else
+                        <a href="{{ $cases->previousPageUrl() }}" class="text-sm font-semibold text-blue-600">Previous</a>
+                    @endif
+                    <span class="text-sm text-gray-500">{{ $cases->currentPage() }} of {{ $cases->lastPage() }}</span>
+                    @if ($cases->hasMorePages())
+                        <a href="{{ $cases->nextPageUrl() }}" class="text-sm font-semibold text-blue-600">Next</a>
+                    @else
+                        <span class="text-sm text-gray-500">Next</span>
+                    @endif
+                </div>
+            @endif
         </div>
     @endif
 </div>

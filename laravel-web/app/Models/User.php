@@ -108,13 +108,25 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function assignPlan(Plan $plan, Price $price, array $subscription = []): void
     {
-        $changingPlan = (int) $this->plan_id !== (int) $plan->id;
+        $previous = $this->plan_id ? Plan::query()->find($this->plan_id) : null;
+        $changingPlan = $previous === null || (int) $previous->id !== (int) $plan->id;
         $free = $price->amount === 0;
+        $carriedCases = (int) $this->carried_cases;
+        $carriedSpace = (int) $this->carried_space_gb;
+        if ($changingPlan && $previous !== null && $plan->sort_order > $previous->sort_order) {
+            $carriedCases += (int) ($previous->cases_limit ?? 0);
+            $carriedSpace += (int) $previous->space_limit;
+        } elseif ($changingPlan && $previous !== null && $plan->sort_order < $previous->sort_order) {
+            $carriedCases = 0;
+            $carriedSpace = 0;
+        }
 
         $this->forceFill([
             'plan_id' => $plan->id,
             'price_id' => $price->id,
             'plan_name' => $plan->name,
+            'carried_cases' => $carriedCases,
+            'carried_space_gb' => $carriedSpace,
             'plan_created_date' => $this->plan_created_date === null || $changingPlan
                 ? now()->toDateString()
                 : $this->plan_created_date,
@@ -123,6 +135,24 @@ class User extends Authenticatable implements MustVerifyEmail
             'subscription_status' => $free ? null : ($subscription['status'] ?? 'active'),
             'plan_renews_on' => $free ? null : ($subscription['renews_on'] ?? $this->plan_renews_on),
         ])->save();
+    }
+
+    /**
+     * @return array{cases: int|null, space_gb: int|null}
+     */
+    public function allowance(): array
+    {
+        $this->loadMissing('plan');
+        $plan = $this->plan;
+        $cases = $plan?->cases_limit;
+        if ($cases !== null) {
+            $cases += (int) $this->carried_cases;
+        }
+
+        return [
+            'cases' => $cases,
+            'space_gb' => $plan === null ? null : (int) $plan->space_limit + (int) $this->carried_space_gb,
+        ];
     }
 
     public function sendEmailVerificationNotification(): void

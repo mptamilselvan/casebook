@@ -11,26 +11,24 @@ class Usage
 {
     public static function summary(User $user): array
     {
-        $user->loadMissing('plan');
         $usage = UserUsage::query()->where('user_id', $user->id)->first();
         $bytes = (int) ($usage->storage_bytes ?? 0);
         $cases = (int) ($usage->cases_count ?? 0);
-        $plan = $user->plan;
+        $allowance = $user->allowance();
 
         return [
             'storage_bytes' => $bytes,
             'storage_label' => Casebook::sizeLabel($bytes),
-            'storage_limit_bytes' => $plan === null ? null : $plan->space_limit * 1073741824,
-            'storage_limit_label' => $plan === null ? null : $plan->space_limit.' GB',
+            'storage_limit_bytes' => $allowance['space_gb'] === null ? null : $allowance['space_gb'] * 1073741824,
+            'storage_limit_label' => $allowance['space_gb'] === null ? null : $allowance['space_gb'].' GB',
             'cases_count' => $cases,
-            'cases_limit' => $plan?->cases_limit,
+            'cases_limit' => $allowance['cases'],
         ];
     }
 
     public static function caseBlockReason(User $user): ?string
     {
-        $user->loadMissing('plan');
-        $limit = $user->plan?->cases_limit;
+        $limit = $user->allowance()['cases'];
         if ($limit === null) {
             return null;
         }
@@ -49,16 +47,16 @@ class Usage
             return null;
         }
 
-        $user->loadMissing('plan');
-        if ($user->plan === null) {
+        $space = $user->allowance()['space_gb'];
+        if ($space === null) {
             return null;
         }
 
-        $limit = $user->plan->space_limit * 1073741824;
+        $limit = $space * 1073741824;
         $used = (int) (UserUsage::query()->where('user_id', $user->id)->value('storage_bytes') ?? 0);
         $next = $used - max(0, $replacingBytes) + $incomingBytes;
         if ($next > $limit) {
-            return 'This file exceeds your '.$user->plan->space_limit.' GB storage.';
+            return 'This file exceeds your '.$space.' GB storage.';
         }
 
         return null;

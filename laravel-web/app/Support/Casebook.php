@@ -3,7 +3,9 @@
 namespace App\Support;
 
 use App\Models\CourtCase;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Facades\Storage;
 
 class Casebook
@@ -12,13 +14,17 @@ class Casebook
 
     public const FILTERS = ['All', 'Today', 'Tomorrow', 'Upcoming', 'Starred', 'Unscheduled', 'District court', 'High court', 'Supreme court'];
 
+    public const PER_PAGE = 10;
+
     public const COURT_TYPES = [
         'district' => 'District',
         'high' => 'High',
         'supreme' => 'Supreme',
     ];
 
-    public const TABS = ['Timeline', 'Documents', 'Templates', 'Parties', 'Tasks'];
+    public const SUPREME_COURT = 'Supreme Court of India';
+
+    public const TABS = ['Timeline', 'Documents', 'Templates', 'Parties', 'Tasks', 'Settings'];
 
     public const PARTY_1 = [
         'Petitioner' => 'Petitioners',
@@ -94,6 +100,17 @@ class Casebook
             'Supreme court' => 'Supreme court',
             default => 'All',
         };
+    }
+
+    public static function listPage($query, int $perPage): LengthAwarePaginator
+    {
+        if ($perPage < 1) {
+            $items = $query->get();
+
+            return new Paginator($items, $items->count(), max($items->count(), 1), 1);
+        }
+
+        return $query->paginate(min($perPage, 50))->withQueryString();
     }
 
     public static function applyList($query, string $filter)

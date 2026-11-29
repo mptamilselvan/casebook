@@ -71,6 +71,7 @@ class CaseSummary {
     this.mode = 'personal',
     this.counsel = const [],
     this.courtType,
+    this.clientPhone,
   });
 
   final int id;
@@ -93,6 +94,7 @@ class CaseSummary {
   final String mode;
   final List<String> counsel;
   final String? courtType;
+  final String? clientPhone;
 
   factory CaseSummary.fromJson(Map<String, dynamic> json) {
     return CaseSummary(
@@ -119,6 +121,7 @@ class CaseSummary {
           if (name is String && name.trim().isNotEmpty) name,
       ],
       courtType: json['court_type'] as String?,
+      clientPhone: json['client_phone'] as String?,
     );
   }
 
@@ -126,17 +129,25 @@ class CaseSummary {
 }
 
 class Party {
-  Party({required this.id, required this.side, required this.name});
+  Party({
+    required this.id,
+    required this.side,
+    required this.name,
+    this.phone,
+  });
 
   final int id;
   final int side;
   final String name;
+  final String? phone;
 
   factory Party.fromJson(Map<String, dynamic> json) {
+    final phone = (json['phone'] as String?)?.trim();
     return Party(
       id: (json['id'] as num).toInt(),
       side: (json['side'] as num).toInt(),
       name: json['name'] as String? ?? '',
+      phone: phone == null || phone.isEmpty ? null : phone,
     );
   }
 }
@@ -227,6 +238,7 @@ class CaseDetail extends CaseSummary {
     super.mode,
     super.counsel,
     super.courtType,
+    super.clientPhone,
     this.caseTypeId,
     this.caseTypeLabel,
     required this.tasks,
@@ -269,6 +281,7 @@ class CaseDetail extends CaseSummary {
       mode: summary.mode,
       counsel: summary.counsel,
       courtType: summary.courtType,
+      clientPhone: summary.clientPhone,
       tasks: json['tasks'] as String? ?? '',
       parties: (json['parties'] as List? ?? [])
           .map((item) => Party.fromJson(item as Map<String, dynamic>))
@@ -448,6 +461,9 @@ class Workspace {
     this.notifications = const [],
     this.permissions,
     this.active,
+    this.page = 1,
+    this.lastPage = 1,
+    this.total = 0,
   });
 
   final String filter;
@@ -465,6 +481,9 @@ class Workspace {
   final List<AppNotification> notifications;
   final Map<String, Map<String, bool>>? permissions;
   final CaseDetail? active;
+  final int page;
+  final int lastPage;
+  final int total;
 
   bool allows(String group, String action) {
     final grants = permissions;
@@ -517,6 +536,9 @@ class Workspace {
       active: json['case'] == null
           ? null
           : CaseDetail.fromJson(json['case'] as Map<String, dynamic>),
+      page: (json['page'] as num?)?.toInt() ?? 1,
+      lastPage: (json['last_page'] as num?)?.toInt() ?? 1,
+      total: (json['total'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -540,6 +562,9 @@ class Workspace {
       notifications: notifications,
       permissions: permissions,
       active: detail,
+      page: page,
+      lastPage: lastPage,
+      total: total,
     );
   }
 }

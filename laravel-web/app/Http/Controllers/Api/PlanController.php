@@ -18,11 +18,19 @@ class PlanController extends Controller
 
         $user = $request->user();
 
+        $allowance = $user->allowance();
+
         return response()->json([
             'currency' => 'INR',
             'current_plan_id' => $user->plan_id,
             'current_interval' => $user->billing_interval,
             'current_subscription_status' => $user->subscription_status,
+            'allowance' => [
+                'cases_limit' => $allowance['cases'],
+                'space_gb' => $allowance['space_gb'],
+                'carried_cases' => (int) $user->carried_cases,
+                'carried_space_gb' => (int) $user->carried_space_gb,
+            ],
             'plans' => $plans->map(fn (Plan $plan) => $plan->catalog())->values(),
         ]);
     }

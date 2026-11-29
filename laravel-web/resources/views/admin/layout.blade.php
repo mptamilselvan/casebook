@@ -12,26 +12,18 @@
         </div>
 
         <nav class="flex-1 px-3 space-y-1">
-            <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold {{ request()->routeIs('admin.dashboard') ? 'bg-gray-100 text-gray-900' : 'text-gray-600 hover:bg-gray-50' }}">
-                <x-icon name="database" class="w-4 h-4" />
-                Dashboard
-            </a>
-            <a href="{{ route('admin.users.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold {{ request()->routeIs('admin.users.*') ? 'bg-gray-100 text-gray-900' : 'text-gray-600 hover:bg-gray-50' }}">
-                <x-icon name="users" class="w-4 h-4" />
-                Users Management
-            </a>
-            <a href="{{ route('admin.plans.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold {{ request()->routeIs('admin.plans.*') ? 'bg-gray-100 text-gray-900' : 'text-gray-600 hover:bg-gray-50' }}">
-                <x-icon name="indian-rupee" class="w-4 h-4" />
-                Plans &amp; prices
-            </a>
-            <a href="{{ route('admin.roles.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold {{ request()->routeIs('admin.roles.*') ? 'bg-gray-100 text-gray-900' : 'text-gray-600 hover:bg-gray-50' }}">
-                <x-icon name="users" class="w-4 h-4" />
-                Roles
-            </a>
-            <a href="{{ route('admin.permissions.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold {{ request()->routeIs('admin.permissions.*') ? 'bg-gray-100 text-gray-900' : 'text-gray-600 hover:bg-gray-50' }}">
-                <x-icon name="list-todo" class="w-4 h-4" />
-                Permissions
-            </a>
+            @foreach ([
+                ['admin.dashboard', route('admin.dashboard'), 'database', 'Dashboard', request()->routeIs('admin.dashboard')],
+                ['admin.users.index', route('admin.users.index'), 'users', 'Users Management', request()->routeIs('admin.users.*')],
+                ['admin.plans.index', route('admin.plans.index'), 'indian-rupee', 'Plans & prices', request()->routeIs('admin.plans.*')],
+                ['admin.roles.index', route('admin.roles.index'), 'users', 'Roles', request()->routeIs('admin.roles.*')],
+                ['admin.permissions.index', route('admin.permissions.index'), 'list-todo', 'Permissions', request()->routeIs('admin.permissions.*')],
+            ] as [$route, $href, $icon, $label, $on])
+                <a href="{{ $href }}" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold {{ $on ? 'text-white' : 'text-gray-600 hover:bg-gray-50' }}" @if ($on) style="background:#782fe4" @endif>
+                    <x-icon name="{{ $icon }}" class="w-4 h-4" />
+                    {{ $label }}
+                </a>
+            @endforeach
         </nav>
 
         <form method="POST" action="{{ route('admin.logout') }}" class="p-4 border-t border-gray-200">

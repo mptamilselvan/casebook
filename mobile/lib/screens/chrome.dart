@@ -70,8 +70,138 @@ class CasebookTopBar extends StatelessWidget {
   final List<AppNotification> notifications;
   final Widget? subtitle;
 
+  Widget _searchField() {
+    return Container(
+      height: 45,
+      margin: const EdgeInsets.only(left: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3F4F6),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.search, size: 18, color: casebookMuted),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: searchController,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: searchHint,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                contentPadding: EdgeInsets.zero,
+                isDense: true,
+              ),
+              onChanged: onSearchChanged,
+            ),
+          ),
+          IconButton(
+            onPressed: onCloseSearch,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            icon: const Icon(Icons.close, size: 20, color: casebookText),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _avatar() {
+    return GestureDetector(
+      onTap: onAvatar,
+      child: CircleAvatar(
+        radius: 16,
+        backgroundColor: casebookPurple,
+        child: Text(
+          avatarLetter,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (menuLabel != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                TextButton(
+                  onPressed: onMenu,
+                  style: TextButton.styleFrom(
+                    foregroundColor: casebookBlue,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(menuIcon, size: 22, color: casebookBlue),
+                      const SizedBox(width: 2),
+                      Text(
+                        menuLabel!,
+                        style: const TextStyle(
+                          color: casebookBlue,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (searching && searchController != null)
+                  Expanded(child: _searchField())
+                else
+                  const Spacer(),
+                if (!searching && onStartSearch != null)
+                  IconButton(
+                    onPressed: onStartSearch,
+                    icon: const Icon(
+                      Icons.search,
+                      size: 22,
+                      color: casebookText,
+                    ),
+                  ),
+                _NotificationButton(items: notifications),
+                if (onAvatar != null) _avatar(),
+              ],
+            ),
+            if (!searching)
+              Padding(
+                padding: const EdgeInsets.only(left: 4, top: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: casebookText,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    ?subtitle,
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
       child: Row(

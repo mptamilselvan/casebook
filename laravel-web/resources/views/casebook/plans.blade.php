@@ -52,9 +52,17 @@
                         @if ($current && $billingInterval)
                             <p class="mt-3 text-xs font-semibold text-blue-600">Billed {{ $billingInterval }}@if ($renewsOn) · renews {{ $renewsOn }}@endif</p>
                         @endif
+                        @php
+                            $allowance = auth()->user()->allowance();
+                            $carriedCases = (int) auth()->user()->carried_cases;
+                            $carriedSpace = (int) auth()->user()->carried_space_gb;
+                        @endphp
                         <ul class="mt-6 space-y-2 text-sm text-gray-600">
-                            <li>{{ $plan->space_limit }} GB storage</li>
-                            <li>{{ $plan->cases_limit === null ? 'Unlimited cases' : $plan->cases_limit.' cases' }}</li>
+                            <li>{{ $current ? $allowance['space_gb'].' GB storage' : $plan->space_limit.' GB storage' }}</li>
+                            <li>{{ $current ? ($allowance['cases'] === null ? 'Unlimited cases' : $allowance['cases'].' cases') : ($plan->cases_limit === null ? 'Unlimited cases' : $plan->cases_limit.' cases') }}</li>
+                            @if ($current && ($carriedCases > 0 || $carriedSpace > 0))
+                                <li>Includes {{ $carriedCases }} cases and {{ $carriedSpace }} GB from your previous plan.</li>
+                            @endif
                         </ul>
                         @if ($free)
                             @unless ($current)

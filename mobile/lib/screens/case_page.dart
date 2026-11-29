@@ -119,9 +119,9 @@ class _CasePageState extends State<CasePage> {
         return _Settings(
           item: item,
           onDelete: () async {
-            final confirmed = await confirmCaseDelete(context, item.title);
-            if (confirmed) {
-              await _run(widget.state.deleteCase(item.id));
+            await _run(widget.state.deleteCase(item.id));
+            if (mounted && widget.state.workspace?.active?.id != item.id) {
+              widget.onBack?.call();
             }
           },
         );
@@ -192,7 +192,6 @@ class _CasePageState extends State<CasePage> {
               searchBox.clear();
             }),
             onSearchChanged: (value) => setState(() => query = value),
-            subtitle: _AccountLine(user: widget.state.user),
           ),
           if (item == null)
             const Expanded(
@@ -271,80 +270,6 @@ class _CasePageState extends State<CasePage> {
   }
 }
 
-String? _storageLine(UserAccount? user) {
-  final used = user?.storageLabel?.trim() ?? '';
-  if (used.isEmpty) {
-    return null;
-  }
-  final limit = user?.storageLimitLabel?.trim() ?? '';
-  if (limit.isEmpty) {
-    return used;
-  }
-  return '$used of $limit';
-}
-
-String? _casesLine(UserAccount? user) {
-  final count = user?.casesCount;
-  if (count == null) {
-    return null;
-  }
-  final limit = user?.casesLimit;
-  if (limit == null) {
-    return '$count cases';
-  }
-  return '$count of $limit cases';
-}
-
-class _AccountLine extends StatelessWidget {
-  const _AccountLine({required this.user});
-
-  final UserAccount? user;
-
-  @override
-  Widget build(BuildContext context) {
-    final email = user?.email.trim() ?? '';
-    final plan = user?.planName?.trim() ?? '';
-    final storage = _storageLine(user);
-    final cases = _casesLine(user);
-    if (email.isEmpty && plan.isEmpty && storage == null && cases == null) {
-      return const SizedBox.shrink();
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 2, bottom: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (email.isNotEmpty)
-            Text(
-              email,
-              style: const TextStyle(color: casebookMuted, fontSize: 12),
-            ),
-          if (plan.isNotEmpty)
-            Text(
-              plan,
-              style: const TextStyle(
-                color: casebookText,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          if (storage != null)
-            Text(
-              storage,
-              style: const TextStyle(color: casebookMuted, fontSize: 12),
-            ),
-          if (cases != null)
-            Text(
-              cases,
-              style: const TextStyle(color: casebookMuted, fontSize: 12),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _AssignedPeople extends StatefulWidget {
   const _AssignedPeople({required this.item, required this.onSave});
 
@@ -385,12 +310,15 @@ class _AssignedPeopleState extends State<_AssignedPeople> {
       children: [
         Row(
           children: [
-            const Text(
-              'People',
-              style: TextStyle(
-                color: casebookMuted,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+            const Flexible(
+              child: Text(
+                'People',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: casebookMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             if (canChange)
@@ -692,6 +620,13 @@ class _CaseHeader extends StatelessWidget {
                   foreground: casebookText,
                   expand: true,
                 ),
+                if ((item.clientPhone ?? '').trim().isNotEmpty)
+                  _Tag(
+                    icon: Icons.phone,
+                    label: item.clientPhone!,
+                    background: const Color(0xFFF3F4F6),
+                    foreground: casebookText,
+                  ),
                 if (onStatus != null)
                   PopupMenuButton<String>(
                     onSelected: onStatus,
@@ -896,11 +831,30 @@ class _StarButton extends StatelessWidget {
   }
 }
 
-class _Settings extends StatelessWidget {
+class _Settings extends StatefulWidget {
   const _Settings({required this.item, required this.onDelete});
 
   final CaseDetail item;
-  final VoidCallback onDelete;
+  final Future<void> Function() onDelete;
+
+  @override
+  State<_Settings> createState() => _SettingsState();
+}
+
+class _SettingsState extends State<_Settings> {
+  bool confirming = false;
+  bool busy = false;
+
+  Future<void> _confirm() async {
+    setState(() => busy = true);
+    try {
+      await widget.onDelete();
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -916,27 +870,114 @@ class _Settings extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        Text(
-          'Delete ${item.title} and its documents, events, and files.',
-          style: const TextStyle(color: casebookMuted, fontSize: 13),
+        const Text(
+          'Remove this case from your lists.',
+          style: TextStyle(color: casebookMuted, fontSize: 13),
         ),
         const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: onDelete,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFFDC2626),
-            side: const BorderSide(color: Color(0xFFFECACA)),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+        if (!confirming)
+          OutlinedButton.icon(
+            onPressed: () => setState(() => confirming = true),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFFDC2626),
+              side: const BorderSide(color: Color(0xFFFECACA)),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text(
+              'Delete case',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0xFFFECACA)),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFEE2E2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.delete_outline,
+                    color: Color(0xFFDC2626),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Delete this case?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: casebookText,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  widget.item.title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: casebookText,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'This case will be removed from your lists.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: casebookMuted, height: 1.4),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: busy
+                            ? null
+                            : () => setState(() => confirming = false),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: casebookText,
+                          side: const BorderSide(color: casebookLine),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: busy ? null : _confirm,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFDC2626),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text('Delete case'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-          icon: const Icon(Icons.delete_outline),
-          label: const Text(
-            'Delete case',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
       ],
     );
   }
@@ -974,7 +1015,7 @@ class _TabBar extends StatelessWidget {
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(
-                        color: i == index ? casebookPurple : Colors.transparent,
+                        color: i == index ? casebookMenu : Colors.transparent,
                         width: 3,
                       ),
                     ),
@@ -982,7 +1023,7 @@ class _TabBar extends StatelessWidget {
                   child: Text(
                     labels[i],
                     style: TextStyle(
-                      color: i == index ? casebookText : casebookMuted,
+                      color: i == index ? casebookMenu : casebookMuted,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
@@ -1035,9 +1076,11 @@ class _TimelineState extends State<_Timeline> {
                 (event.fileName ?? '').toLowerCase().contains(q);
           }).toList();
 
-    return ListView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-      children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
         if (widget.canCreate)
           PurpleButton(
             icon: Icons.add,
@@ -1251,7 +1294,8 @@ class _TimelineState extends State<_Timeline> {
               ),
             ],
           ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -1294,9 +1338,11 @@ class _DocumentsState extends State<_Documents> {
               .where((document) => document.name.toLowerCase().contains(q))
               .toList();
 
-    return ListView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-      children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
         if (widget.canCreate)
           PurpleButton(
             icon: Icons.upload,
@@ -1374,7 +1420,8 @@ class _DocumentsState extends State<_Documents> {
                 ],
               ),
             ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -1450,6 +1497,16 @@ class _Parties extends StatelessWidget {
                           fontSize: 12,
                         ),
                       ),
+                      if ((party.phone ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          party.phone!,
+                          style: const TextStyle(
+                            color: casebookText,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

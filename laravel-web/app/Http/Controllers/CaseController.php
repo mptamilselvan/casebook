@@ -35,14 +35,19 @@ class CaseController extends Controller
         if (! $can['DOCUMENT']['view'] && $tab === 'Documents') {
             $tab = 'Parties';
         }
+        if ($tab === 'Settings' && ! $can['CASE']['delete']) {
+            $tab = $can['TIMELINE']['view'] ? 'Timeline' : 'Parties';
+        }
 
-        $cases = $can['CASE']['view']
-            ? Casebook::applyList(CourtCase::query(), $filter)->get()
-            : collect();
-
-        $active = $request->filled('case')
-            ? $cases->firstWhere('id', $request->integer('case'))
+        $list = $can['CASE']['view']
+            ? Casebook::applyList(CourtCase::query(), $filter)
             : null;
+        $active = $list && $request->filled('case')
+            ? (clone $list)->whereKey($request->integer('case'))->first()
+            : null;
+        $cases = $list
+            ? Casebook::listPage($list, Casebook::PER_PAGE)
+            : new \Illuminate\Pagination\LengthAwarePaginator([], 0, Casebook::PER_PAGE);
         $active?->load([
             'caseParties',
             'events',
@@ -85,10 +90,11 @@ class CaseController extends Controller
         RoleAccess::authorize($request->user(), 'CASE', 'create');
 
         $validator = Validator::make($request->all(), [
-            'state' => ['required', 'string', 'max:100'],
-            'district' => ['required', 'string', 'max:100'],
+            'state' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
+            'district' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
             'area' => ['nullable', 'string', 'max:100'],
-            'court' => ['required', 'string', 'max:255'],
+            'court' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:255'],
+            'client_phone' => ['nullable', 'string', 'max:20'],
             'case_type_id' => ['nullable', 'integer', 'exists:case_types,id'],
             'court_type' => ['nullable', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
             'case_number' => ['nullable', 'string', 'max:100'],
@@ -122,7 +128,15 @@ class CaseController extends Controller
         }
 
         $data = $validator->validated();
-        IndiaLocations::rememberCourt($data['state'], $data['district'], $data['court'], $data['area'] ?? null);
+        $supreme = ($data['court_type'] ?? null) === 'supreme';
+        if ($supreme) {
+            $data['state'] = null;
+            $data['district'] = null;
+            $data['area'] = null;
+            $data['court'] = Casebook::SUPREME_COURT;
+        } else {
+            IndiaLocations::rememberCourt($data['state'], $data['district'], $data['court'], $data['area'] ?? null);
+        }
         $number = trim((string) ($data['case_number'] ?? ''));
         $year = trim((string) ($data['case_year'] ?? ''));
         $title = trim($number.'/'.$year, '/');
@@ -134,6 +148,7 @@ class CaseController extends Controller
             'district' => $data['district'] ?? null,
             'area' => filled($data['area'] ?? null) ? $data['area'] : null,
             'court' => $data['court'],
+            'client_phone' => filled($data['client_phone'] ?? null) ? $data['client_phone'] : null,
             'case_type_id' => $data['case_type_id'] ?? null,
             'court_type' => $data['court_type'] ?? null,
             'case_number' => $number !== '' ? $number : null,
@@ -210,8 +225,6 @@ class CaseController extends Controller
         RoleAccess::authorize($request->user(), 'CASE', 'delete');
 
         $deletedId = $case->id;
-        $case->load(['documents', 'events']);
-        $case->deleteStoredFiles();
         $case->delete();
 
         $next = CourtCase::query()->find($request->integer('case'));

@@ -6,6 +6,7 @@ use App\Models\Plan;
 use App\Models\Price;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Models\UserUsage;
 use Illuminate\Http\Client\Request;
 use Database\Seeders\PlanSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -157,6 +158,60 @@ class PaymentTest extends TestCase
         $this->assertSame('monthly', $fresh->billing_interval);
         $this->assertSame('active', $fresh->subscription_status);
         $this->assertSame('sub_test_1', $fresh->razorpay_subscription_id);
+    }
+
+    public function test_an_upgrade_keeps_usage_and_carries_the_previous_allowance(): void
+    {
+        $user = User::factory()->create();
+        $user->assignFreePlan();
+        UserUsage::query()->create([
+            'user_id' => $user->id,
+            'cases_count' => 4,
+            'storage_bytes' => 2048,
+        ]);
+        $basic = Plan::query()->where('code', Plan::BASIC)->firstOrFail();
+        Transaction::query()->create([
+            'user_id' => $user->id,
+            'plan_id' => $basic->id,
+            'price_id' => $basic->inrPrice()->id,
+            'plan_name' => 'Basic',
+            'amount' => 100,
+            'currency' => 'INR',
+            'interval' => 'monthly',
+            'status' => Transaction::PENDING,
+            'razorpay_subscription_id' => 'sub_upgrade_1',
+            'email' => $user->email,
+        ]);
+        $signature = hash_hmac('sha256', 'pay_upgrade_1|sub_upgrade_1', 'test-secret');
+
+        $this->actingAs($user)
+            ->postJson(route('plans.verify'), [
+                'razorpay_subscription_id' => 'sub_upgrade_1',
+                'razorpay_payment_id' => 'pay_upgrade_1',
+                'razorpay_signature' => $signature,
+            ])
+            ->assertOk()
+            ->assertJsonPath('plan_name', 'Basic')
+            ->assertJsonPath('user.plan_name', 'Basic')
+            ->assertJsonPath('user.usage.cases_count', 4)
+            ->assertJsonPath('user.usage.storage_bytes', 2048)
+            ->assertJsonPath('user.usage.cases_limit', 60)
+            ->assertJsonPath('user.usage.storage_limit_label', '6 GB');
+
+        $fresh = $user->fresh();
+        $this->assertSame($basic->id, $fresh->plan_id);
+        $this->assertSame(10, $fresh->carried_cases);
+        $this->assertSame(1, $fresh->carried_space_gb);
+        $this->assertSame(4, UserUsage::query()->where('user_id', $user->id)->value('cases_count'));
+        $this->assertSame(2048, UserUsage::query()->where('user_id', $user->id)->value('storage_bytes'));
+
+        $this->actingAs($fresh)
+            ->get(route('plans.index'))
+            ->assertOk()
+            ->assertSee('Your plan')
+            ->assertSee('6 GB storage')
+            ->assertSee('60 cases')
+            ->assertSee('Includes 10 cases and 1 GB from your previous plan.');
     }
 
     public function test_a_bad_signature_leaves_the_plan_unchanged(): void

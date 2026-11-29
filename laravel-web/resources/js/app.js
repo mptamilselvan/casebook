@@ -66,6 +66,9 @@ window.casebookPage = function (config) {
         init() {
             this.applyTheme();
             this.syncCourtChoice();
+            if (this.courtType === 'supreme') {
+                this.applyCourtType();
+            }
             if (config.modal === 'event') {
                 this.tab = 'Timeline';
             }
@@ -142,10 +145,36 @@ window.casebookPage = function (config) {
             return names;
         },
         courtValue() {
+            if (this.courtType === 'supreme') {
+                return 'Supreme Court of India';
+            }
             if (this.courtChoice === 'Other') {
                 return (this.courtOther || '').trim();
             }
             return this.courtChoice || '';
+        },
+        applyCourtType() {
+            if (this.courtType === 'supreme') {
+                this.state = '';
+                this.district = '';
+                this.area = '';
+                this.stateQuery = '';
+                this.districtQuery = '';
+                this.areaQuery = '';
+                this.stateMenu = false;
+                this.districtMenu = false;
+                this.areaMenu = false;
+                this.courtMenu = false;
+                this.courtChoice = 'Supreme Court of India';
+                this.courtQuery = 'Supreme Court of India';
+                this.courtOther = '';
+                return;
+            }
+            if (this.courtChoice === 'Supreme Court of India') {
+                this.courtChoice = '';
+                this.courtQuery = '';
+                this.courtOther = '';
+            }
         },
         chooseState(name) {
             this.state = name;
@@ -227,6 +256,8 @@ window.casebookPage = function (config) {
             this.caseYear = String(new Date().getFullYear());
             this.p1Role = 'Petitioner';
             this.p2Role = 'Respondent';
+            this.courtType = '';
+            this.caseTypeId = '';
             this.modalStep = 1;
             this.newCaseOpen = true;
             this.topMenuOpen = false;

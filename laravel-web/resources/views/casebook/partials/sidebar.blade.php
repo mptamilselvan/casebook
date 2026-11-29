@@ -72,22 +72,26 @@
         <div class="px-3 space-y-0.5 mt-2">
             @php
                 $menuOff = 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[#20222B] hover:text-gray-800 dark:hover:text-gray-200';
-                $menuOn = 'bg-blue-600/20 text-blue-500 font-bold';
+                $menuOn = 'font-bold text-white';
+                $casesOn = request()->routeIs('cases.index');
+                $plansOn = request()->routeIs('plans.index');
+                $peopleOn = request()->routeIs('people.*');
+                $rolesOn = request()->routeIs('team.permissions.*');
             @endphp
-            <a href="{{ route('cases.index', ['filter' => $filter ?? 'All']) }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ request()->routeIs('cases.index') ? $menuOn : $menuOff }}">
-                <x-icon name="briefcase" class="w-4 h-4" style="color:#2563EB" />
+            <a href="{{ route('cases.index', ['filter' => $filter ?? 'All']) }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $casesOn ? $menuOn : $menuOff }}" @if ($casesOn) style="background:#782fe4" @endif>
+                <x-icon name="briefcase" class="w-4 h-4" style="color:{{ $casesOn ? '#fff' : '#2563EB' }}" />
                 <span class="text-sm">Cases</span>
             </a>
-            <a href="{{ route('plans.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ request()->routeIs('plans.index') ? $menuOn : $menuOff }}">
-                <x-icon name="indian-rupee" class="w-4 h-4" style="color:#CA8A04" />
+            <a href="{{ route('plans.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $plansOn ? $menuOn : $menuOff }}" @if ($plansOn) style="background:#782fe4" @endif>
+                <x-icon name="indian-rupee" class="w-4 h-4" style="color:{{ $plansOn ? '#fff' : '#CA8A04' }}" />
                 <span class="text-sm">Prices</span>
             </a>
-            <a href="{{ route('people.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ request()->routeIs('people.*') ? $menuOn : $menuOff }}">
-                <x-icon name="users" class="w-4 h-4" style="color:#059669" />
+            <a href="{{ route('people.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $peopleOn ? $menuOn : $menuOff }}" @if ($peopleOn) style="background:#782fe4" @endif>
+                <x-icon name="users" class="w-4 h-4" style="color:{{ $peopleOn ? '#fff' : '#059669' }}" />
                 <span class="text-sm">People Management</span>
             </a>
-            <a href="{{ route('team.permissions.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ request()->routeIs('team.permissions.*') ? $menuOn : $menuOff }}">
-                <x-icon name="list-todo" class="w-4 h-4" style="color:#7C3AED" />
+            <a href="{{ route('team.permissions.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $rolesOn ? $menuOn : $menuOff }}" @if ($rolesOn) style="background:#782fe4" @endif>
+                <x-icon name="list-todo" class="w-4 h-4" style="color:{{ $rolesOn ? '#fff' : '#7C3AED' }}" />
                 <span class="text-sm">Roles &amp; Permissions</span>
             </a>
         </div>

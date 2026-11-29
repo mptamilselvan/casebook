@@ -8,11 +8,14 @@ use App\Support\Usage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CourtCase extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'cases';
 
     protected $fillable = [
@@ -23,6 +26,7 @@ class CourtCase extends Model
         'district',
         'area',
         'court',
+        'client_phone',
         'case_number',
         'case_year',
         'case_type_id',

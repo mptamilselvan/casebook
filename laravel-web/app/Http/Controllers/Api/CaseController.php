@@ -26,11 +26,19 @@ class CaseController extends Controller
         $today = today();
         $can = RoleAccess::map($request->user());
 
-        $cases = $can['CASE']['view']
-            ? Casebook::applyList(CourtCase::query(), $filter)->get()
-            : collect();
-
-        $active = $cases->firstWhere('id', $request->integer('case')) ?? $cases->first();
+        $list = $can['CASE']['view']
+            ? Casebook::applyList(CourtCase::query(), $filter)
+            : null;
+        $perPage = $request->exists('per_page') ? $request->integer('per_page') : Casebook::PER_PAGE;
+        $active = $list && $request->filled('case')
+            ? (clone $list)->whereKey($request->integer('case'))->first()
+            : null;
+        $cases = $list
+            ? Casebook::listPage($list, $perPage)
+            : new \Illuminate\Pagination\LengthAwarePaginator([], 0, Casebook::PER_PAGE);
+        if ($active === null && $perPage > 0) {
+            $active = $cases->getCollection()->first();
+        }
 
         $templates = Template::query()->orderBy('title')->get();
 
@@ -48,7 +56,11 @@ class CaseController extends Controller
             'folders' => Casebook::FOLDERS,
             'locations' => IndiaLocations::tree(),
             'case_types' => CaseType::query()->orderBy('sort_order')->orderBy('code')->get(['id', 'code', 'name', 'category']),
-            'cases' => $cases->map(fn (CourtCase $case) => CasebookData::caseSummary($case))->values(),
+            'cases' => $cases->getCollection()->map(fn (CourtCase $case) => CasebookData::caseSummary($case))->values(),
+            'page' => $cases->currentPage(),
+            'per_page' => $cases->perPage(),
+            'last_page' => $cases->lastPage(),
+            'total' => $cases->total(),
             'case' => $active ? CasebookData::caseDetail($active) : null,
             'templates' => $templates->map(fn (Template $template) => CasebookData::template($template))->values(),
             'usage' => Usage::summary($request->user()),
@@ -68,10 +80,11 @@ class CaseController extends Controller
         RoleAccess::authorize($request->user(), 'CASE', 'create');
 
         $data = $request->validate([
-            'state' => ['required', 'string', 'max:100'],
-            'district' => ['required', 'string', 'max:100'],
+            'state' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
+            'district' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
             'area' => ['nullable', 'string', 'max:100'],
-            'court' => ['required', 'string', 'max:255'],
+            'court' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:255'],
+            'client_phone' => ['nullable', 'string', 'max:20'],
             'case_type_id' => ['nullable', 'integer', 'exists:case_types,id'],
             'court_type' => ['nullable', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
             'case_number' => ['nullable', 'string', 'max:100'],
@@ -92,7 +105,15 @@ class CaseController extends Controller
             throw ValidationException::withMessages(['case' => $reason]);
         }
 
-        IndiaLocations::rememberCourt($data['state'], $data['district'], $data['court'], $data['area'] ?? null);
+        $supreme = ($data['court_type'] ?? null) === 'supreme';
+        if ($supreme) {
+            $data['state'] = null;
+            $data['district'] = null;
+            $data['area'] = null;
+            $data['court'] = Casebook::SUPREME_COURT;
+        } else {
+            IndiaLocations::rememberCourt($data['state'], $data['district'], $data['court'], $data['area'] ?? null);
+        }
         $number = trim((string) ($data['case_number'] ?? ''));
         $year = trim((string) ($data['case_year'] ?? ''));
         $title = trim($number.'/'.$year, '/');
@@ -104,6 +125,7 @@ class CaseController extends Controller
             'district' => $data['district'] ?? null,
             'area' => filled($data['area'] ?? null) ? $data['area'] : null,
             'court' => $data['court'],
+            'client_phone' => filled($data['client_phone'] ?? null) ? $data['client_phone'] : null,
             'case_type_id' => $data['case_type_id'] ?? null,
             'court_type' => $data['court_type'] ?? null,
             'case_number' => $number !== '' ? $number : null,
@@ -147,6 +169,7 @@ class CaseController extends Controller
             'case_year' => ['nullable', 'string', 'max:10'],
             'case_type_id' => ['nullable', 'integer', 'exists:case_types,id'],
             'court_type' => ['nullable', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
+            'client_phone' => ['nullable', 'string', 'max:20'],
             'party1_role' => ['nullable', 'in:'.implode(',', array_keys(Casebook::PARTY_1))],
             'party2_role' => ['nullable', 'in:'.implode(',', array_keys(Casebook::PARTY_2))],
             'mode' => ['nullable', Rule::enum(CaseMode::class)],
@@ -168,16 +191,24 @@ class CaseController extends Controller
             }
         }
 
+        $courtType = $request->exists('court_type') ? ($data['court_type'] ?? null) : $case->court_type;
         $state = $request->exists('state') ? ($data['state'] ?: null) : $case->state;
         $district = $request->exists('district') ? ($data['district'] ?: null) : $case->district;
         $area = $request->exists('area') ? ($data['area'] ?: null) : $case->area;
-        if ($state && $district) {
-            IndiaLocations::rememberCourt($state, $district, $data['court'], $area);
+        $court = $data['court'];
+        if ($courtType === 'supreme') {
+            $state = null;
+            $district = null;
+            $area = null;
+            $court = Casebook::SUPREME_COURT;
+        } elseif ($state && $district) {
+            IndiaLocations::rememberCourt($state, $district, $court, $area);
         }
 
         $case->update([
             'title' => $title !== '' ? $title : $case->title,
-            'court' => $data['court'],
+            'court' => $court,
+            'client_phone' => $request->exists('client_phone') ? ($data['client_phone'] ?: null) : $case->client_phone,
             'status' => filled($data['status'] ?? null) ? $data['status'] : $case->status,
             'state' => $state,
             'district' => $district,
@@ -185,7 +216,7 @@ class CaseController extends Controller
             'case_number' => $number !== '' ? $number : null,
             'case_year' => $year !== '' ? $year : null,
             'case_type_id' => $request->exists('case_type_id') ? ($data['case_type_id'] ?? null) : $case->case_type_id,
-            'court_type' => $request->exists('court_type') ? ($data['court_type'] ?? null) : $case->court_type,
+            'court_type' => $courtType,
             'party1_role' => $data['party1_role'] ?? $case->party1_role,
             'party2_role' => $data['party2_role'] ?? $case->party2_role,
             'mode' => filled($data['mode'] ?? null) ? $data['mode'] : $case->mode,
@@ -216,8 +247,6 @@ class CaseController extends Controller
     {
         RoleAccess::authorize($request->user(), 'CASE', 'delete');
 
-        $case->load(['documents', 'events']);
-        $case->deleteStoredFiles();
         $case->delete();
 
         return response()->json(['status' => 'deleted']);

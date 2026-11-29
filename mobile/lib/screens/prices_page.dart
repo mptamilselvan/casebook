@@ -17,6 +17,7 @@ class PlanOffer {
     required this.yearlyLabel,
     required this.free,
     required this.current,
+    this.carriedNote,
   });
 
   final int id;
@@ -27,18 +28,28 @@ class PlanOffer {
   final String yearlyLabel;
   final bool free;
   final bool current;
+  final String? carriedNote;
 
   static List<PlanOffer> listFromJson(Map<String, dynamic> json) {
     final currentId = json['current_plan_id'];
     final plans = json['plans'] as List? ?? [];
+    final allowance = json['allowance'];
     return [
       for (final item in plans)
         if (item is Map<String, dynamic> || item is Map)
-          PlanOffer.fromJson(Map<String, dynamic>.from(item), currentId),
+          PlanOffer.fromJson(
+            Map<String, dynamic>.from(item),
+            currentId,
+            allowance is Map ? Map<String, dynamic>.from(allowance) : null,
+          ),
     ];
   }
 
-  factory PlanOffer.fromJson(Map<String, dynamic> json, Object? currentId) {
+  factory PlanOffer.fromJson(
+    Map<String, dynamic> json,
+    Object? currentId, [
+    Map<String, dynamic>? allowance,
+  ]) {
     var monthly = '';
     var yearly = '';
     final prices = json['prices'];
@@ -64,16 +75,30 @@ class PlanOffer {
     }
     final monthlyAmount = _amount(json, 'monthly');
     final yearlyAmount = _amount(json, 'yearly');
+    final current =
+        currentId is num && currentId.toInt() == (json['id'] as num).toInt();
+    final carriedCases = (allowance?['carried_cases'] as num?)?.toInt() ?? 0;
+    final carriedSpace = (allowance?['carried_space_gb'] as num?)?.toInt() ?? 0;
+    final carried = current && (carriedCases > 0 || carriedSpace > 0);
+    final casesLimit = allowance?['cases_limit'];
     return PlanOffer(
       id: (json['id'] as num).toInt(),
       name: json['name'] as String? ?? '',
-      spaceLabel: json['space_label'] as String? ?? '',
-      casesLabel: json['cases_label'] as String? ?? '',
+      spaceLabel: carried
+          ? '${allowance?['space_gb']} GB'
+          : json['space_label'] as String? ?? '',
+      casesLabel: carried
+          ? (casesLimit == null
+                ? 'Unlimited cases'
+                : '${(casesLimit as num).toInt()} cases')
+          : json['cases_label'] as String? ?? '',
       monthlyLabel: monthly,
       yearlyLabel: yearly,
       free: monthlyAmount == 0 && yearlyAmount == 0,
-      current:
-          currentId is num && currentId.toInt() == (json['id'] as num).toInt(),
+      current: current,
+      carriedNote: carried
+          ? 'Includes $carriedCases cases and $carriedSpace GB from your previous plan.'
+          : null,
     );
   }
 
@@ -183,17 +208,24 @@ class _PricesPageState extends State<PricesPage> {
 
   void _openCheckout(Map<String, dynamic> body) {
     _razorpay?.clear();
+    final startedId = _text(body['subscription_id']);
     final razorpay = Razorpay();
     razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, (
       PaymentSuccessResponse response,
     ) async {
       try {
         final data = response.data;
+        final subscriptionId =
+            _text(data?['razorpay_subscription_id']) ?? startedId;
+        final paymentId = _text(response.paymentId);
+        final signature = _text(response.signature);
+        if (subscriptionId == null || paymentId == null || signature == null) {
+          throw ApiException('Payment could not be confirmed.');
+        }
         final verified = await widget.api.postJson('plans/verify', {
-          'razorpay_subscription_id':
-              data?['razorpay_subscription_id'] ?? response.orderId,
-          'razorpay_payment_id': response.paymentId,
-          'razorpay_signature': response.signature,
+          'razorpay_subscription_id': subscriptionId,
+          'razorpay_payment_id': paymentId,
+          'razorpay_signature': signature,
         });
         if (verified is Map) {
           await _finish(Map<String, dynamic>.from(verified));
@@ -246,6 +278,14 @@ class _PricesPageState extends State<PricesPage> {
     }
     razorpay.open(options);
     _razorpay = razorpay;
+  }
+
+  String? _text(Object? value) {
+    final text = value?.toString().trim() ?? '';
+    if (text.isEmpty || text == 'null') {
+      return null;
+    }
+    return text;
   }
 
   String _priceLabel(PlanOffer plan) {
@@ -478,6 +518,13 @@ class _PlanCard extends StatelessWidget {
           Text(plan.spaceLabel, style: const TextStyle(color: casebookMuted)),
           const SizedBox(height: 4),
           Text(plan.casesLabel, style: const TextStyle(color: casebookMuted)),
+          if (plan.carriedNote != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              plan.carriedNote!,
+              style: const TextStyle(color: casebookMuted),
+            ),
+          ],
           if (onApply != null || applying) ...[
             const SizedBox(height: 16),
             SizedBox(

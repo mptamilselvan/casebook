@@ -20,6 +20,8 @@ class AppState extends ChangeNotifier {
   String? mode;
   String filter = 'All';
   String search = '';
+  int page = 1;
+  List<CaseSummary> calendarCases = const [];
   bool busy = false;
   String? error;
 
@@ -104,6 +106,7 @@ class AppState extends ChangeNotifier {
     if (id != null) {
       query.write('&case=$id');
     }
+    query.write('&page=$page');
     final body = await api.getJson(query.toString()) as Map<String, dynamic>;
     workspace = Workspace.fromJson(body);
     final usage = body['usage'];
@@ -111,6 +114,15 @@ class AppState extends ChangeNotifier {
       user = user!.withUsage(Map<String, dynamic>.from(usage));
     }
     filter = workspace!.filter;
+    page = workspace!.page;
+    notifyListeners();
+  }
+
+  Future<void> loadCalendar() async {
+    final body =
+        await api.getJson('casebook?filter=All&per_page=0')
+            as Map<String, dynamic>;
+    calendarCases = Workspace.fromJson(body).cases;
     notifyListeners();
   }
 
@@ -121,6 +133,13 @@ class AppState extends ChangeNotifier {
 
   Future<void> setFilter(String value) async {
     filter = value;
+    page = 1;
+    notifyListeners();
+    await load(keepSelection: false);
+  }
+
+  Future<void> setPage(int value) async {
+    page = value < 1 ? 1 : value;
     notifyListeners();
     await load(keepSelection: false);
   }
@@ -137,6 +156,7 @@ class AppState extends ChangeNotifier {
       await prefs.setString('casebook_mode', createdMode);
     }
     filter = 'All';
+    page = 1;
     await load(caseId: created.id, keepSelection: false);
     return created;
   }

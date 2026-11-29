@@ -13,6 +13,7 @@ class CaseParty extends Model
     protected $fillable = [
         'side',
         'name',
+        'phone',
         'sort_order',
     ];
 
