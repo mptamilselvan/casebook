@@ -7,7 +7,6 @@ import 'case_page.dart';
 import 'chrome.dart';
 import 'forms.dart';
 import 'prices_page.dart';
-import 'team_pages.dart';
 
 enum _Screen { list, caseView, templates, calendar }
 
@@ -92,6 +91,7 @@ class _CasebookPageState extends State<CasebookPage> {
     return Scaffold(
       key: scaffoldKey,
       backgroundColor: Colors.white,
+      drawerEdgeDragWidth: 12,
       drawer: Drawer(
         width: MediaQuery.sizeOf(context).width * 0.82,
         backgroundColor: Colors.white,
@@ -120,20 +120,6 @@ class _CasebookPageState extends State<CasebookPage> {
                             state.notifyListeners();
                           },
                         ),
-                      ),
-                    );
-                  },
-                  onPeople: () {
-                    _closeMenu();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => PeoplePage(api: state.api)),
-                    );
-                  },
-                  onPermissions: () {
-                    _closeMenu();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => RolesPermissionsPage(api: state.api),
                       ),
                     );
                   },
@@ -208,8 +194,6 @@ class _Menu extends StatelessWidget {
     required this.onNewCase,
     required this.onTemplates,
     required this.onPrices,
-    required this.onPeople,
-    required this.onPermissions,
     this.onSwitchMode,
   });
 
@@ -218,8 +202,6 @@ class _Menu extends StatelessWidget {
   final VoidCallback onNewCase;
   final VoidCallback onTemplates;
   final VoidCallback onPrices;
-  final VoidCallback onPeople;
-  final VoidCallback onPermissions;
   final VoidCallback? onSwitchMode;
 
   @override
@@ -280,20 +262,6 @@ class _Menu extends StatelessWidget {
                   selected: false,
                   accent: const Color(0xFFCA8A04),
                   onTap: onPrices,
-                ),
-                _StatRow(
-                  icon: Icons.group_outlined,
-                  label: 'People Management',
-                  selected: false,
-                  accent: const Color(0xFF059669),
-                  onTap: onPeople,
-                ),
-                _StatRow(
-                  icon: Icons.checklist,
-                  label: 'Roles & Permissions',
-                  selected: false,
-                  accent: const Color(0xFF7C3AED),
-                  onTap: onPermissions,
                 ),
               ],
             ),
@@ -426,24 +394,27 @@ class _CaseListScreen extends StatelessWidget {
               onPage: onPage,
             ),
           Expanded(
-            child: cases.isEmpty
-                ? const Center(
-                    child: Text(
-                      'No cases in this list.',
-                      style: TextStyle(color: casebookMuted),
+            child: _FilterSwipe(
+              onSwipe: (direction) => _moveFilter(state.filter, direction, onFilter),
+              child: cases.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'No cases in this list.',
+                        style: TextStyle(color: casebookMuted),
+                      ),
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      children: [
+                        for (final item in cases)
+                          _CaseTile(
+                            item: item,
+                            selected: false,
+                            onTap: () => onOpenCase(item),
+                          ),
+                      ],
                     ),
-                  )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    children: [
-                      for (final item in cases)
-                        _CaseTile(
-                          item: item,
-                          selected: false,
-                          onTap: () => onOpenCase(item),
-                        ),
-                    ],
-                  ),
+            ),
           ),
         ],
       ),
@@ -542,7 +513,54 @@ class _PageBar extends StatelessWidget {
   }
 }
 
-class _CaseListTabs extends StatelessWidget {
+void _moveFilter(String filter, int direction, ValueChanged<String> onFilter) {
+  final index = _CaseListTabs.labels.indexWhere(
+    (label) => _CaseListTabs.matches(label, filter),
+  );
+  final next = (index < 0 ? 0 : index) + direction;
+  if (next < 0 || next >= _CaseListTabs.labels.length) {
+    return;
+  }
+  onFilter(_CaseListTabs.labels[next]);
+}
+
+class _FilterSwipe extends StatefulWidget {
+  const _FilterSwipe({required this.onSwipe, required this.child});
+
+  final ValueChanged<int> onSwipe;
+  final Widget child;
+
+  @override
+  State<_FilterSwipe> createState() => _FilterSwipeState();
+}
+
+class _FilterSwipeState extends State<_FilterSwipe> {
+  Offset? _start;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (event) => _start = event.position,
+      onPointerCancel: (_) => _start = null,
+      onPointerUp: (event) {
+        final start = _start;
+        _start = null;
+        if (start == null) {
+          return;
+        }
+        final delta = event.position - start;
+        if (delta.dx.abs() < 48 || delta.dx.abs() < delta.dy.abs()) {
+          return;
+        }
+        widget.onSwipe(delta.dx < 0 ? 1 : -1);
+      },
+      child: widget.child,
+    );
+  }
+}
+
+class _CaseListTabs extends StatefulWidget {
   const _CaseListTabs({
     required this.filter,
     required this.counts,
@@ -552,14 +570,6 @@ class _CaseListTabs extends StatelessWidget {
   final String filter;
   final Map<String, int> counts;
   final ValueChanged<String> onFilter;
-
-  int _count(String label) {
-    return switch (label) {
-      'All' => counts['All'] ?? counts['All Cases'] ?? 0,
-      'Today' => counts['Today'] ?? counts["Today's Hearings"] ?? 0,
-      _ => counts[label] ?? 0,
-    };
-  }
 
   static const labels = [
     'All',
@@ -573,12 +583,127 @@ class _CaseListTabs extends StatelessWidget {
     'Supreme court',
   ];
 
-  bool _selected(String label) {
+  static bool matches(String label, String filter) {
     return switch (label) {
       'All' => filter == 'All' || filter == 'All Cases',
       'Today' => filter == 'Today' || filter == "Today's Hearings",
       _ => filter == label,
     };
+  }
+
+  @override
+  State<_CaseListTabs> createState() => _CaseListTabsState();
+}
+
+class _CaseListTabsState extends State<_CaseListTabs> {
+  final _controller = ScrollController();
+  double _tabWidth = 0;
+  double? _originX;
+  double? _originY;
+  double _originOffset = 0;
+  bool _dragging = false;
+  Duration? _lastTime;
+  double? _lastX;
+  double _velocity = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CaseListTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.filter != widget.filter) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
+    }
+  }
+
+  int _count(String label) {
+    final counts = widget.counts;
+    return switch (label) {
+      'All' => counts['All'] ?? counts['All Cases'] ?? 0,
+      'Today' => counts['Today'] ?? counts["Today's Hearings"] ?? 0,
+      _ => counts[label] ?? 0,
+    };
+  }
+
+  void _revealSelected() {
+    if (!_controller.hasClients || _tabWidth <= 0) {
+      return;
+    }
+    final index = _CaseListTabs.labels.indexWhere(
+      (label) => _CaseListTabs.matches(label, widget.filter),
+    );
+    if (index < 0) {
+      return;
+    }
+    final position = _controller.position;
+    final start = index * _tabWidth;
+    final end = start + _tabWidth;
+    var target = position.pixels;
+    if (start < position.pixels) {
+      target = start;
+    } else if (end > position.pixels + position.viewportDimension) {
+      target = end - position.viewportDimension;
+    }
+    _controller.animateTo(
+      target.clamp(0, position.maxScrollExtent),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+  }
+
+  void _onDown(PointerDownEvent event) {
+    _originX = event.position.dx;
+    _originY = event.position.dy;
+    _originOffset = _controller.hasClients ? _controller.offset : 0;
+    _dragging = false;
+    _velocity = 0;
+    _lastTime = event.timeStamp;
+    _lastX = event.position.dx;
+  }
+
+  void _onMove(PointerMoveEvent event) {
+    final origin = _originX;
+    if (origin == null || !_controller.hasClients) {
+      return;
+    }
+    final now = event.timeStamp;
+    final previousTime = _lastTime;
+    final previousX = _lastX;
+    if (previousTime != null && previousX != null) {
+      final seconds = (now - previousTime).inMicroseconds / 1000000;
+      if (seconds > 0) {
+        _velocity = (event.position.dx - previousX) / seconds;
+      }
+    }
+    _lastTime = now;
+    _lastX = event.position.dx;
+    final dx = event.position.dx - origin;
+    final dy = event.position.dy - (_originY ?? event.position.dy);
+    if (!_dragging && (dx.abs() < 18 || dx.abs() < dy.abs())) {
+      return;
+    }
+    _dragging = true;
+    final max = _controller.position.maxScrollExtent;
+    _controller.jumpTo((_originOffset - dx).clamp(0.0, max));
+  }
+
+  void _onUp(PointerUpEvent event) {
+    if (_dragging && _controller.hasClients) {
+      final max = _controller.position.maxScrollExtent;
+      final target = (_controller.offset - _velocity * 0.12).clamp(0.0, max);
+      _controller.animateTo(
+        target,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOut,
+      );
+    }
+    _originX = null;
+    _originY = null;
+    _dragging = false;
   }
 
   @override
@@ -589,15 +714,28 @@ class _CaseListTabs extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final tabWidth = constraints.maxWidth / 3;
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final label in labels)
-                  SizedBox(
-                    width: tabWidth,
-                    child: InkWell(
-                      onTap: () => onFilter(label),
+          _tabWidth = tabWidth;
+          return Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: _onDown,
+            onPointerMove: _onMove,
+            onPointerUp: _onUp,
+            onPointerCancel: (_) {
+              _originX = null;
+              _originY = null;
+              _dragging = false;
+            },
+            child: SingleChildScrollView(
+              controller: _controller,
+              scrollDirection: Axis.horizontal,
+              physics: const NeverScrollableScrollPhysics(),
+              child: Row(
+                children: [
+                  for (final label in _CaseListTabs.labels)
+                    SizedBox(
+                      width: tabWidth,
+                      child: InkWell(
+                      onTap: () => widget.onFilter(label),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
@@ -607,7 +745,7 @@ class _CaseListTabs extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: _selected(label)
+                              color: _CaseListTabs.matches(label, widget.filter)
                                   ? casebookMenu
                                   : casebookMuted,
                               fontSize: 14,
@@ -617,7 +755,7 @@ class _CaseListTabs extends StatelessWidget {
                           Text(
                             '${_count(label)}',
                             style: TextStyle(
-                              color: _selected(label)
+                              color: _CaseListTabs.matches(label, widget.filter)
                                   ? casebookMenu
                                   : casebookMuted,
                               fontSize: 11,
@@ -628,7 +766,7 @@ class _CaseListTabs extends StatelessWidget {
                           Container(
                             height: 2,
                             width: 36,
-                            color: _selected(label)
+                            color: _CaseListTabs.matches(label, widget.filter)
                                 ? casebookMenu
                                 : Colors.transparent,
                           ),
@@ -636,7 +774,8 @@ class _CaseListTabs extends StatelessWidget {
                       ),
                     ),
                   ),
-              ],
+                ],
+              ),
             ),
           );
         },
@@ -1104,6 +1243,114 @@ class _CalendarScreen extends StatefulWidget {
 class _CalendarScreenState extends State<_CalendarScreen> {
   late DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
   String? selected;
+  bool assignment = false;
+
+  static const _assignRoles = {
+    'admin': 'Admin',
+    'co-admin': 'Co-admin',
+    'elder': 'Elder',
+    'member': 'Member',
+  };
+
+  Future<void> _assign(CaseSummary item) async {
+    final email = TextEditingController();
+    var role = 'member';
+    var error = '';
+    var busy = false;
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (context, setLocal) {
+              return AlertDialog(
+                backgroundColor: Colors.white,
+                title: const Text('Assign'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: email,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: casebookField('Email'),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: role,
+                      decoration: casebookField('Role'),
+                      items: [
+                        for (final entry in _assignRoles.entries)
+                          DropdownMenuItem(
+                            value: entry.key,
+                            child: Text(entry.value),
+                          ),
+                      ],
+                      onChanged: busy
+                          ? null
+                          : (value) {
+                              if (value != null) {
+                                setLocal(() => role = value);
+                              }
+                            },
+                    ),
+                    if (error.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        error,
+                        style: const TextStyle(color: Color(0xFFDC2626)),
+                      ),
+                    ],
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: busy
+                        ? null
+                        : () => Navigator.pop(dialogContext),
+                    child: const Text('Cancel'),
+                  ),
+                  TextButton(
+                    onPressed: busy
+                        ? null
+                        : () async {
+                            final address = email.text.trim();
+                            if (address.isEmpty) {
+                              setLocal(() => error = 'Enter an email.');
+                              return;
+                            }
+                            setLocal(() {
+                              busy = true;
+                              error = '';
+                            });
+                            try {
+                              await widget.state.assignPerson(
+                                item.id,
+                                address,
+                                role,
+                              );
+                              if (dialogContext.mounted) {
+                                Navigator.pop(dialogContext);
+                              }
+                            } catch (failure) {
+                              setLocal(() {
+                                busy = false;
+                                error = failure.toString();
+                              });
+                            }
+                          },
+                    child: const Text('Add'),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      email.dispose();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1144,6 +1391,44 @@ class _CalendarScreenState extends State<_CalendarScreen> {
             onAvatar: widget.onAccount,
             avatarLetter: avatarLetter(widget.state),
             notifications: widget.state.workspace?.notifications ?? const [],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+            child: Row(
+              children: [
+                for (final entry in const [
+                  (false, 'Calendar'),
+                  (true, 'Case Assignment'),
+                ])
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => assignment = entry.$1),
+                      child: Column(
+                        children: [
+                          Text(
+                            entry.$2,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: assignment == entry.$1
+                                  ? casebookMenu
+                                  : casebookMuted,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            height: 2,
+                            color: assignment == entry.$1
+                                ? casebookMenu
+                                : Colors.transparent,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           Expanded(
             child: ListView(
@@ -1238,41 +1523,88 @@ class _CalendarScreenState extends State<_CalendarScreen> {
                   else
                     for (final item in selectedCases)
                       WhiteCard(
-                        child: InkWell(
-                          onTap: () => widget.onOpen(item),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.title,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: casebookText,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                onTap: () => widget.onOpen(item),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      item.title,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: casebookText,
+                                      ),
+                                    ),
+                                    if (item.partiesLabel.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Text(
+                                          item.partiesLabel,
+                                          style: const TextStyle(
+                                            color: casebookMuted,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ),
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        item.court,
+                                        style: const TextStyle(
+                                          color: casebookMuted,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              if (item.partiesLabel.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Text(
-                                    item.partiesLabel,
-                                    style: const TextStyle(
-                                      color: casebookMuted,
-                                      fontSize: 12,
+                            ),
+                            if (assignment) ...[
+                              const SizedBox(width: 8),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  for (final person in item.assignedPeople)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: Text(
+                                        person.email,
+                                        textAlign: TextAlign.right,
+                                        style: const TextStyle(
+                                          color: casebookText,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  item.court,
-                                  style: const TextStyle(
-                                    color: casebookMuted,
-                                    fontSize: 12,
-                                  ),
-                                ),
+                                  if (widget.state.user?.id == item.userId)
+                                    TextButton(
+                                      onPressed: () => _assign(item),
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: casebookMenu,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                        ),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      child: const Text(
+                                        'Assign',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                             ],
-                          ),
+                          ],
                         ),
                       ),
                 ],

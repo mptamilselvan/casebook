@@ -34,6 +34,12 @@ class Billing
             $interval = Price::MONTHLY;
         }
 
+        if ($reason = Usage::subscriptionBlockReason()) {
+            throw ValidationException::withMessages([
+                'plan' => $reason,
+            ]);
+        }
+
         $plan->loadMissing('prices');
         $price = $plan->inrPrice($interval);
         if ($price === null) {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CourtCase;
 use App\Models\User;
+use App\Support\Usage;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -14,6 +15,7 @@ class DashboardController extends Controller
         return view('admin.dashboard', [
             'userCount' => User::query()->count(),
             'caseCount' => CourtCase::query()->withoutGlobalScope('owner')->count(),
+            'storageUsed' => Usage::storageGb(Usage::storageUsedBytes()),
         ]);
     }
 }

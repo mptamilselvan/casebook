@@ -6,6 +6,7 @@ use App\Enums\CaseMode;
 use App\Support\Casebook;
 use App\Support\Usage;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -28,6 +29,8 @@ class CourtCase extends Model
         'court',
         'client_phone',
         'case_number',
+        'case_unique_id',
+        'allowed_users',
         'case_year',
         'case_type_id',
         'type',
@@ -51,6 +54,7 @@ class CourtCase extends Model
             'next_hearing' => 'date',
             'is_pinned' => 'boolean',
             'counsel' => 'array',
+            'allowed_users' => 'array',
         ];
     }
 
@@ -87,13 +91,14 @@ class CourtCase extends Model
 
         static::creating(function (CourtCase $case) {
             $user = auth()->user() ?? request()->user();
-            if ($user === null) {
-                return;
+            if ($user !== null) {
+                $case->user_id = $user->owner_id ?: $user->id;
+                if (! filled($case->mode)) {
+                    $case->mode = CaseMode::current()?->value ?? CaseMode::Personal->value;
+                }
             }
-
-            $case->user_id = $user->owner_id ?: $user->id;
-            if (! filled($case->mode)) {
-                $case->mode = CaseMode::current()?->value ?? CaseMode::Personal->value;
+            if (! filled($case->case_unique_id)) {
+                $case->case_unique_id = Casebook::caseUniqueId($case->case_number, $case->case_year);
             }
         });
 
@@ -147,6 +152,27 @@ class CourtCase extends Model
     public function documents(): HasMany
     {
         return $this->hasMany(Document::class, 'case_id')->latest();
+    }
+
+    public function allowEmail(string $email): void
+    {
+        $email = Str::lower(trim($email));
+        $rows = collect($this->allowed_users ?? [])
+            ->filter(fn ($row) => is_array($row) && filled($row['email'] ?? null))
+            ->reject(fn ($row) => Str::lower((string) $row['email']) === $email)
+            ->map(fn ($row) => [
+                'email' => Str::lower((string) $row['email']),
+                'approved' => (bool) ($row['approved'] ?? false),
+            ])
+            ->values()
+            ->all();
+        $rows[] = [
+            'email' => $email,
+            'approved' => false,
+        ];
+
+        $this->allowed_users = $rows;
+        $this->save();
     }
 
     public function syncPartiesLabel(): void

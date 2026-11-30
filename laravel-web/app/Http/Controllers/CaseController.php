@@ -8,6 +8,7 @@ use App\Models\CaseType;
 use App\Models\CourtCase;
 use App\Models\Template;
 use App\Models\User;
+use App\Mail\ShareCase;
 use App\Support\Casebook;
 use App\Support\CasebookData;
 use App\Support\IndiaLocations;
@@ -15,6 +16,7 @@ use App\Support\RoleAccess;
 use App\Support\TeamDirectory;
 use App\Support\Usage;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -93,9 +95,13 @@ class CaseController extends Controller
             'state' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
             'district' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
             'area' => ['nullable', 'string', 'max:100'],
-            'court' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:255'],
+            'court' => ['nullable', 'required_unless:court_type,high,supreme', 'string', 'max:255'],
             'client_phone' => ['nullable', 'string', 'max:20'],
-            'case_type_id' => ['nullable', 'integer', 'exists:case_types,id'],
+            'case_type_id' => ['nullable', 'integer', Rule::exists('case_types', 'id')->where(function ($query) use ($request) {
+                if ($request->filled('court_type')) {
+                    $query->where('court_type', $request->input('court_type'));
+                }
+            })],
             'court_type' => ['nullable', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
             'case_number' => ['nullable', 'string', 'max:100'],
             'case_year' => ['nullable', 'string', 'max:10'],
@@ -128,15 +134,14 @@ class CaseController extends Controller
         }
 
         $data = $validator->validated();
-        $supreme = ($data['court_type'] ?? null) === 'supreme';
-        if ($supreme) {
-            $data['state'] = null;
-            $data['district'] = null;
-            $data['area'] = null;
-            $data['court'] = Casebook::SUPREME_COURT;
-        } else {
-            IndiaLocations::rememberCourt($data['state'], $data['district'], $data['court'], $data['area'] ?? null);
-        }
+        $placed = Casebook::placedCourt(
+            $data['court_type'] ?? null,
+            $data['state'] ?? null,
+            $data['district'] ?? null,
+            $data['area'] ?? null,
+            $data['court'] ?? null,
+        );
+        $data = array_merge($data, $placed);
         $number = trim((string) ($data['case_number'] ?? ''));
         $year = trim((string) ($data['case_year'] ?? ''));
         $title = trim($number.'/'.$year, '/');
@@ -318,6 +323,28 @@ class CaseController extends Controller
         );
 
         return $this->redirectToCase($request, $case);
+    }
+
+    public function share(Request $request, CourtCase $case)
+    {
+        RoleAccess::authorize($request->user(), 'CASE', 'edit');
+
+        $validator = Validator::make($request->all(), [
+            'email' => ['required', 'email', 'max:255'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->redirectToCase($request, $case)
+                ->withErrors($validator)
+                ->withInput()
+                ->with('share_case', true);
+        }
+
+        $email = strtolower($validator->validated()['email']);
+        $case->allowEmail($email);
+        Mail::to($email)->send(new ShareCase($case));
+
+        return $this->redirectToCase($request, $case)->with('status', 'Case id sent.');
     }
 
     public function updateTasks(Request $request, CourtCase $case)

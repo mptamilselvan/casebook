@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Setting;
 use App\Models\Plan;
 use App\Models\Price;
 use App\Models\Transaction;
@@ -50,6 +51,36 @@ class PaymentTest extends TestCase
             'amount' => 0,
             'status' => Transaction::PAID,
             'currency' => 'INR',
+        ]);
+        Http::assertNothingSent();
+    }
+
+    public function test_a_subscription_is_refused_when_storage_reaches_the_admin_limit(): void
+    {
+        Http::fake();
+        $user = User::factory()->create();
+        $user->assignFreePlan();
+        $basic = Plan::query()->where('code', Plan::BASIC)->firstOrFail();
+        Setting::put(Setting::MAX_STORAGE_GB, '1');
+        UserUsage::query()->create([
+            'user_id' => $user->id,
+            'storage_bytes' => 1073741824,
+            'cases_count' => 1,
+        ]);
+
+        $this->actingAs($user)
+            ->postJson(route('plans.checkout', $basic), ['interval' => Price::MONTHLY])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.plan.0', 'Storage has reached the 1 GB limit. Subscriptions are paused.');
+
+        Sanctum::actingAs($user);
+        $this->postJson('/api/plans/'.$basic->id.'/checkout', ['interval' => 'monthly'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.plan.0', 'Storage has reached the 1 GB limit. Subscriptions are paused.');
+
+        $this->assertDatabaseMissing('transactions', [
+            'user_id' => $user->id,
+            'plan_id' => $basic->id,
         ]);
         Http::assertNothingSent();
     }

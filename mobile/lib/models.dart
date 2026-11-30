@@ -72,6 +72,8 @@ class CaseSummary {
     this.counsel = const [],
     this.courtType,
     this.clientPhone,
+    this.caseUniqueId,
+    this.assignedPeople = const [],
   });
 
   final int id;
@@ -95,6 +97,8 @@ class CaseSummary {
   final List<String> counsel;
   final String? courtType;
   final String? clientPhone;
+  final String? caseUniqueId;
+  final List<CasePerson> assignedPeople;
 
   factory CaseSummary.fromJson(Map<String, dynamic> json) {
     return CaseSummary(
@@ -122,10 +126,17 @@ class CaseSummary {
       ],
       courtType: json['court_type'] as String?,
       clientPhone: json['client_phone'] as String?,
+      caseUniqueId: json['case_unique_id'] as String?,
+      assignedPeople: [
+        for (final item in json['assignees'] as List? ?? const [])
+          if (item is Map)
+            CasePerson.fromJson(Map<String, dynamic>.from(item)),
+      ],
     );
   }
 
-  String get haystack => '$title $partiesLabel $court'.toLowerCase();
+  String get haystack =>
+      '$title $partiesLabel $court ${caseUniqueId ?? ''}'.toLowerCase();
 }
 
 class Party {
@@ -239,6 +250,7 @@ class CaseDetail extends CaseSummary {
     super.counsel,
     super.courtType,
     super.clientPhone,
+    super.caseUniqueId,
     this.caseTypeId,
     this.caseTypeLabel,
     required this.tasks,
@@ -282,6 +294,7 @@ class CaseDetail extends CaseSummary {
       counsel: summary.counsel,
       courtType: summary.courtType,
       clientPhone: summary.clientPhone,
+      caseUniqueId: summary.caseUniqueId,
       tasks: json['tasks'] as String? ?? '',
       parties: (json['parties'] as List? ?? [])
           .map((item) => Party.fromJson(item as Map<String, dynamic>))
@@ -425,12 +438,14 @@ class CaseKind {
     required this.code,
     required this.name,
     required this.category,
+    this.courtType,
   });
 
   final int id;
   final String code;
   final String name;
   final String category;
+  final String? courtType;
 
   String get label => '$code - $name';
 
@@ -440,6 +455,7 @@ class CaseKind {
       code: json['code'] as String? ?? '',
       name: json['name'] as String? ?? '',
       category: json['category'] as String? ?? '',
+      courtType: json['court_type'] as String?,
     );
   }
 }

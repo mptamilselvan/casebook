@@ -11,6 +11,11 @@
         'tab' => $tab,
         'today' => $today,
         'locations' => $locations,
+        'caseTypes' => $caseTypes->map(fn ($type) => [
+            'id' => $type->id,
+            'label' => $type->label(),
+            'court_type' => $type->court_type,
+        ])->values(),
         'modal' => session('modal'),
         'modalStep' => (int) session('modal_step', 1),
         'templateId' => $activeTemplate?->id,

@@ -7,6 +7,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class Casebook
 {
@@ -23,6 +24,27 @@ class Casebook
     ];
 
     public const SUPREME_COURT = 'Supreme Court of India';
+
+    public static function caseUniqueId(?string $number, ?string $year): string
+    {
+        $base = trim((string) $number);
+        $year = trim((string) $year);
+        if ($year !== '') {
+            $base = trim($base.' '.$year);
+        }
+        $base = str_replace(['\\', '/', '&'], '', $base);
+        $base = trim(preg_replace('/\s+/', ' ', $base) ?? '');
+        if (mb_strlen($base) > 140) {
+            $base = mb_substr($base, 0, 140);
+        }
+
+        do {
+            $suffix = strtoupper(Str::random(6));
+            $id = $base !== '' ? $base.'-'.$suffix : 'CASE-'.$suffix;
+        } while (CourtCase::withoutGlobalScopes()->where('case_unique_id', $id)->exists());
+
+        return $id;
+    }
 
     public const TABS = ['Timeline', 'Documents', 'Templates', 'Parties', 'Tasks', 'Settings'];
 
@@ -197,5 +219,45 @@ class Casebook
         }
 
         return $bytes.' B';
+    }
+
+    /**
+     * @return array{state: ?string, district: ?string, area: ?string, court: string}
+     */
+    public static function placedCourt(?string $courtType, ?string $state, ?string $district, ?string $area, ?string $court): array
+    {
+        $state = filled($state) ? $state : null;
+        $district = filled($district) ? $district : null;
+        $area = filled($area) ? $area : null;
+        $court = trim((string) $court);
+
+        if ($courtType === 'supreme') {
+            return [
+                'state' => null,
+                'district' => null,
+                'area' => null,
+                'court' => $court !== '' ? $court : self::SUPREME_COURT,
+            ];
+        }
+
+        if ($courtType === 'high') {
+            return [
+                'state' => $state,
+                'district' => $district,
+                'area' => null,
+                'court' => $court !== '' ? $court : trim($state.' High Court'),
+            ];
+        }
+
+        if ($state && $district && $court !== '') {
+            IndiaLocations::rememberCourt($state, $district, $court, $area);
+        }
+
+        return [
+            'state' => $state,
+            'district' => $district,
+            'area' => $area,
+            'court' => $court,
+        ];
     }
 }

@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\LoginController as AdminLoginController;
 use App\Http\Controllers\Admin\PermissionController as AdminPermissionController;
 use App\Http\Controllers\Admin\PlanController as AdminPlanController;
 use App\Http\Controllers\Admin\RoleController as AdminRoleController;
+use App\Http\Controllers\Admin\SettingController as AdminSettingController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\LoginController;
@@ -52,6 +53,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::put('/roles/{user}', [AdminRoleController::class, 'update'])->name('roles.update');
         Route::get('/permissions', [AdminPermissionController::class, 'index'])->name('permissions.index');
         Route::put('/permissions', [AdminPermissionController::class, 'update'])->name('permissions.update');
+        Route::get('/settings', [AdminSettingController::class, 'edit'])->name('settings.edit');
+        Route::put('/settings', [AdminSettingController::class, 'update'])->name('settings.update');
         Route::post('/logout', [AdminLoginController::class, 'destroy'])->name('logout');
     });
 });
@@ -88,6 +91,7 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, EnsureUserIsEnabled::cl
     Route::post('/cases/{case}/status', [CaseController::class, 'updateStatus'])->name('cases.status');
     Route::post('/cases/{case}/mode', [CaseController::class, 'updateMode'])->name('cases.mode');
     Route::post('/cases/{case}/people', [CaseController::class, 'updatePeople'])->name('cases.people');
+    Route::post('/cases/{case}/share', [CaseController::class, 'share'])->name('cases.share');
     Route::post('/cases/{case}/tasks', [CaseController::class, 'updateTasks'])->name('cases.tasks');
     Route::post('/cases/{case}/parties', [CasePartyController::class, 'sync'])->name('parties.sync');
 

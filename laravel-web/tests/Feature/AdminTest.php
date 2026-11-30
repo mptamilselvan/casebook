@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Setting;
 use App\Models\User;
+use App\Models\UserUsage;
 use Database\Seeders\SuperAdminUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -100,7 +102,50 @@ class AdminTest extends TestCase
             ->assertSee('Roles')
             ->assertSee('Permissions')
             ->assertSee('Users')
-            ->assertSee('Cases');
+            ->assertSee('Cases')
+            ->assertSee('Storage used')
+            ->assertSee('0.00 GB')
+            ->assertSee('Settings');
+    }
+
+    public function test_dashboard_totals_case_storage_from_users(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_SUPERADMIN]);
+        $member = User::factory()->create();
+        UserUsage::query()->create([
+            'user_id' => $member->id,
+            'storage_bytes' => 1610612736,
+            'cases_count' => 1,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('1.50 GB');
+    }
+
+    public function test_superadmin_can_set_the_storage_limit(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_SUPERADMIN]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.settings.edit'))
+            ->assertOk()
+            ->assertSee('Maximum storage (GB)')
+            ->assertSee('0.00 GB');
+
+        $this->actingAs($admin)
+            ->put(route('admin.settings.update'), ['max_storage_gb' => 25])
+            ->assertRedirect(route('admin.settings.edit'))
+            ->assertSessionHas('status');
+
+        $this->assertSame(25, Setting::maxStorageGb());
+
+        $this->actingAs($admin)
+            ->put(route('admin.settings.update'), ['max_storage_gb' => ''])
+            ->assertRedirect(route('admin.settings.edit'));
+
+        $this->assertNull(Setting::maxStorageGb());
     }
 
     public function test_superadmin_cannot_use_the_passwordless_sign_in(): void

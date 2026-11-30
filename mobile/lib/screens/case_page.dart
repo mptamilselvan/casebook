@@ -56,6 +56,87 @@ class _CasePageState extends State<CasePage> {
     super.dispose();
   }
 
+  Future<void> _share(CaseDetail item) async {
+    final email = TextEditingController();
+    var error = '';
+    var busy = false;
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (context, setLocal) {
+              return AlertDialog(
+                backgroundColor: Colors.white,
+                title: const Text('Share case'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: email,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: casebookField(item.caseUniqueId ?? ''),
+                    ),
+                    if (error.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        error,
+                        style: const TextStyle(color: Color(0xFFDC2626)),
+                      ),
+                    ],
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: busy
+                        ? null
+                        : () => Navigator.pop(dialogContext),
+                    child: const Text('Cancel'),
+                  ),
+                  TextButton(
+                    onPressed: busy
+                        ? null
+                        : () async {
+                            final address = email.text.trim();
+                            if (address.isEmpty) {
+                              setLocal(() => error = 'Enter an email.');
+                              return;
+                            }
+                            setLocal(() {
+                              busy = true;
+                              error = '';
+                            });
+                            try {
+                              await widget.state.shareCase(item.id, address);
+                              if (dialogContext.mounted) {
+                                Navigator.pop(dialogContext);
+                              }
+                              if (mounted) {
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  const SnackBar(content: Text('Case id sent.')),
+                                );
+                              }
+                            } catch (failure) {
+                              setLocal(() {
+                                busy = false;
+                                error = failure.toString();
+                              });
+                            }
+                          },
+                    child: const Text('Send'),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      email.dispose();
+    }
+  }
+
   Future<void> _run(Future<void> action) async {
     try {
       await action;
@@ -208,9 +289,6 @@ class _CasePageState extends State<CasePage> {
               onSetHearing: widget.state.allows('CASE', 'edit')
                   ? () => _setHearing(item)
                   : null,
-              onPriority: widget.state.allows('PROMOTE_CASE', 'edit')
-                  ? (value) => _run(widget.state.updatePriority(item.id, value))
-                  : null,
               onStatus: widget.state.allows('CASE', 'edit')
                   ? (value) => _run(widget.state.updateStatus(item.id, value))
                   : null,
@@ -249,9 +327,9 @@ class _CasePageState extends State<CasePage> {
                       widget.state.allows('PIN_CASE', 'edit')
                   ? () => _run(widget.state.togglePin(item.id))
                   : null,
-              onSavePeople: item.team == null
-                  ? null
-                  : (ids) => _run(widget.state.updatePeople(item.id, ids)),
+              onShare: widget.state.allows('CASE', 'edit')
+                  ? () => _share(item)
+                  : null,
             ),
             _TabBar(labels: labels, index: tab, onTap: _goTo),
             Expanded(
@@ -270,164 +348,24 @@ class _CasePageState extends State<CasePage> {
   }
 }
 
-class _AssignedPeople extends StatefulWidget {
-  const _AssignedPeople({required this.item, required this.onSave});
-
-  final CaseDetail item;
-  final ValueChanged<List<int>>? onSave;
-
-  @override
-  State<_AssignedPeople> createState() => _AssignedPeopleState();
-}
-
-class _AssignedPeopleState extends State<_AssignedPeople> {
-  bool editing = false;
-  late Set<int> selected = {
-    for (final person in widget.item.assignees) person.id,
-  };
-
-  @override
-  void didUpdateWidget(covariant _AssignedPeople oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final next = widget.item.assignees.map((person) => person.id).join(',');
-    final previous = oldWidget.item.assignees
-        .map((person) => person.id)
-        .join(',');
-    if (oldWidget.item.id != widget.item.id || next != previous) {
-      selected = {for (final person in widget.item.assignees) person.id};
-      editing = false;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final team = widget.item.team;
-    final canChange = widget.onSave != null && team != null && team.isNotEmpty;
-    final shown = editing && team != null ? team : widget.item.assignees;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Flexible(
-              child: Text(
-                'People',
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: casebookMuted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            if (canChange)
-              TextButton(
-                onPressed: () => setState(() => editing = !editing),
-                style: TextButton.styleFrom(
-                  foregroundColor: casebookBlue,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  textStyle: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                child: Text(editing ? 'Cancel' : 'Change'),
-              ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        if (shown.isEmpty)
-          const Text(
-            'None',
-            style: TextStyle(color: casebookMuted, fontSize: 13),
-          )
-        else
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final person in shown)
-                GestureDetector(
-                  onTap: !editing
-                      ? null
-                      : () => setState(() {
-                          if (!selected.add(person.id)) {
-                            selected.remove(person.id);
-                          }
-                        }),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: editing && selected.contains(person.id)
-                          ? casebookBlue
-                          : const Color(0xFFF3F4F6),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(
-                        color: editing && selected.contains(person.id)
-                            ? casebookBlue
-                            : const Color(0xFFE5E7EB),
-                      ),
-                    ),
-                    child: Text(
-                      person.email,
-                      style: TextStyle(
-                        color: editing && selected.contains(person.id)
-                            ? Colors.white
-                            : casebookText,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        if (editing && widget.onSave != null)
-          TextButton(
-            onPressed: () => widget.onSave!(selected.toList()),
-            style: TextButton.styleFrom(
-              foregroundColor: casebookBlue,
-              padding: const EdgeInsets.only(top: 6),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              textStyle: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            child: const Text('Save people'),
-          ),
-      ],
-    );
-  }
-}
-
 class _CaseHeader extends StatelessWidget {
   const _CaseHeader({
     required this.item,
     required this.onSetHearing,
-    required this.onPriority,
     required this.onStatus,
     required this.onMode,
     required this.onEdit,
     required this.onToggleStar,
-    required this.onSavePeople,
+    required this.onShare,
   });
 
   final CaseDetail item;
   final VoidCallback? onSetHearing;
-  final ValueChanged<String>? onPriority;
   final ValueChanged<String>? onStatus;
   final ValueChanged<String>? onMode;
   final VoidCallback? onEdit;
   final VoidCallback? onToggleStar;
-  final ValueChanged<List<int>>? onSavePeople;
+  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -466,6 +404,18 @@ class _CaseHeader extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
+                      if ((item.caseUniqueId ?? '').trim().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            item.caseUniqueId!,
+                            style: const TextStyle(
+                              color: casebookMuted,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                       if (item.partiesLabel.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
@@ -529,13 +479,6 @@ class _CaseHeader extends StatelessWidget {
                                 ],
                               ),
                           ],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: _AssignedPeople(
-                          item: item,
-                          onSave: onSavePeople,
                         ),
                       ),
                     ],
@@ -657,53 +600,6 @@ class _CaseHeader extends StatelessWidget {
                     background: CaseStatus.background(item.status),
                     foreground: CaseStatus.foreground(item.status),
                   ),
-                if (onPriority != null)
-                  PopupMenuButton<String>(
-                    onSelected: onPriority,
-                    color: Colors.white,
-                    padding: EdgeInsets.zero,
-                    itemBuilder: (_) => [
-                      for (final value in ['low', 'medium', 'high'])
-                        PopupMenuItem(
-                          value: value,
-                          child: Text(
-                            PriorityColors.label(value),
-                            style: TextStyle(
-                              color: PriorityColors.foreground(value),
-                              backgroundColor: PriorityColors.background(value),
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                    ],
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: PriorityColors.background(item.priority),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        PriorityColors.label(item.priority),
-                        style: TextStyle(
-                          color: PriorityColors.foreground(item.priority),
-                          backgroundColor: PriorityColors.background(
-                            item.priority,
-                          ),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  _Tag(
-                    label: PriorityColors.label(item.priority),
-                    background: PriorityColors.background(item.priority),
-                    foreground: PriorityColors.foreground(item.priority),
-                  ),
                 if (onMode != null)
                   PopupMenuButton<String>(
                     onSelected: onMode,
@@ -725,6 +621,8 @@ class _CaseHeader extends StatelessWidget {
                     background: const Color(0xFFF3F4F6),
                     foreground: const Color(0xFF4B5563),
                   ),
+                if (onShare != null)
+                  _ShareButton(onPressed: onShare!),
                 if (onToggleStar != null || item.isPinned)
                   _StarButton(
                     starred: item.isPinned,
@@ -783,6 +681,45 @@ class _Tag extends StatelessWidget {
               ),
             TextSpan(text: label, style: style),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ShareButton extends StatelessWidget {
+  const _ShareButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: Color(0xFFE5E7EB)),
+      ),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(20),
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.share, size: 14, color: casebookBlue),
+              SizedBox(width: 4),
+              Text(
+                'Share',
+                style: TextStyle(
+                  color: casebookBlue,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

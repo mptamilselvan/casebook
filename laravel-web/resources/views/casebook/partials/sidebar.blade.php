@@ -11,9 +11,6 @@
             <a href="{{ route('plans.index') }}" class="{{ $menuItemClass }} text-sm">
                 <x-icon name="indian-rupee" class="w-4 h-4" /> Prices
             </a>
-            <a href="{{ route('people.index') }}" class="{{ $menuItemClass }} text-sm">
-                <x-icon name="users" class="w-4 h-4" /> People Management
-            </a>
             <a href="{{ route('team.permissions.index') }}" class="{{ $menuItemClass }} text-sm">
                 <x-icon name="list-todo" class="w-4 h-4" /> Roles &amp; Permissions
             </a>
@@ -75,8 +72,6 @@
                 $menuOn = 'font-bold text-white';
                 $casesOn = request()->routeIs('cases.index');
                 $plansOn = request()->routeIs('plans.index');
-                $peopleOn = request()->routeIs('people.*');
-                $rolesOn = request()->routeIs('team.permissions.*');
             @endphp
             <a href="{{ route('cases.index', ['filter' => $filter ?? 'All']) }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $casesOn ? $menuOn : $menuOff }}" @if ($casesOn) style="background:#782fe4" @endif>
                 <x-icon name="briefcase" class="w-4 h-4" style="color:{{ $casesOn ? '#fff' : '#2563EB' }}" />
@@ -85,14 +80,6 @@
             <a href="{{ route('plans.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $plansOn ? $menuOn : $menuOff }}" @if ($plansOn) style="background:#782fe4" @endif>
                 <x-icon name="indian-rupee" class="w-4 h-4" style="color:{{ $plansOn ? '#fff' : '#CA8A04' }}" />
                 <span class="text-sm">Prices</span>
-            </a>
-            <a href="{{ route('people.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $peopleOn ? $menuOn : $menuOff }}" @if ($peopleOn) style="background:#782fe4" @endif>
-                <x-icon name="users" class="w-4 h-4" style="color:{{ $peopleOn ? '#fff' : '#059669' }}" />
-                <span class="text-sm">People Management</span>
-            </a>
-            <a href="{{ route('team.permissions.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $rolesOn ? $menuOn : $menuOff }}" @if ($rolesOn) style="background:#782fe4" @endif>
-                <x-icon name="list-todo" class="w-4 h-4" style="color:{{ $rolesOn ? '#fff' : '#7C3AED' }}" />
-                <span class="text-sm">Roles &amp; Permissions</span>
             </a>
         </div>
 

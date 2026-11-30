@@ -19,6 +19,7 @@ window.casebookPage = function (config) {
         newCaseOpen: config.modal === 'new-case',
         modalStep: config.modal === 'new-case' ? (config.modalStep || 1) : 1,
         locations: config.locations || [],
+        caseTypes: config.caseTypes || [],
         state: old.state || '',
         district: old.district || '',
         area: old.area || '',
@@ -36,6 +37,7 @@ window.casebookPage = function (config) {
         caseYear: String(old.case_year || new Date().getFullYear()),
         caseTypeId: String(old.case_type_id || ''),
         courtType: old.court_type || '',
+        supremeCourt: old.court_type === 'supreme' && old.court ? old.court : 'Supreme Court of India',
         p1Role: old.p1 || 'Petitioner',
         p2Role: old.p2 || 'Respondent',
         petitioners: Array.isArray(old.petitioners) && old.petitioners.length ? old.petitioners : [''],
@@ -146,12 +148,52 @@ window.casebookPage = function (config) {
         },
         courtValue() {
             if (this.courtType === 'supreme') {
-                return 'Supreme Court of India';
+                return (this.supremeCourt || '').trim();
+            }
+            if (this.courtType === 'high') {
+                return (this.state || '').trim() === '' ? '' : `${this.state.trim()} High Court`;
             }
             if (this.courtChoice === 'Other') {
                 return (this.courtOther || '').trim();
             }
             return this.courtChoice || '';
+        },
+        caseTypesForCourt() {
+            return this.caseTypes.filter((type) => type.court_type === this.courtType);
+        },
+        fillCaseTypes(select) {
+            const current = String(this.caseTypeId || '');
+            const types = this.caseTypesForCourt();
+            const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;',
+            }[char]));
+            select.innerHTML = '<option value="">Select case type</option>' + types.map((type) => {
+                return `<option value="${escape(type.id)}">${escape(type.label)}</option>`;
+            }).join('');
+            const allowed = types.some((type) => String(type.id) === current);
+            select.value = allowed ? current : '';
+            if (!allowed) {
+                this.caseTypeId = '';
+            }
+        },
+        syncCaseType() {
+            const allowed = this.caseTypesForCourt().some((type) => String(type.id) === String(this.caseTypeId));
+            if (!allowed) {
+                this.caseTypeId = '';
+            }
+        },
+        stepReady() {
+            if (this.caseTypeId === '' || this.courtType === '') {
+                return false;
+            }
+            if (this.courtType === 'high') {
+                return this.state !== '' && this.district !== '';
+            }
+            return this.courtValue().trim() !== '';
         },
         applyCourtType() {
             if (this.courtType === 'supreme') {
@@ -165,16 +207,25 @@ window.casebookPage = function (config) {
                 this.districtMenu = false;
                 this.areaMenu = false;
                 this.courtMenu = false;
-                this.courtChoice = 'Supreme Court of India';
-                this.courtQuery = 'Supreme Court of India';
+                this.courtChoice = '';
+                this.courtQuery = '';
                 this.courtOther = '';
+                if ((this.supremeCourt || '').trim() === '') {
+                    this.supremeCourt = 'Supreme Court of India';
+                }
+                this.syncCaseType();
                 return;
             }
-            if (this.courtChoice === 'Supreme Court of India') {
+            if (this.courtType === 'high') {
+                this.area = '';
+                this.areaQuery = '';
+                this.areaMenu = false;
+                this.courtMenu = false;
                 this.courtChoice = '';
                 this.courtQuery = '';
                 this.courtOther = '';
             }
+            this.syncCaseType();
         },
         chooseState(name) {
             this.state = name;
@@ -257,6 +308,7 @@ window.casebookPage = function (config) {
             this.p1Role = 'Petitioner';
             this.p2Role = 'Respondent';
             this.courtType = '';
+            this.supremeCourt = 'Supreme Court of India';
             this.caseTypeId = '';
             this.modalStep = 1;
             this.newCaseOpen = true;

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\CourtCase;
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\UserUsage;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,30 @@ class Usage
             'cases_count' => $cases,
             'cases_limit' => $allowance['cases'],
         ];
+    }
+
+    public static function storageUsedBytes(): int
+    {
+        return (int) UserUsage::query()->sum('storage_bytes');
+    }
+
+    public static function storageGb(int $bytes): string
+    {
+        return number_format($bytes / 1073741824, 2).' GB';
+    }
+
+    public static function subscriptionBlockReason(): ?string
+    {
+        $max = Setting::maxStorageGb();
+        if ($max === null) {
+            return null;
+        }
+
+        if (self::storageUsedBytes() >= $max * 1073741824) {
+            return 'Storage has reached the '.$max.' GB limit. Subscriptions are paused.';
+        }
+
+        return null;
     }
 
     public static function caseBlockReason(User $user): ?string

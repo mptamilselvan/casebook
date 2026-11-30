@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\CaseMode;
+use App\Mail\ShareCase;
 use App\Models\Area;
 use App\Models\CaseType;
 use App\Models\Court;
@@ -15,6 +16,7 @@ use App\Support\IndiaLocations;
 use Database\Seeders\CaseTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -43,7 +45,7 @@ class CasebookTest extends TestCase
     public function test_advocate_can_create_a_case_with_parties(): void
     {
         $this->seed(CaseTypeSeeder::class);
-        $type = CaseType::query()->where('code', 'O.S.')->firstOrFail();
+        $type = CaseType::query()->where('code', 'W.P.')->where('court_type', 'high')->firstOrFail();
 
         $response = $this->post(route('cases.store'), [
             'state' => 'Tamil Nadu',
@@ -82,15 +84,22 @@ class CasebookTest extends TestCase
         $this->assertSame($type->id, $case->case_type_id);
         $this->assertSame('high', $case->court_type);
         $this->assertSame('9876543210', $case->client_phone);
-        $this->assertSame(15, CaseType::query()->count());
+        $this->assertStringStartsWith('O.S. 10 2026-', (string) $case->case_unique_id);
+        $this->assertStringNotContainsString('/', (string) $case->case_unique_id);
+        $this->assertStringNotContainsString('\\', (string) $case->case_unique_id);
+        $this->assertStringNotContainsString('&', (string) $case->case_unique_id);
+        $this->assertSame(62, CaseType::query()->count());
         $this->assertDatabaseCount('case_parties', 2);
         $this->assertSame(['Ramesh Kumar'], $case->fresh()->counsel);
 
         $this->get(route('cases.index', ['filter' => 'All', 'case' => $case->id]))
             ->assertOk()
             ->assertSee('Counsel')
+            ->assertSee('Share')
+            ->assertSee($case->case_unique_id)
+            ->assertDontSee('>People</p>', false)
             ->assertSee('Ramesh Kumar')
-            ->assertSee('O.S. - Original Suit')
+            ->assertSee('W.P. - Writ Petition')
             ->assertDontSee('Not a party');
 
         $this->get(route('cases.index', ['filter' => 'All']))
@@ -129,6 +138,119 @@ class CasebookTest extends TestCase
         $this->assertNull($case->district);
         $this->assertNull($case->area);
         $this->assertSame('9000000000', $case->client_phone);
+
+        $this->post(route('cases.store'), [
+            'court_type' => 'supreme',
+            'court' => 'Supreme Court Bench',
+            'case_number' => 'SLP 2',
+            'case_year' => '2026',
+            'party1_role' => 'Petitioner',
+            'party2_role' => 'Respondent',
+        ])->assertRedirect();
+
+        $named = CourtCase::query()->where('title', 'SLP 2/2026')->first();
+        $this->assertSame('Supreme Court Bench', $named->court);
+        $this->assertNull($named->state);
+    }
+
+    public function test_a_high_court_case_hides_area_and_court(): void
+    {
+        $this->post(route('cases.store'), [
+            'court_type' => 'high',
+            'state' => 'Tamil Nadu',
+            'district' => 'Chennai',
+            'area' => 'Egmore',
+            'case_number' => 'AS 9',
+            'case_year' => '2026',
+            'party1_role' => 'Petitioner',
+            'party2_role' => 'Respondent',
+        ])->assertRedirect();
+
+        $case = CourtCase::query()->where('title', 'AS 9/2026')->first();
+        $this->assertNotNull($case);
+        $this->assertSame('high', $case->court_type);
+        $this->assertSame('Tamil Nadu', $case->state);
+        $this->assertSame('Chennai', $case->district);
+        $this->assertNull($case->area);
+        $this->assertSame('Tamil Nadu High Court', $case->court);
+    }
+
+    public function test_sharing_a_case_sends_its_unique_id(): void
+    {
+        Mail::fake();
+        $case = CourtCase::query()->create([
+            'user_id' => $this->user->id,
+            'title' => 'O.S. 12/2026',
+            'case_number' => 'O.S. 12',
+            'case_year' => '2026',
+            'court' => 'Madras High Court',
+            'parties_label' => 'A vs. B',
+        ]);
+
+        $this->assertStringStartsWith('O.S. 12 2026-', (string) $case->case_unique_id);
+        $marked = Casebook::caseUniqueId('A & B / 12\\3', '2026');
+        $this->assertStringStartsWith('A B 123 2026-', $marked);
+        $this->assertStringNotContainsString('/', $marked);
+        $this->assertStringNotContainsString('\\', $marked);
+        $this->assertStringNotContainsString('&', $marked);
+
+        $this->post(route('cases.share', $case), [
+            'email' => 'TestUser@Example.com',
+        ])->assertRedirect(route('cases.index', [
+            'filter' => 'All',
+            'tab' => 'Timeline',
+            'case' => $case->id,
+        ]));
+
+        $case->refresh();
+        $this->assertSame([
+            ['email' => 'testuser@example.com', 'approved' => false],
+        ], $case->allowed_users);
+        Mail::assertSent(ShareCase::class, function (ShareCase $mail) use ($case) {
+            return $mail->hasTo('testuser@example.com')
+                && str_contains($mail->render(), $case->case_unique_id);
+        });
+
+        $this->post(route('cases.share', $case), [
+            'email' => 'testuser@example.com',
+        ])->assertRedirect();
+        $this->assertCount(1, $case->fresh()->allowed_users);
+
+        Sanctum::actingAs($this->user);
+        $this->postJson('/api/cases/'.$case->id.'/share', [
+            'email' => 'other@example.com',
+        ])->assertOk();
+        $this->assertSame([
+            ['email' => 'testuser@example.com', 'approved' => false],
+            ['email' => 'other@example.com', 'approved' => false],
+        ], $case->fresh()->allowed_users);
+
+        $page = $this->get(route('cases.index', ['filter' => 'All']))
+            ->assertOk()
+            ->assertSee(strtolower((string) $case->case_unique_id), false)
+            ->assertSee('Roles & Permissions');
+        $nav = \Illuminate\Support\Str::between($page->getContent(), '<nav', '</nav>');
+        $this->assertStringNotContainsString('Roles', $nav);
+    }
+
+    public function test_the_case_owner_can_assign_a_person(): void
+    {
+        Mail::fake();
+        $case = CourtCase::query()->create([
+            'user_id' => $this->user->id,
+            'title' => 'O.S. 8/2026',
+            'court' => 'Madras High Court',
+        ]);
+
+        Sanctum::actingAs($this->user);
+        $this->postJson('/api/cases/'.$case->id.'/assignees', [
+            'email' => 'junior@firm.test',
+            'role' => 'member',
+        ])->assertOk()
+            ->assertJsonPath('assignees.0.email', 'junior@firm.test')
+            ->assertJsonPath('assignees.0.role_name', 'Member');
+
+        $this->assertTrue($case->viewers()->where('email', 'junior@firm.test')->exists());
     }
 
     public function test_a_new_case_opens_on_its_own_page(): void

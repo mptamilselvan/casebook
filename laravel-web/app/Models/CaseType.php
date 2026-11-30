@@ -11,6 +11,7 @@ class CaseType extends Model
         'code',
         'name',
         'category',
+        'court_type',
         'sort_order',
     ];
 

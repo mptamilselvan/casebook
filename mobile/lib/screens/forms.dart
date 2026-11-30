@@ -30,6 +30,13 @@ class _NewCasePageState extends State<NewCasePage> {
   late String? selectedArea = widget.caseFile?.area;
   late String? selectedCourt = widget.caseFile?.court;
   final courtOther = TextEditingController();
+  late final supremeCourt = TextEditingController(
+    text: widget.caseFile?.courtType == 'supreme'
+        ? (widget.caseFile?.court.isNotEmpty == true
+              ? widget.caseFile!.court
+              : supremeCourtName)
+        : supremeCourtName,
+  );
   late final number = TextEditingController(
     text: widget.caseFile?.caseNumber ?? '',
   );
@@ -65,6 +72,7 @@ class _NewCasePageState extends State<NewCasePage> {
   void dispose() {
     for (final controller in [
       courtOther,
+      supremeCourt,
       number,
       year,
       hearing,
@@ -119,8 +127,10 @@ class _NewCasePageState extends State<NewCasePage> {
     final payload = {
       'state': courtType == 'supreme' ? '' : (selectedState ?? ''),
       'district': courtType == 'supreme' ? '' : (selectedDistrict ?? ''),
-      'area': courtType == 'supreme' ? '' : (selectedArea ?? ''),
-      'court': courtType == 'supreme' ? supremeCourtName : _courtName(),
+      'area': courtType == 'supreme' || courtType == 'high'
+          ? ''
+          : (selectedArea ?? ''),
+      'court': _submittedCourt(),
       'client_phone': phone.text.trim(),
       if (caseTypeId != null) 'case_type_id': caseTypeId,
       if (courtType != null) 'court_type': courtType,
@@ -164,7 +174,9 @@ class _NewCasePageState extends State<NewCasePage> {
     final roles1 = widget.state.workspace?.party1Roles ?? {};
     final roles2 = widget.state.workspace?.party2Roles ?? {};
     final places = widget.state.workspace?.locations ?? const <StatePlace>[];
-    final types = widget.state.workspace?.caseTypes ?? const <CaseKind>[];
+    final types = (widget.state.workspace?.caseTypes ?? const <CaseKind>[])
+        .where((type) => courtType != null && type.courtType == courtType)
+        .toList();
     final districts = places
         .where((place) => place.name == selectedState)
         .expand((place) => place.districts)
@@ -214,14 +226,26 @@ class _NewCasePageState extends State<NewCasePage> {
               ],
               onChanged: (value) => setState(() {
                 courtType = value;
+                final allowed = widget.state.workspace?.caseTypes
+                    .where((type) => type.courtType == value)
+                    .map((type) => type.id);
+                if (caseTypeId != null &&
+                    (allowed == null || !allowed.contains(caseTypeId))) {
+                  caseTypeId = null;
+                }
                 if (value == 'supreme') {
                   selectedState = null;
                   selectedDistrict = null;
                   selectedArea = null;
-                  selectedCourt = supremeCourtName;
-                  courtOther.clear();
-                } else if (selectedCourt == supremeCourtName) {
                   selectedCourt = null;
+                  courtOther.clear();
+                  if (supremeCourt.text.trim().isEmpty) {
+                    supremeCourt.text = supremeCourtName;
+                  }
+                } else if (value == 'high') {
+                  selectedArea = null;
+                  selectedCourt = null;
+                  courtOther.clear();
                 }
               }),
             ),
@@ -229,10 +253,16 @@ class _NewCasePageState extends State<NewCasePage> {
             if (types.isEmpty)
               TextField(
                 enabled: false,
-                decoration: casebookField('Case type', hint: 'No case types'),
+                decoration: casebookField(
+                  'Case type',
+                  hint: courtType == null
+                      ? 'Select court type first'
+                      : 'No case types',
+                ),
               )
             else
               DropdownButtonFormField<int>(
+                key: ValueKey(courtType),
                 initialValue: types.any((type) => type.id == caseTypeId)
                     ? caseTypeId
                     : null,
@@ -245,9 +275,8 @@ class _NewCasePageState extends State<NewCasePage> {
               ),
             if (courtType == 'supreme') ...[
               const SizedBox(height: 12),
-              TextFormField(
-                initialValue: supremeCourtName,
-                readOnly: true,
+              TextField(
+                controller: supremeCourt,
                 decoration: casebookField('Court'),
               ),
             ] else ...[
@@ -283,56 +312,60 @@ class _NewCasePageState extends State<NewCasePage> {
                 });
               },
             ),
-            const SizedBox(height: 12),
-            SearchChoice(
-              label: 'Area',
-              value: selectedArea,
-              hint: areas.isEmpty ? 'No areas for this city' : 'Search area',
-              enabled: areas.isNotEmpty,
-              options: [for (final place in areas) place.name],
-              onChanged: (value) {
-                setState(() {
-                  selectedArea = value;
-                  selectedCourt = null;
-                  courtOther.clear();
-                });
-              },
-            ),
-            const SizedBox(height: 12),
-            SearchChoice(
-              label: 'Court',
-              value: selectedCourt,
-              hint: 'Search court',
-              enabled: selectedDistrict != null &&
-                  (areas.isEmpty || selectedArea != null),
-              options: courts
-                  .where((name) => name.toLowerCase() != 'other')
-                  .toList(),
-              pinned: 'Other',
-              onChanged: (value) => setState(() {
-                selectedCourt = value;
-                if (value != 'Other') {
-                  courtOther.clear();
-                }
-              }),
-            ),
-            if (selectedCourt == 'Other') ...[
+            if (courtType != 'high') ...[
               const SizedBox(height: 12),
-              TextField(
-                controller: courtOther,
-                decoration: casebookField(
-                  'New court',
-                  hint: 'Enter the court name',
-                ),
+              SearchChoice(
+                label: 'Area',
+                value: selectedArea,
+                hint: areas.isEmpty ? 'No areas for this city' : 'Search area',
+                enabled: areas.isNotEmpty,
+                options: [for (final place in areas) place.name],
+                onChanged: (value) {
+                  setState(() {
+                    selectedArea = value;
+                    selectedCourt = null;
+                    courtOther.clear();
+                  });
+                },
               ),
+              const SizedBox(height: 12),
+              SearchChoice(
+                label: 'Court',
+                value: selectedCourt,
+                hint: 'Search court',
+                enabled: selectedDistrict != null &&
+                    (areas.isEmpty || selectedArea != null),
+                options: courts
+                    .where((name) => name.toLowerCase() != 'other')
+                    .toList(),
+                pinned: 'Other',
+                onChanged: (value) => setState(() {
+                  selectedCourt = value;
+                  if (value != 'Other') {
+                    courtOther.clear();
+                  }
+                }),
+              ),
+              if (selectedCourt == 'Other') ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: courtOther,
+                  decoration: casebookField(
+                    'New court',
+                    hint: 'Enter the court name',
+                  ),
+                ),
+              ],
             ],
             ],
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () {
-                final types = widget.state.workspace?.caseTypes ?? const <CaseKind>[];
+                final types = (widget.state.workspace?.caseTypes ?? const <CaseKind>[])
+                    .where((type) => type.courtType == courtType)
+                    .toList();
                 final supreme = courtType == 'supreme';
-                final courtName = supreme ? supremeCourtName : _courtName();
+                final high = courtType == 'high';
                 if (courtType == null || (types.isNotEmpty && caseTypeId == null)) {
                   setState(
                     () => error = courtType == null
@@ -341,11 +374,21 @@ class _NewCasePageState extends State<NewCasePage> {
                   );
                   return;
                 }
+                if (supreme && supremeCourt.text.trim().isEmpty) {
+                  setState(() => error = 'Court is required.');
+                  return;
+                }
+                if (high &&
+                    (selectedState == null || selectedDistrict == null)) {
+                  setState(() => error = 'State and district are required.');
+                  return;
+                }
                 if (!supreme &&
+                    !high &&
                     (selectedState == null ||
                         selectedDistrict == null ||
                         (areas.isNotEmpty && selectedArea == null) ||
-                        courtName.isEmpty)) {
+                        _courtName().isEmpty)) {
                   setState(
                     () => error = areas.isNotEmpty && selectedArea == null
                         ? 'State, district, area, and court are required.'
@@ -563,6 +606,18 @@ class _NewCasePageState extends State<NewCasePage> {
       return courtOther.text.trim();
     }
     return selectedCourt ?? '';
+  }
+
+  String _submittedCourt() {
+    if (courtType == 'supreme') {
+      final name = supremeCourt.text.trim();
+      return name.isEmpty ? supremeCourtName : name;
+    }
+    if (courtType == 'high') {
+      final state = selectedState?.trim() ?? '';
+      return state.isEmpty ? '' : '$state High Court';
+    }
+    return _courtName();
   }
 
   Widget _dropdown(

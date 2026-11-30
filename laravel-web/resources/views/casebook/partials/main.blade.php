@@ -40,6 +40,9 @@
                 <div x-show="!draftFullscreen" class="flex items-start justify-between mb-6 gap-6">
                     <div class="min-w-0">
                         <h2 class="text-2xl font-bold mb-1">{{ $active->title }}</h2>
+                        @if (filled($active->case_unique_id))
+                            <p class="text-sm font-semibold text-gray-500 mb-2">{{ $active->case_unique_id }}</p>
+                        @endif
                         <div class="flex items-center gap-2 text-sm font-semibold mb-3">
                             <x-icon name="calendar-days" class="w-4 h-4 {{ $active->next_hearing?->isToday() ? 'text-red-500' : 'text-blue-500' }}" />
                             <span class="{{ $active->next_hearing?->isToday() ? 'text-red-500' : 'text-blue-500' }}">
@@ -57,37 +60,35 @@
                                 @endforelse
                             </div>
                         </div>
-                        <div class="mb-3" x-data="{ editingPeople: false }">
-                            <div class="flex items-center gap-2 mb-1">
-                                <p class="text-xs font-semibold text-gray-500">People</p>
-                                @if ($canAssignPeople && $team->isNotEmpty())
-                                    <button type="button" @click="editingPeople = !editingPeople" class="text-xs font-semibold text-blue-600">Change</button>
-                                @endif
-                            </div>
-                            <div x-show="!editingPeople" class="flex flex-wrap gap-2">
-                                @forelse ($active->viewers as $person)
-                                    <span class="rounded border border-gray-200 bg-gray-100 px-2 py-1 text-sm">{{ $person->email }}</span>
-                                @empty
-                                    <span class="text-sm text-gray-500">None</span>
-                                @endforelse
-                            </div>
-                            @if ($canAssignPeople && $team->isNotEmpty())
-                                <form x-show="editingPeople" x-cloak method="POST" action="{{ route('cases.people', $active) }}">
-                                    @csrf
-                                    @include('casebook.partials.return-fields')
-                                    <div class="flex flex-wrap gap-2">
-                                        @foreach ($team as $person)
-                                            <label class="inline-flex items-center gap-2 rounded border border-gray-200 bg-gray-100 px-2 py-1 text-sm">
-                                                <input type="checkbox" name="user_ids[]" value="{{ $person->id }}" @checked($active->viewers->contains('id', $person->id)) class="w-4 h-4">
-                                                {{ $person->email }}
-                                            </label>
-                                        @endforeach
-                                    </div>
-                                    <button type="submit" class="mt-2 text-xs font-semibold text-white bg-blue-600 rounded px-2 py-1">Save people</button>
-                                </form>
-                            @endif
-                        </div>
                         <div class="flex flex-wrap items-center gap-2">
+                            @if ($can['CASE']['edit'])
+                            <div x-data="{ shareOpen: {{ session('share_case') ? 'true' : 'false' }} }">
+                                <button type="button" @click="shareOpen = true" class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-bold uppercase text-gray-700 hover:bg-gray-100">
+                                    <x-icon name="share" class="w-3 h-3" />
+                                    Share
+                                </button>
+                                <div x-show="shareOpen" x-cloak @click.self="shareOpen = false" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                                    <form method="POST" action="{{ route('cases.share', $active) }}" @click.stop class="w-full max-w-md rounded-3xl bg-white shadow-2xl overflow-hidden">
+                                        @csrf
+                                        @include('casebook.partials.return-fields')
+                                        <div class="px-7 pt-7 pb-5">
+                                            <h2 class="text-center text-xl font-bold text-gray-900">Share case</h2>
+                                            <label for="share-email" class="mt-4 block text-sm font-semibold text-gray-800 break-all">{{ $active->case_unique_id }}</label>
+                                            <input id="share-email" type="email" name="email" value="{{ session('share_case') ? old('email') : '' }}" required placeholder="name@example.com" class="mt-2 w-full bg-white border border-gray-300 rounded-lg p-3 text-sm outline-none focus:border-blue-500">
+                                            @if (session('share_case'))
+                                                @error('email')
+                                                    <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                                                @enderror
+                                            @endif
+                                        </div>
+                                        <div class="grid grid-cols-2 gap-3 bg-gray-50 px-7 py-5">
+                                            <button type="button" @click="shareOpen = false" class="rounded-xl border border-gray-200 bg-white py-3 text-sm font-semibold text-gray-700">Cancel</button>
+                                            <button type="submit" class="rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white">Send</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                            @endif
                             @if ($active->caseType)
                                 <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full">{{ $active->caseType->label() }}</span>
                             @endif
@@ -95,13 +96,6 @@
                             @if (filled($active->client_phone))
                                 <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full">{{ $active->client_phone }}</span>
                             @endif
-                            @php
-                                $priorityTone = match ($active->priority ?? 'medium') {
-                                    'high' => 'bg-red-100 text-red-700',
-                                    'low' => 'bg-emerald-100 text-emerald-800',
-                                    default => 'bg-amber-100 text-amber-800',
-                                };
-                            @endphp
                             @if ($can['STAR_CASE']['edit'] || $can['PIN_CASE']['edit'])
                             <form method="POST" action="{{ route('cases.pin', $active) }}" class="inline-flex">
                                 @csrf
@@ -116,20 +110,6 @@
                                 <x-icon name="star" class="w-3 h-3 fill-current" />
                                 Starred
                             </span>
-                            @endif
-                            @if ($can['PROMOTE_CASE']['edit'])
-                            <form method="POST" action="{{ route('cases.priority', $active) }}" class="inline-flex items-center gap-2">
-                                @csrf
-                                @include('casebook.partials.return-fields')
-                                <label for="case-priority" class="text-xs font-semibold text-gray-500">Priority</label>
-                                <select id="case-priority" name="priority" onchange="this.form.submit()" class="rounded-full border-0 px-3 py-1 text-xs font-bold uppercase outline-none {{ $priorityTone }}">
-                                    @foreach (['low' => 'Low', 'medium' => 'Medium', 'high' => 'High'] as $value => $label)
-                                        <option value="{{ $value }}" @selected(($active->priority ?? 'medium') === $value)>{{ $label }}</option>
-                                    @endforeach
-                                </select>
-                            </form>
-                            @elseif ($can['PROMOTE_CASE']['view'])
-                            <span class="rounded-full px-3 py-1 text-xs font-bold uppercase {{ $priorityTone }}">{{ ucfirst($active->priority ?? 'medium') }}</span>
                             @endif
                             @php
                                 $caseStatus = \App\Support\Casebook::status($active->status);
@@ -491,7 +471,7 @@
             <div class="space-y-3">
                 @forelse ($cases as $case)
                     @php
-                        $haystack = strtolower($case->title.' '.$case->parties_label.' '.$case->court);
+                        $haystack = strtolower($case->title.' '.$case->parties_label.' '.$case->court.' '.$case->case_unique_id);
                         $priorityTone = match ($case->priority ?? 'medium') {
                             'high' => 'bg-red-100 text-red-700',
                             'low' => 'bg-emerald-100 text-emerald-800',

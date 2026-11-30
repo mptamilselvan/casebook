@@ -7,12 +7,15 @@ use App\Http\Controllers\Controller;
 use App\Models\CaseType;
 use App\Models\CourtCase;
 use App\Models\Template;
+use App\Mail\ShareCase;
 use App\Support\Casebook;
 use App\Support\CasebookData;
+use App\Support\EmailLogin;
 use App\Support\IndiaLocations;
 use App\Support\RoleAccess;
 use App\Support\TeamDirectory;
 use App\Support\Usage;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\JsonResponse;
@@ -36,6 +39,7 @@ class CaseController extends Controller
         $cases = $list
             ? Casebook::listPage($list, $perPage)
             : new \Illuminate\Pagination\LengthAwarePaginator([], 0, Casebook::PER_PAGE);
+        $cases->getCollection()->load(['viewers' => fn ($query) => $query->orderBy('email')]);
         if ($active === null && $perPage > 0) {
             $active = $cases->getCollection()->first();
         }
@@ -55,7 +59,7 @@ class CaseController extends Controller
             'party2_roles' => Casebook::PARTY_2,
             'folders' => Casebook::FOLDERS,
             'locations' => IndiaLocations::tree(),
-            'case_types' => CaseType::query()->orderBy('sort_order')->orderBy('code')->get(['id', 'code', 'name', 'category']),
+            'case_types' => CaseType::query()->orderBy('sort_order')->orderBy('code')->get(['id', 'code', 'name', 'category', 'court_type']),
             'cases' => $cases->getCollection()->map(fn (CourtCase $case) => CasebookData::caseSummary($case))->values(),
             'page' => $cases->currentPage(),
             'per_page' => $cases->perPage(),
@@ -83,9 +87,13 @@ class CaseController extends Controller
             'state' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
             'district' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
             'area' => ['nullable', 'string', 'max:100'],
-            'court' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:255'],
+            'court' => ['nullable', 'required_unless:court_type,high,supreme', 'string', 'max:255'],
             'client_phone' => ['nullable', 'string', 'max:20'],
-            'case_type_id' => ['nullable', 'integer', 'exists:case_types,id'],
+            'case_type_id' => ['nullable', 'integer', Rule::exists('case_types', 'id')->where(function ($query) use ($request) {
+                if ($request->filled('court_type')) {
+                    $query->where('court_type', $request->input('court_type'));
+                }
+            })],
             'court_type' => ['nullable', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
             'case_number' => ['nullable', 'string', 'max:100'],
             'case_year' => ['nullable', 'string', 'max:10'],
@@ -105,15 +113,13 @@ class CaseController extends Controller
             throw ValidationException::withMessages(['case' => $reason]);
         }
 
-        $supreme = ($data['court_type'] ?? null) === 'supreme';
-        if ($supreme) {
-            $data['state'] = null;
-            $data['district'] = null;
-            $data['area'] = null;
-            $data['court'] = Casebook::SUPREME_COURT;
-        } else {
-            IndiaLocations::rememberCourt($data['state'], $data['district'], $data['court'], $data['area'] ?? null);
-        }
+        $data = array_merge($data, Casebook::placedCourt(
+            $data['court_type'] ?? null,
+            $data['state'] ?? null,
+            $data['district'] ?? null,
+            $data['area'] ?? null,
+            $data['court'] ?? null,
+        ));
         $number = trim((string) ($data['case_number'] ?? ''));
         $year = trim((string) ($data['case_year'] ?? ''));
         $title = trim($number.'/'.$year, '/');
@@ -167,7 +173,11 @@ class CaseController extends Controller
             'area' => ['nullable', 'string', 'max:100'],
             'case_number' => ['nullable', 'string', 'max:100'],
             'case_year' => ['nullable', 'string', 'max:10'],
-            'case_type_id' => ['nullable', 'integer', 'exists:case_types,id'],
+            'case_type_id' => ['nullable', 'integer', Rule::exists('case_types', 'id')->where(function ($query) use ($request) {
+                if ($request->filled('court_type')) {
+                    $query->where('court_type', $request->input('court_type'));
+                }
+            })],
             'court_type' => ['nullable', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
             'client_phone' => ['nullable', 'string', 'max:20'],
             'party1_role' => ['nullable', 'in:'.implode(',', array_keys(Casebook::PARTY_1))],
@@ -195,15 +205,11 @@ class CaseController extends Controller
         $state = $request->exists('state') ? ($data['state'] ?: null) : $case->state;
         $district = $request->exists('district') ? ($data['district'] ?: null) : $case->district;
         $area = $request->exists('area') ? ($data['area'] ?: null) : $case->area;
-        $court = $data['court'];
-        if ($courtType === 'supreme') {
-            $state = null;
-            $district = null;
-            $area = null;
-            $court = Casebook::SUPREME_COURT;
-        } elseif ($state && $district) {
-            IndiaLocations::rememberCourt($state, $district, $court, $area);
-        }
+        $placed = Casebook::placedCourt($courtType, $state, $district, $area, $court);
+        $state = $placed['state'];
+        $district = $placed['district'];
+        $area = $placed['area'];
+        $court = $placed['court'];
 
         $case->update([
             'title' => $title !== '' ? $title : $case->title,
@@ -318,6 +324,21 @@ class CaseController extends Controller
         return response()->json(CasebookData::caseDetail($case));
     }
 
+    public function share(Request $request, CourtCase $case): JsonResponse
+    {
+        RoleAccess::authorize($request->user(), 'CASE', 'edit');
+
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+        ]);
+
+        $email = strtolower($data['email']);
+        $case->allowEmail($email);
+        Mail::to($email)->send(new ShareCase($case));
+
+        return response()->json(['status' => 'sent']);
+    }
+
     public function updatePeople(Request $request, CourtCase $case): JsonResponse
     {
         $data = $request->validate([
@@ -332,6 +353,24 @@ class CaseController extends Controller
         );
 
         return response()->json(CasebookData::caseDetail($case));
+    }
+
+    public function assignPerson(Request $request, CourtCase $case): JsonResponse
+    {
+        if ((int) $request->user()->id !== (int) $case->user_id) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'email' => EmailLogin::RULES,
+            'role' => ['required', Rule::in(TeamDirectory::ASSIGNABLE)],
+        ], EmailLogin::MESSAGES);
+
+        $person = TeamDirectory::savePerson($request->user(), $data['email'], $data['role']);
+        $person->assignedCases()->syncWithoutDetaching([$case->id]);
+        $case->load(['viewers' => fn ($query) => $query->orderBy('email')]);
+
+        return response()->json(CasebookData::caseSummary($case));
     }
 
     public function updateTasks(Request $request, CourtCase $case): JsonResponse

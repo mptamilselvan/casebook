@@ -18,6 +18,7 @@
                 ['admin.plans.index', route('admin.plans.index'), 'indian-rupee', 'Plans & prices', request()->routeIs('admin.plans.*')],
                 ['admin.roles.index', route('admin.roles.index'), 'users', 'Roles', request()->routeIs('admin.roles.*')],
                 ['admin.permissions.index', route('admin.permissions.index'), 'list-todo', 'Permissions', request()->routeIs('admin.permissions.*')],
+                ['admin.settings.edit', route('admin.settings.edit'), 'settings', 'Settings', request()->routeIs('admin.settings.*')],
             ] as [$route, $href, $icon, $label, $on])
                 <a href="{{ $href }}" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold {{ $on ? 'text-white' : 'text-gray-600 hover:bg-gray-50' }}" @if ($on) style="background:#782fe4" @endif>
                     <x-icon name="{{ $icon }}" class="w-4 h-4" />

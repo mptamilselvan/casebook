@@ -13,5 +13,9 @@
         <p class="text-sm text-gray-500">Cases</p>
         <p class="mt-2 text-3xl font-bold">{{ $caseCount }}</p>
     </section>
+    <section class="border border-gray-200 rounded-2xl p-6">
+        <p class="text-sm text-gray-500">Storage used</p>
+        <p class="mt-2 text-3xl font-bold">{{ $storageUsed }}</p>
+    </section>
 </div>
 @endsection

@@ -213,6 +213,18 @@ class AppState extends ChangeNotifier {
     await load(caseId: id);
   }
 
+  Future<void> shareCase(int caseId, String email) async {
+    await api.postJson('cases/$caseId/share', {'email': email});
+  }
+
+  Future<void> assignPerson(int caseId, String email, String role) async {
+    await api.postJson('cases/$caseId/assignees', {
+      'email': email,
+      'role': role,
+    });
+    await loadCalendar();
+  }
+
   Future<void> updateTasks(int id, String tasks) async {
     await api.putJson('cases/$id/tasks', {'tasks': tasks});
     await load(caseId: id);
