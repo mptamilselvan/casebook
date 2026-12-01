@@ -221,6 +221,18 @@ class Casebook
         return $bytes.' B';
     }
 
+    public static function filledNameRule(string $label): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($label): void {
+            $filled = collect(is_array($value) ? $value : [])->contains(
+                fn ($name) => trim((string) $name) !== ''
+            );
+            if (! $filled) {
+                $fail('A '.$label.' name is required.');
+            }
+        };
+    }
+
     /**
      * @return array{state: ?string, district: ?string, area: ?string, court: string}
      */

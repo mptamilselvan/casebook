@@ -37,6 +37,15 @@ class Usage
         return number_format($bytes / 1073741824, 2).' GB';
     }
 
+    public static function storageAmount(int $bytes): string
+    {
+        if ($bytes >= 1073741824) {
+            return self::storageGb($bytes);
+        }
+
+        return Casebook::sizeLabel($bytes);
+    }
+
     public static function subscriptionBlockReason(): ?string
     {
         $max = Setting::maxStorageGb();

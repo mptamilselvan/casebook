@@ -75,6 +75,13 @@ class _CasebookPageState extends State<CasebookPage> {
 
   void _closeMenu() => scaffoldKey.currentState?.closeDrawer();
 
+  Future<void> _openOffices() {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => _OfficesDialog(state: widget.state),
+    );
+  }
+
   Future<void> _openCreatedCase() async {
     final created = await openNewCase(context, widget.state);
     if (!mounted || created == null) {
@@ -136,6 +143,7 @@ class _CasebookPageState extends State<CasebookPage> {
         casesActive: screen != _Screen.calendar,
         calendarActive: screen == _Screen.calendar,
         onCases: () => setState(() => screen = _Screen.list),
+        onOffices: _openOffices,
         onCalendar: () {
           setState(() => screen = _Screen.calendar);
           _run(state.loadCalendar());
@@ -990,17 +998,228 @@ class _ListChip extends StatelessWidget {
   }
 }
 
+class _OfficesDialog extends StatefulWidget {
+  const _OfficesDialog({required this.state});
+
+  final AppState state;
+
+  @override
+  State<_OfficesDialog> createState() => _OfficesDialogState();
+}
+
+class _OfficesDialogState extends State<_OfficesDialog> {
+  final name = TextEditingController();
+  final city = TextEditingController();
+  final address = TextEditingController();
+  OfficeRecord? editing;
+  bool creating = false;
+  bool busy = false;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.state.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    widget.state.removeListener(_refresh);
+    name.dispose();
+    city.dispose();
+    address.dispose();
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  List<OfficeRecord> get offices =>
+      widget.state.workspace?.offices ?? const <OfficeRecord>[];
+
+  void _showCreate() {
+    setState(() {
+      creating = true;
+      editing = null;
+      error = null;
+      name.clear();
+      city.clear();
+      address.clear();
+    });
+  }
+
+  void _showEdit(OfficeRecord office) {
+    setState(() {
+      creating = false;
+      editing = office;
+      error = null;
+      name.text = office.name;
+      city.text = office.city ?? '';
+      address.text = office.address ?? '';
+    });
+  }
+
+  void _showList() {
+    setState(() {
+      creating = false;
+      editing = null;
+      error = null;
+    });
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await widget.state.saveOffice(
+        id: editing?.id,
+        name: name.text,
+        city: city.text,
+        address: address.text,
+      );
+      if (mounted) {
+        _showList();
+      }
+    } catch (failure) {
+      if (mounted) {
+        setState(() => error = '$failure');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final formOpen = creating || editing != null;
+    return AlertDialog(
+      backgroundColor: Colors.white,
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              formOpen
+                  ? (editing == null ? 'Create office' : 'Edit office')
+                  : 'Offices',
+            ),
+          ),
+          if (!formOpen)
+            TextButton.icon(
+              onPressed: busy ? null : _showCreate,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                foregroundColor: Colors.white,
+                backgroundColor: casebookBlue,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Create office'),
+            ),
+        ],
+      ),
+      content: SizedBox(
+        width: 360,
+        child: formOpen
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: name,
+                    decoration: casebookField('Office name'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: city,
+                    decoration: casebookField('City'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: address,
+                    decoration: casebookField('Address'),
+                  ),
+                  if (error != null) ...[
+                    const SizedBox(height: 10),
+                    Text(error!, style: const TextStyle(color: Color(0xFFDC2626))),
+                  ],
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (offices.isEmpty)
+                    const Text('No offices yet.')
+                  else
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 280),
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          for (final office in offices)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(office.name),
+                              subtitle: office.city == null && office.address == null
+                                  ? null
+                                  : Text(
+                                      [
+                                        if (office.city != null) office.city,
+                                        if (office.address != null) office.address,
+                                      ].join(', '),
+                                    ),
+                              trailing: TextButton(
+                                onPressed: busy ? null : () => _showEdit(office),
+                                child: const Text('Edit'),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+      ),
+      actions: formOpen
+          ? [
+              TextButton(
+                onPressed: busy ? null : _showList,
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: busy ? null : _save,
+                child: const Text('Save'),
+              ),
+            ]
+          : [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
+            ],
+    );
+  }
+}
+
 class _BottomNav extends StatelessWidget {
   const _BottomNav({
     required this.casesActive,
     required this.calendarActive,
     required this.onCases,
+    required this.onOffices,
     required this.onCalendar,
   });
 
   final bool casesActive;
   final bool calendarActive;
   final VoidCallback onCases;
+  final VoidCallback onOffices;
   final VoidCallback onCalendar;
 
   @override
@@ -1010,7 +1229,7 @@ class _BottomNav extends StatelessWidget {
         color: Colors.white,
         border: Border(top: BorderSide(color: casebookLine)),
       ),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
       child: SafeArea(
         top: false,
         child: Row(
@@ -1021,6 +1240,12 @@ class _BottomNav extends StatelessWidget {
               label: 'Cases',
               active: casesActive,
               onTap: onCases,
+            ),
+            _NavItem(
+              icon: Icons.domain,
+              label: 'Offices',
+              active: false,
+              onTap: onOffices,
             ),
             _NavItem(
               icon: Icons.calendar_today_outlined,
@@ -1055,7 +1280,7 @@ class _NavItem extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: active ? casebookMenu : Colors.transparent,
           borderRadius: BorderRadius.circular(20),

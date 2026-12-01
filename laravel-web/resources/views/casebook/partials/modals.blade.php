@@ -111,7 +111,7 @@
                 <input type="hidden" name="area" :value="courtType === 'supreme' || courtType === 'high' ? '' : area">
                 <input type="hidden" name="court" :value="courtValue()">
                 <div>
-                    <label for="new-case-court-type" class="block text-xs font-semibold text-gray-500 mb-1">Court type</label>
+                    <label for="new-case-court-type" class="block text-xs font-semibold text-gray-500 mb-1">Court type <span class="text-red-500">*</span></label>
                     <select id="new-case-court-type" name="court_type" x-model="courtType" @change="applyCourtType()" class="{{ $inputClass }}">
                         <option value="">Select court type</option>
                         @foreach (\App\Support\Casebook::COURT_TYPES as $value => $label)
@@ -125,8 +125,17 @@
                         <option value="">Select case type</option>
                     </select>
                 </div>
+                <div>
+                    <label for="new-case-office" class="block text-xs font-semibold text-gray-500 mb-1">Office</label>
+                    <select id="new-case-office" name="office_id" class="{{ $inputClass }}">
+                        <option value="">Select office</option>
+                        @foreach (\App\Models\Office::forUser(auth()->user()) as $office)
+                            <option value="{{ $office->id }}" @selected((string) old('office_id') === (string) $office->id)>{{ $office->name }}@if (filled($office->city)) ({{ $office->city }})@endif</option>
+                        @endforeach
+                    </select>
+                </div>
                 <div x-show="courtType === 'supreme'" x-cloak>
-                    <label for="new-case-supreme-court" class="block text-xs font-semibold text-gray-500 mb-1">Court</label>
+                    <label for="new-case-supreme-court" class="block text-xs font-semibold text-gray-500 mb-1">Court <span class="text-red-500">*</span></label>
                     <input id="new-case-supreme-court" type="text" x-model="supremeCourt" class="{{ $inputClass }}">
                 </div>
                 <div x-show="courtType !== 'supreme'" class="space-y-5">
@@ -162,7 +171,7 @@
                     </div>
                 </div>
                 <div class="relative" @click.outside.capture="courtMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) courtMenu = false">
-                    <label for="new-case-court" class="block text-xs font-semibold text-gray-500 mb-1">Court</label>
+                    <label for="new-case-court" class="block text-xs font-semibold text-gray-500 mb-1">Court <span class="text-red-500">*</span></label>
                     <input id="new-case-court" type="text" x-model="courtQuery" @focus="if (courtReady()) { courtMenu = true; stateMenu = false; districtMenu = false; areaMenu = false }" @input="courtMenu = true; if (courtQuery !== courtChoice) { courtChoice = ''; courtOther = ''; }" :disabled="!courtReady()" placeholder="Search court" autocomplete="off" class="{{ $inputClass }} disabled:opacity-50">
                     <div x-show="courtMenu && courtReady()" x-cloak class="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
                         <template x-for="name in filteredCourts()" :key="name">
@@ -170,7 +179,7 @@
                         </template>
                     </div>
                     <div x-show="courtChoice === 'Other'" x-cloak>
-                        <label for="new-case-court-other" class="block text-xs font-semibold text-gray-500 mt-3 mb-1">New court</label>
+                        <label for="new-case-court-other" class="block text-xs font-semibold text-gray-500 mt-3 mb-1">New court <span class="text-red-500">*</span></label>
                         <input id="new-case-court-other" type="text" x-ref="newCourt" x-model="courtOther" placeholder="Enter the court name" class="{{ $inputClass }}">
                     </div>
                 </div>
@@ -189,7 +198,7 @@
                 </div>
                 <div class="flex items-end gap-2">
                     <div class="min-w-0 flex-1">
-                        <label for="new-case-number" class="block text-xs font-semibold text-gray-500 mb-1">Case number</label>
+                        <label for="new-case-number" class="block text-xs font-semibold text-gray-500 mb-1">Case number <span class="text-red-500">*</span></label>
                         <input id="new-case-number" type="text" name="case_number" x-model="caseNumber" placeholder="O.S. 124" class="{{ $inputClass }}">
                     </div>
                     <span class="pb-3 text-lg font-bold text-gray-500">/</span>
@@ -208,11 +217,14 @@
                 </div>
                 <div class="bg-white dark:bg-[#1A1C23] p-4 rounded-xl border border-gray-200 dark:border-[#262833]">
                     <div class="space-y-3">
+                        <div class="flex items-center gap-1">
                         <select name="party1_role" x-model="p1Role" class="bg-transparent text-sm font-bold outline-none">
                             @foreach ($party1Roles as $role => $label)
                                 <option value="{{ $role }}">{{ $label }}</option>
                             @endforeach
                         </select>
+                        <span class="text-red-500">*</span>
+                        </div>
                         <template x-for="(name, index) in petitioners" :key="'p' + index">
                             <div class="flex items-center gap-2">
                                 <input type="text" :name="`petitioners[${index}]`" x-model="petitioners[index]" class="flex-1 bg-gray-50 dark:bg-[#16181D] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2 text-sm outline-none" :placeholder="index === 0 ? `${p1Role} Name` : `Addl ${p1Role} ${index + 1}`">
@@ -222,11 +234,14 @@
                     </div>
                     <div class="text-center py-4 text-xs font-bold text-gray-500 dark:text-gray-400 italic">VS</div>
                     <div class="space-y-3">
+                        <div class="flex items-center gap-1">
                         <select name="party2_role" x-model="p2Role" class="bg-transparent text-sm font-bold outline-none">
                             @foreach ($party2Roles as $role => $label)
                                 <option value="{{ $role }}">{{ $label }}</option>
                             @endforeach
                         </select>
+                        <span class="text-red-500">*</span>
+                        </div>
                         <template x-for="(name, index) in respondents" :key="'r' + index">
                             <div class="flex items-center gap-2">
                                 <input type="text" :name="`respondents[${index}]`" x-model="respondents[index]" class="flex-1 bg-gray-50 dark:bg-[#16181D] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2 text-sm outline-none" :placeholder="index === 0 ? `${p2Role} Name` : `Addl ${p2Role} ${index + 1}`">
@@ -247,7 +262,7 @@
                         <input type="hidden" name="counsel[]" :value="name">
                     </template>
                 </div>
-                <button type="submit" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold">Create Case File</button>
+                <button type="submit" :disabled="caseNumber.trim() === '' || !petitioners.some((name) => name.trim() !== '') || !respondents.some((name) => name.trim() !== '')" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold disabled:opacity-50">Create Case File</button>
             </div>
         </div>
     </form>

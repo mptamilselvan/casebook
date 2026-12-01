@@ -104,7 +104,7 @@ class AdminTest extends TestCase
             ->assertSee('Users')
             ->assertSee('Cases')
             ->assertSee('Storage used')
-            ->assertSee('0.00 GB')
+            ->assertSee('0 B')
             ->assertSee('Settings');
     }
 
@@ -124,6 +124,22 @@ class AdminTest extends TestCase
             ->assertSee('1.50 GB');
     }
 
+    public function test_dashboard_shows_megabytes_below_one_gigabyte(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_SUPERADMIN]);
+        $member = User::factory()->create();
+        UserUsage::query()->create([
+            'user_id' => $member->id,
+            'storage_bytes' => 4 * 1048576,
+            'cases_count' => 1,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('4.0 MB');
+    }
+
     public function test_superadmin_can_set_the_storage_limit(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_SUPERADMIN]);
@@ -132,7 +148,7 @@ class AdminTest extends TestCase
             ->get(route('admin.settings.edit'))
             ->assertOk()
             ->assertSee('Maximum storage (GB)')
-            ->assertSee('0.00 GB');
+            ->assertSee('0 B');
 
         $this->actingAs($admin)
             ->put(route('admin.settings.update'), ['max_storage_gb' => 25])

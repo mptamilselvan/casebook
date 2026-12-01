@@ -59,6 +59,7 @@ class _NewCasePageState extends State<NewCasePage> {
   );
   late String caseMode = _caseMode(widget.caseFile?.mode ?? widget.state.mode);
   late int? caseTypeId = widget.caseFile?.caseTypeId;
+  late int? officeId = widget.caseFile?.officeId;
   late String? courtType = widget.caseFile?.courtType;
   late final Set<String> selectedCounsel = {
     for (final name in widget.caseFile?.counsel ?? const <String>[]) name,
@@ -119,6 +120,18 @@ class _NewCasePageState extends State<NewCasePage> {
   }
 
   Future<void> create() async {
+    if (number.text.trim().isEmpty) {
+      setState(() => error = 'Case number is required.');
+      return;
+    }
+    if (!petitioners.any((item) => item.text.trim().isNotEmpty)) {
+      setState(() => error = 'A petitioner name is required.');
+      return;
+    }
+    if (!respondents.any((item) => item.text.trim().isNotEmpty)) {
+      setState(() => error = 'A respondent name is required.');
+      return;
+    }
     setState(() {
       busy = true;
       error = null;
@@ -133,6 +146,7 @@ class _NewCasePageState extends State<NewCasePage> {
       'court': _submittedCourt(),
       'client_phone': phone.text.trim(),
       if (caseTypeId != null) 'case_type_id': caseTypeId,
+      'office_id': officeId,
       if (courtType != null) 'court_type': courtType,
       'case_number': number.text,
       'case_year': year.text,
@@ -177,6 +191,7 @@ class _NewCasePageState extends State<NewCasePage> {
     final types = (widget.state.workspace?.caseTypes ?? const <CaseKind>[])
         .where((type) => courtType != null && type.courtType == courtType)
         .toList();
+    final offices = widget.state.workspace?.offices ?? const <OfficeRecord>[];
     final districts = places
         .where((place) => place.name == selectedState)
         .expand((place) => place.districts)
@@ -218,7 +233,7 @@ class _NewCasePageState extends State<NewCasePage> {
               initialValue: const ['district', 'high', 'supreme'].contains(courtType)
                   ? courtType
                   : null,
-              decoration: casebookField('Court type'),
+              decoration: casebookField('Court type *'),
               items: const [
                 DropdownMenuItem(value: 'district', child: Text('District')),
                 DropdownMenuItem(value: 'high', child: Text('High')),
@@ -273,11 +288,36 @@ class _NewCasePageState extends State<NewCasePage> {
                 ],
                 onChanged: (value) => setState(() => caseTypeId = value),
               ),
+            const SizedBox(height: 12),
+            if (offices.isEmpty)
+              TextField(
+                enabled: false,
+                decoration: casebookField('Office', hint: 'No offices'),
+              )
+            else
+              DropdownButtonFormField<int>(
+                initialValue: offices.any((office) => office.id == officeId)
+                    ? officeId
+                    : null,
+                decoration: casebookField('Office'),
+                items: [
+                  for (final office in offices)
+                    DropdownMenuItem(
+                      value: office.id,
+                      child: Text(
+                        office.city == null
+                            ? office.name
+                            : '${office.name} (${office.city})',
+                      ),
+                    ),
+                ],
+                onChanged: (value) => setState(() => officeId = value),
+              ),
             if (courtType == 'supreme') ...[
               const SizedBox(height: 12),
               TextField(
                 controller: supremeCourt,
-                decoration: casebookField('Court'),
+                decoration: casebookField('Court *'),
               ),
             ] else ...[
             const SizedBox(height: 12),
@@ -330,7 +370,7 @@ class _NewCasePageState extends State<NewCasePage> {
               ),
               const SizedBox(height: 12),
               SearchChoice(
-                label: 'Court',
+                label: 'Court *',
                 value: selectedCourt,
                 hint: 'Search court',
                 enabled: selectedDistrict != null &&
@@ -424,7 +464,7 @@ class _NewCasePageState extends State<NewCasePage> {
                 Expanded(
                   child: TextField(
                     controller: number,
-                    decoration: casebookField('Case number'),
+                    decoration: casebookField('Case number *'),
                   ),
                 ),
                 const Padding(
@@ -476,7 +516,9 @@ class _NewCasePageState extends State<NewCasePage> {
                 child: TextField(
                   controller: petitioners[index],
                   onChanged: (_) => setState(() {}),
-                  decoration: casebookField('Petitioner ${index + 1}'),
+                  decoration: casebookField(
+                    index == 0 ? 'Petitioner *' : 'Petitioner ${index + 1}',
+                  ),
                 ),
               ),
             TextButton(
@@ -496,7 +538,9 @@ class _NewCasePageState extends State<NewCasePage> {
                 child: TextField(
                   controller: respondents[index],
                   onChanged: (_) => setState(() {}),
-                  decoration: casebookField('Respondent ${index + 1}'),
+                  decoration: casebookField(
+                    index == 0 ? 'Respondent *' : 'Respondent ${index + 1}',
+                  ),
                 ),
               ),
             TextButton(

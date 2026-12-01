@@ -81,6 +81,7 @@
                 <x-icon name="indian-rupee" class="w-4 h-4" style="color:{{ $plansOn ? '#fff' : '#CA8A04' }}" />
                 <span class="text-sm">Prices</span>
             </a>
+            @include('casebook.partials.offices')
         </div>
 
         @if ($switchMode = \App\Enums\CaseMode::current())

@@ -14,6 +14,7 @@ use App\Http\Controllers\CaseModeController;
 use App\Http\Controllers\CaseEventController;
 use App\Http\Controllers\CasePartyController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\OfficeController;
 use App\Http\Controllers\PersonController;
 use App\Http\Controllers\PlanCheckoutController;
 use App\Http\Controllers\PlanController;
@@ -82,6 +83,8 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, EnsureUserIsEnabled::cl
     Route::put('/roles-permissions', [TeamPermissionController::class, 'update'])->name('team.permissions.update');
     Route::post('/plans/{plan}/checkout', [PlanCheckoutController::class, 'checkout'])->name('plans.checkout');
     Route::post('/plans/verify', [PlanCheckoutController::class, 'verify'])->name('plans.verify');
+    Route::post('/offices', [OfficeController::class, 'store'])->name('offices.store');
+    Route::put('/offices/{office}', [OfficeController::class, 'update'])->name('offices.update');
     Route::post('/cases', [CaseController::class, 'store'])->name('cases.store');
     Route::put('/cases/{case}', [CaseController::class, 'update'])->name('cases.update');
     Route::delete('/cases/{case}', [CaseController::class, 'destroy'])->name('cases.destroy');

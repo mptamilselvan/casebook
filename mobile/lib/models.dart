@@ -73,6 +73,7 @@ class CaseSummary {
     this.courtType,
     this.clientPhone,
     this.caseUniqueId,
+    this.officeId,
     this.assignedPeople = const [],
   });
 
@@ -98,6 +99,7 @@ class CaseSummary {
   final String? courtType;
   final String? clientPhone;
   final String? caseUniqueId;
+  final int? officeId;
   final List<CasePerson> assignedPeople;
 
   factory CaseSummary.fromJson(Map<String, dynamic> json) {
@@ -127,6 +129,7 @@ class CaseSummary {
       courtType: json['court_type'] as String?,
       clientPhone: json['client_phone'] as String?,
       caseUniqueId: json['case_unique_id'] as String?,
+      officeId: (json['office_id'] as num?)?.toInt(),
       assignedPeople: [
         for (final item in json['assignees'] as List? ?? const [])
           if (item is Map)
@@ -251,6 +254,7 @@ class CaseDetail extends CaseSummary {
     super.courtType,
     super.clientPhone,
     super.caseUniqueId,
+    super.officeId,
     this.caseTypeId,
     this.caseTypeLabel,
     required this.tasks,
@@ -295,6 +299,7 @@ class CaseDetail extends CaseSummary {
       courtType: summary.courtType,
       clientPhone: summary.clientPhone,
       caseUniqueId: summary.caseUniqueId,
+      officeId: summary.officeId,
       tasks: json['tasks'] as String? ?? '',
       parties: (json['parties'] as List? ?? [])
           .map((item) => Party.fromJson(item as Map<String, dynamic>))
@@ -460,6 +465,31 @@ class CaseKind {
   }
 }
 
+class OfficeRecord {
+  const OfficeRecord({
+    required this.id,
+    required this.name,
+    this.city,
+    this.address,
+  });
+
+  final int id;
+  final String name;
+  final String? city;
+  final String? address;
+
+  factory OfficeRecord.fromJson(Map<String, dynamic> json) {
+    final city = (json['city'] as String?)?.trim();
+    final address = (json['address'] as String?)?.trim();
+    return OfficeRecord(
+      id: (json['id'] as num).toInt(),
+      name: json['name'] as String? ?? '',
+      city: city == null || city.isEmpty ? null : city,
+      address: address == null || address.isEmpty ? null : address,
+    );
+  }
+}
+
 class Workspace {
   Workspace({
     required this.filter,
@@ -474,6 +504,7 @@ class Workspace {
     required this.templates,
     this.locations = const [],
     this.caseTypes = const [],
+    this.offices = const [],
     this.notifications = const [],
     this.permissions,
     this.active,
@@ -492,6 +523,7 @@ class Workspace {
   final List<String> folders;
   final List<StatePlace> locations;
   final List<CaseKind> caseTypes;
+  final List<OfficeRecord> offices;
   final List<CaseSummary> cases;
   final List<CaseTemplate> templates;
   final List<AppNotification> notifications;
@@ -537,6 +569,9 @@ class Workspace {
       caseTypes: (json['case_types'] as List? ?? [])
           .map((item) => CaseKind.fromJson(item as Map<String, dynamic>))
           .toList(),
+      offices: (json['offices'] as List? ?? [])
+          .map((item) => OfficeRecord.fromJson(item as Map<String, dynamic>))
+          .toList(),
       cases: (json['cases'] as List? ?? [])
           .map((item) => CaseSummary.fromJson(item as Map<String, dynamic>))
           .toList(),
@@ -570,6 +605,7 @@ class Workspace {
       folders: folders,
       locations: locations,
       caseTypes: caseTypes,
+      offices: offices,
       cases: [
         for (final item in cases)
           if (item.id == detail.id) detail else item,

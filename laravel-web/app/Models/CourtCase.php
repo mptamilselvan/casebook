@@ -21,6 +21,7 @@ class CourtCase extends Model
 
     protected $fillable = [
         'user_id',
+        'office_id',
         'title',
         'parties_label',
         'state',
@@ -122,6 +123,11 @@ class CourtCase extends Model
                 + (int) $case->events()->withoutGlobalScope('owner')->sum('bytes');
             Usage::change((int) $case->user_id, bytes: -$bytes, cases: -1);
         });
+    }
+
+    public function office(): BelongsTo
+    {
+        return $this->belongsTo(Office::class);
     }
 
     public function user(): BelongsTo

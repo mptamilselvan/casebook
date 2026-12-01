@@ -15,7 +15,7 @@ class DashboardController extends Controller
         return view('admin.dashboard', [
             'userCount' => User::query()->count(),
             'caseCount' => CourtCase::query()->withoutGlobalScope('owner')->count(),
-            'storageUsed' => Usage::storageGb(Usage::storageUsedBytes()),
+            'storageUsed' => Usage::storageAmount(Usage::storageUsedBytes()),
         ]);
     }
 }

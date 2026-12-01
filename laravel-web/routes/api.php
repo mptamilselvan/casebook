@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\CaseController;
 use App\Http\Controllers\Api\CaseEventController;
 use App\Http\Controllers\Api\CasePartyController;
 use App\Http\Controllers\Api\DocumentController;
+use App\Http\Controllers\OfficeController;
 use App\Http\Controllers\Api\PersonController;
 use App\Http\Controllers\Api\PlanController;
 use App\Http\Controllers\PlanCheckoutController;
@@ -30,6 +31,9 @@ Route::middleware(['auth:sanctum', EnsureEmailIsVerified::class, EnsureUserIsEna
     Route::put('/role-permissions', [TeamPermissionController::class, 'update']);
     Route::post('/plans/{plan}/checkout', [PlanCheckoutController::class, 'checkout']);
     Route::post('/plans/verify', [PlanCheckoutController::class, 'verify']);
+    Route::get('/offices', [OfficeController::class, 'index']);
+    Route::post('/offices', [OfficeController::class, 'store']);
+    Route::put('/offices/{office}', [OfficeController::class, 'update']);
     Route::get('/casebook', [CaseController::class, 'index']);
     Route::post('/cases', [CaseController::class, 'store']);
     Route::get('/cases/{case}', [CaseController::class, 'show']);

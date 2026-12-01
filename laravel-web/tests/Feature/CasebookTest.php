@@ -8,6 +8,7 @@ use App\Models\Area;
 use App\Models\CaseType;
 use App\Models\Court;
 use App\Models\CourtCase;
+use App\Models\Office;
 use App\Models\District;
 use App\Models\State;
 use App\Models\User;
@@ -39,7 +40,8 @@ class CasebookTest extends TestCase
     {
         $this->get('/')->assertOk()->assertSee('Case Book')->assertSee('New Case')->assertSee('id="new-case-hearing"', false)
             ->assertSee('id="new-case-phone"', false)
-            ->assertSeeInOrder(['id="new-case-court-type"', 'id="new-case-type"', 'id="new-case-state"'], false);
+            ->assertSee('Offices')
+            ->assertSeeInOrder(['id="new-case-court-type"', 'id="new-case-type"', 'id="new-case-office"', 'id="new-case-state"'], false);
     }
 
     public function test_advocate_can_create_a_case_with_parties(): void
@@ -121,11 +123,14 @@ class CasebookTest extends TestCase
     {
         $response = $this->post(route('cases.store'), [
             'court_type' => 'supreme',
+            'court' => Casebook::SUPREME_COURT,
             'client_phone' => '9000000000',
             'case_number' => 'SLP 1',
             'case_year' => '2026',
             'party1_role' => 'Petitioner',
             'party2_role' => 'Respondent',
+            'petitioners' => ['Ada'],
+            'respondents' => ['State'],
         ]);
 
         $case = CourtCase::query()->where('title', 'SLP 1/2026')->first();
@@ -146,6 +151,8 @@ class CasebookTest extends TestCase
             'case_year' => '2026',
             'party1_role' => 'Petitioner',
             'party2_role' => 'Respondent',
+            'petitioners' => ['Ada'],
+            'respondents' => ['State'],
         ])->assertRedirect();
 
         $named = CourtCase::query()->where('title', 'SLP 2/2026')->first();
@@ -164,6 +171,8 @@ class CasebookTest extends TestCase
             'case_year' => '2026',
             'party1_role' => 'Petitioner',
             'party2_role' => 'Respondent',
+            'petitioners' => ['Ada'],
+            'respondents' => ['State'],
         ])->assertRedirect();
 
         $case = CourtCase::query()->where('title', 'AS 9/2026')->first();
@@ -259,6 +268,7 @@ class CasebookTest extends TestCase
             'state' => 'Tamil Nadu',
             'district' => 'Chennai',
             'court' => 'Madras High Court',
+            'court_type' => 'district',
             'case_number' => 'O.S. 44',
             'case_year' => '2026',
             'party1_role' => 'Plaintiff',
@@ -300,6 +310,7 @@ class CasebookTest extends TestCase
         $payload = [
             'state' => 'Tamil Nadu',
             'district' => 'Chennai',
+            'court_type' => 'district',
             'case_number' => 'O.S. 11',
             'case_year' => '2026',
             'party1_role' => 'Plaintiff',
@@ -578,6 +589,7 @@ class CasebookTest extends TestCase
             'state' => 'Tamil Nadu',
             'district' => 'Chennai',
             'court' => 'City Court',
+            'court_type' => 'district',
             'case_number' => 'Office',
             'case_year' => '2026',
             'party1_role' => 'Petitioner',
@@ -704,5 +716,91 @@ class CasebookTest extends TestCase
             ->assertJsonPath('total', 11)
             ->assertJsonCount(1, 'cases')
             ->assertJsonPath('counts.All', 11);
+    }
+
+    public function test_an_office_belongs_to_the_account_and_can_be_saved_on_a_case(): void
+    {
+        $this->post(route('offices.store'), [
+            'name' => 'Chennai Desk',
+            'city' => 'Chennai',
+            'address' => 'Anna Salai',
+        ])->assertRedirect();
+
+        $office = Office::query()->firstOrFail();
+        $this->assertSame($this->user->id, $office->owner_id);
+
+        $this->get(route('cases.index'))
+            ->assertOk()
+            ->assertSee('Chennai Desk')
+            ->assertSee('Create office')
+            ->assertSee('id="new-case-office"', false);
+
+        $this->put(route('offices.update', $office), [
+            'name' => 'Madurai Desk',
+            'city' => 'Madurai',
+            'address' => 'Town hall',
+        ])->assertRedirect();
+        $this->assertSame('Madurai Desk', $office->fresh()->name);
+
+        $this->from(route('cases.index'))->post(route('offices.store'), [
+            'name' => '',
+            'city' => 'Chennai',
+            'address' => 'Anna Salai',
+            'office_form' => 'create',
+        ])->assertRedirect(route('cases.index'))
+            ->assertSessionHasErrors('name')
+            ->assertSessionHas('offices_open', true)
+            ->assertSessionHas('office_form', 'create');
+
+        $this->seed(CaseTypeSeeder::class);
+        $type = CaseType::query()->where('code', 'W.P.')->where('court_type', 'high')->firstOrFail();
+        $payload = [
+            'state' => 'Tamil Nadu',
+            'district' => 'Chennai',
+            'court' => 'Madras High Court',
+            'case_type_id' => $type->id,
+            'court_type' => 'high',
+            'case_number' => 'W.P. 4',
+            'case_year' => '2026',
+            'party1_role' => 'Petitioner',
+            'party2_role' => 'Respondent',
+            'petitioners' => ['Ada'],
+            'respondents' => ['State'],
+        ];
+
+        $this->post(route('cases.store'), [...$payload, 'office_id' => $office->id])->assertRedirect();
+        $this->assertSame($office->id, CourtCase::query()->firstOrFail()->office_id);
+
+        $other = User::factory()->create();
+        $this->actingAs($other)
+            ->put(route('offices.update', $office), [
+                'name' => 'Taken',
+                'city' => 'X',
+                'address' => 'Y',
+            ])->assertForbidden();
+
+        $this->actingAs($other)
+            ->post(route('cases.store'), [...$payload, 'office_id' => $office->id])
+            ->assertSessionHasErrors('office_id');
+
+        $member = User::factory()->create(['owner_id' => $this->user->id]);
+        $this->actingAs($member)->post(route('offices.store'), [
+            'name' => 'Member Desk',
+            'city' => 'Chennai',
+            'address' => '',
+        ])->assertRedirect();
+        $this->assertSame($this->user->id, Office::query()->where('name', 'Member Desk')->firstOrFail()->owner_id);
+
+        Sanctum::actingAs($this->user);
+        $this->postJson('/api/offices', [
+            'name' => 'API Desk',
+            'city' => 'Salem',
+            'address' => 'Main road',
+        ])->assertCreated()->assertJsonPath('name', 'API Desk');
+
+        $this->getJson('/api/casebook')
+            ->assertOk()
+            ->assertJsonFragment(['name' => 'Madurai Desk'])
+            ->assertJsonFragment(['name' => 'API Desk']);
     }
 }

@@ -34,6 +34,7 @@ class UsageTest extends TestCase
             'state' => 'Tamil Nadu',
             'district' => 'Chennai',
             'court' => 'Madras High Court',
+            'court_type' => 'district',
             'case_number' => 'O.S. 10',
             'case_year' => '2026',
             'party1_role' => 'Plaintiff',

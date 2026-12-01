@@ -15,7 +15,7 @@ class SettingController extends Controller
     {
         return view('admin.settings', [
             'maxStorageGb' => Setting::maxStorageGb(),
-            'storageUsed' => Usage::storageGb(Usage::storageUsedBytes()),
+            'storageUsed' => Usage::storageAmount(Usage::storageUsedBytes()),
         ]);
     }
 

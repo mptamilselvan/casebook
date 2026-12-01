@@ -6,6 +6,7 @@ use App\Enums\CaseMode;
 use App\Http\Controllers\Controller;
 use App\Models\CaseType;
 use App\Models\CourtCase;
+use App\Models\Office;
 use App\Models\Template;
 use App\Mail\ShareCase;
 use App\Support\Casebook;
@@ -60,6 +61,7 @@ class CaseController extends Controller
             'folders' => Casebook::FOLDERS,
             'locations' => IndiaLocations::tree(),
             'case_types' => CaseType::query()->orderBy('sort_order')->orderBy('code')->get(['id', 'code', 'name', 'category', 'court_type']),
+            'offices' => Office::forUser($request->user())->map->brief()->values(),
             'cases' => $cases->getCollection()->map(fn (CourtCase $case) => CasebookData::caseSummary($case))->values(),
             'page' => $cases->currentPage(),
             'per_page' => $cases->perPage(),
@@ -87,23 +89,24 @@ class CaseController extends Controller
             'state' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
             'district' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
             'area' => ['nullable', 'string', 'max:100'],
-            'court' => ['nullable', 'required_unless:court_type,high,supreme', 'string', 'max:255'],
+            'court' => ['nullable', 'required_unless:court_type,high', 'string', 'max:255'],
             'client_phone' => ['nullable', 'string', 'max:20'],
             'case_type_id' => ['nullable', 'integer', Rule::exists('case_types', 'id')->where(function ($query) use ($request) {
                 if ($request->filled('court_type')) {
                     $query->where('court_type', $request->input('court_type'));
                 }
             })],
-            'court_type' => ['nullable', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
-            'case_number' => ['nullable', 'string', 'max:100'],
+            'court_type' => ['required', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
+            'office_id' => Office::idRule($request->user()),
+            'case_number' => ['required', 'string', 'max:100'],
             'case_year' => ['nullable', 'string', 'max:10'],
             'next_hearing' => ['nullable', 'date'],
             'party1_role' => ['required', 'in:'.implode(',', array_keys(Casebook::PARTY_1))],
             'party2_role' => ['required', 'in:'.implode(',', array_keys(Casebook::PARTY_2))],
             'mode' => ['nullable', Rule::enum(CaseMode::class)],
-            'petitioners' => ['nullable', 'array'],
+            'petitioners' => ['required', 'array', Casebook::filledNameRule('petitioner')],
             'petitioners.*' => ['nullable', 'string', 'max:255'],
-            'respondents' => ['nullable', 'array'],
+            'respondents' => ['required', 'array', Casebook::filledNameRule('respondent')],
             'respondents.*' => ['nullable', 'string', 'max:255'],
             'counsel' => ['nullable', 'array'],
             'counsel.*' => ['nullable', 'string', 'max:255'],
@@ -134,6 +137,7 @@ class CaseController extends Controller
             'client_phone' => filled($data['client_phone'] ?? null) ? $data['client_phone'] : null,
             'case_type_id' => $data['case_type_id'] ?? null,
             'court_type' => $data['court_type'] ?? null,
+            'office_id' => $data['office_id'] ?? null,
             'case_number' => $number !== '' ? $number : null,
             'case_year' => $year !== '' ? $year : null,
             'next_hearing' => $data['next_hearing'] ?? null,
@@ -179,6 +183,7 @@ class CaseController extends Controller
                 }
             })],
             'court_type' => ['nullable', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
+            'office_id' => Office::idRule($request->user()),
             'client_phone' => ['nullable', 'string', 'max:20'],
             'party1_role' => ['nullable', 'in:'.implode(',', array_keys(Casebook::PARTY_1))],
             'party2_role' => ['nullable', 'in:'.implode(',', array_keys(Casebook::PARTY_2))],
@@ -223,6 +228,7 @@ class CaseController extends Controller
             'case_year' => $year !== '' ? $year : null,
             'case_type_id' => $request->exists('case_type_id') ? ($data['case_type_id'] ?? null) : $case->case_type_id,
             'court_type' => $courtType,
+            'office_id' => $request->exists('office_id') ? ($data['office_id'] ?? null) : $case->office_id,
             'party1_role' => $data['party1_role'] ?? $case->party1_role,
             'party2_role' => $data['party2_role'] ?? $case->party2_role,
             'mode' => filled($data['mode'] ?? null) ? $data['mode'] : $case->mode,

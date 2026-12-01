@@ -144,6 +144,25 @@ class AppState extends ChangeNotifier {
     await load(keepSelection: false);
   }
 
+  Future<void> saveOffice({
+    int? id,
+    required String name,
+    required String city,
+    required String address,
+  }) async {
+    final payload = {
+      'name': name.trim(),
+      'city': city.trim(),
+      'address': address.trim(),
+    };
+    if (id == null) {
+      await api.postJson('offices', payload);
+    } else {
+      await api.putJson('offices/$id', payload);
+    }
+    await load(caseId: workspace?.active?.id);
+  }
+
   Future<CaseDetail> createCase(Map<String, dynamic> payload) async {
     final created = CaseDetail.fromJson(
       await api.postJson('cases', payload) as Map<String, dynamic>,

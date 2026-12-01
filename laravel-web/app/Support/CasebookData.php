@@ -62,6 +62,7 @@ class CasebookData
             'mode' => $case->mode ?: 'personal',
             'counsel' => array_values($case->counsel ?? []),
             'court_type' => $case->court_type,
+            'office_id' => $case->office_id,
             'assignees' => $case->viewers
                 ->sortBy('email')
                 ->map(fn (User $person) => self::personBrief($person))
