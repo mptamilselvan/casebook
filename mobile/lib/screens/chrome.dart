@@ -53,12 +53,14 @@ class CasebookTopBar extends StatelessWidget {
     this.subtitle,
     this.menuIcon = Icons.menu,
     this.menuLabel,
+    this.actions = const [],
   });
 
   final String title;
   final VoidCallback onMenu;
   final IconData menuIcon;
   final String? menuLabel;
+  final List<Widget> actions;
   final VoidCallback? onAvatar;
   final String avatarLetter;
   final bool searching;
@@ -177,6 +179,7 @@ class CasebookTopBar extends StatelessWidget {
                   ),
                 _NotificationButton(items: notifications),
                 if (onAvatar != null) _avatar(),
+                ...actions,
               ],
             ),
             if (!searching)
@@ -330,6 +333,7 @@ class CasebookTopBar extends StatelessWidget {
                 ),
               ),
             ),
+          ...actions,
         ],
       ),
     );

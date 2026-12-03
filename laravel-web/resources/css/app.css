@@ -47,3 +47,41 @@
     background: #2a2d39;
     border-radius: 999px;
 }
+
+button.bg-blue-600,
+a.bg-blue-600 {
+    background-color: #6523ee;
+    color: #fff;
+    border-radius: 999px;
+    box-shadow: none;
+}
+
+button.bg-blue-600:hover,
+a.bg-blue-600:hover {
+    background-color: #5416d6;
+}
+
+button.bg-blue-600\/10,
+a.bg-blue-600\/10 {
+    background-color: rgba(101, 35, 238, 0.12);
+    color: #6523ee;
+    border-radius: 999px;
+}
+
+button.bg-blue-600\/10:hover,
+a.bg-blue-600\/10:hover {
+    background-color: rgba(101, 35, 238, 0.18);
+}
+
+.text-blue-600,
+.text-blue-500 {
+    color: #6523ee;
+}
+
+.border-blue-500 {
+    border-color: #6523ee;
+}
+
+.bg-blue-600\/20 {
+    background-color: rgba(101, 35, 238, 0.12);
+}

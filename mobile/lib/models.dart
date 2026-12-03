@@ -471,12 +471,14 @@ class OfficeRecord {
     required this.name,
     this.city,
     this.address,
+    this.members = const [],
   });
 
   final int id;
   final String name;
   final String? city;
   final String? address;
+  final List<int> members;
 
   factory OfficeRecord.fromJson(Map<String, dynamic> json) {
     final city = (json['city'] as String?)?.trim();
@@ -486,6 +488,153 @@ class OfficeRecord {
       name: json['name'] as String? ?? '',
       city: city == null || city.isEmpty ? null : city,
       address: address == null || address.isEmpty ? null : address,
+      members: [
+        for (final id in json['members'] as List? ?? const [])
+          if (id is num) id.toInt(),
+      ],
+    );
+  }
+}
+
+class OfficeMember {
+  const OfficeMember({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.role,
+  });
+
+  final int id;
+  final String name;
+  final String email;
+  final String role;
+
+  factory OfficeMember.fromJson(Map<String, dynamic> json) {
+    return OfficeMember(
+      id: (json['id'] as num).toInt(),
+      name: json['name'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      role: json['role'] as String? ?? '',
+    );
+  }
+}
+
+class OfficeCaseRow {
+  const OfficeCaseRow({
+    required this.id,
+    required this.title,
+    this.partiesLabel,
+    this.caseNumber,
+    this.caseYear,
+    this.court,
+    this.status,
+  });
+
+  final int id;
+  final String title;
+  final String? partiesLabel;
+  final String? caseNumber;
+  final String? caseYear;
+  final String? court;
+  final String? status;
+
+  factory OfficeCaseRow.fromJson(Map<String, dynamic> json) {
+    String? text(String key) {
+      final value = (json[key] as String?)?.trim();
+      return value == null || value.isEmpty ? null : value;
+    }
+
+    return OfficeCaseRow(
+      id: (json['id'] as num).toInt(),
+      title: json['title'] as String? ?? '',
+      partiesLabel: text('parties_label'),
+      caseNumber: text('case_number'),
+      caseYear: text('case_year'),
+      court: text('court'),
+      status: text('status'),
+    );
+  }
+}
+
+class OfficePermission {
+  const OfficePermission({required this.area, required this.allowed});
+
+  final String area;
+  final List<String> allowed;
+
+  factory OfficePermission.fromJson(Map<String, dynamic> json) {
+    return OfficePermission(
+      area: json['area'] as String? ?? '',
+      allowed: [
+        for (final item in json['allowed'] as List? ?? const []) item.toString(),
+      ],
+    );
+  }
+}
+
+class OfficeRole {
+  const OfficeRole({
+    required this.name,
+    required this.people,
+    required this.permissions,
+  });
+
+  final String name;
+  final List<String> people;
+  final List<OfficePermission> permissions;
+
+  factory OfficeRole.fromJson(Map<String, dynamic> json) {
+    return OfficeRole(
+      name: json['name'] as String? ?? '',
+      people: [
+        for (final item in json['people'] as List? ?? const []) item.toString(),
+      ],
+      permissions: [
+        for (final item in json['permissions'] as List? ?? const [])
+          if (item is Map)
+            OfficePermission.fromJson(Map<String, dynamic>.from(item)),
+      ],
+    );
+  }
+}
+
+class OfficeDetail {
+  const OfficeDetail({
+    required this.caseCount,
+    required this.memberCount,
+    required this.members,
+    required this.cases,
+    this.roles = const [],
+    this.joinRequests = const [],
+  });
+
+  final int caseCount;
+  final int memberCount;
+  final List<OfficeMember> members;
+  final List<OfficeCaseRow> cases;
+  final List<OfficeRole> roles;
+  final List<String> joinRequests;
+
+  factory OfficeDetail.fromJson(Map<String, dynamic> json) {
+    return OfficeDetail(
+      caseCount: (json['case_count'] as num?)?.toInt() ?? 0,
+      memberCount: (json['member_count'] as num?)?.toInt() ?? 0,
+      members: [
+        for (final item in json['members'] as List? ?? const [])
+          if (item is Map) OfficeMember.fromJson(Map<String, dynamic>.from(item)),
+      ],
+      cases: [
+        for (final item in json['cases'] as List? ?? const [])
+          if (item is Map) OfficeCaseRow.fromJson(Map<String, dynamic>.from(item)),
+      ],
+      roles: [
+        for (final item in json['roles'] as List? ?? const [])
+          if (item is Map) OfficeRole.fromJson(Map<String, dynamic>.from(item)),
+      ],
+      joinRequests: [
+        for (final item in json['join_requests'] as List? ?? const [])
+          item.toString(),
+      ],
     );
   }
 }

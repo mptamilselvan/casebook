@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\CaseType;
 use App\Models\CourtCase;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -24,6 +25,10 @@ class Casebook
     ];
 
     public const SUPREME_COURT = 'Supreme Court of India';
+
+    public const TAMIL_NADU = 'Tamil Nadu';
+
+    public const TAMIL_NADU_HIGH_COURT = 'Tamil Nadu High Court';
 
     public static function caseUniqueId(?string $number, ?string $year): string
     {
@@ -221,6 +226,53 @@ class Casebook
         return $bytes.' B';
     }
 
+    public static function isTamilNadu(?string $state): bool
+    {
+        $normalized = strtolower((string) preg_replace('/[^a-z]/i', '', (string) $state));
+
+        return $normalized === 'tamilnadu';
+    }
+
+    public static function tamilNaduRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            if (request()->input('court_type') === 'high' && filled($value) && ! self::isTamilNadu(is_string($value) ? $value : null)) {
+                $fail('High court is available for Tamil Nadu only.');
+            }
+        };
+    }
+
+    public static function otherCaseType(string $courtType, string $label): CaseType
+    {
+        $label = trim(preg_replace('/\s+/', ' ', $label) ?? '');
+        $code = mb_substr($label, 0, 20);
+        $existing = CaseType::query()
+            ->where('court_type', $courtType)
+            ->where('code', $code)
+            ->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        return CaseType::query()->create([
+            'code' => $code,
+            'name' => mb_substr($label, 0, 255),
+            'category' => 'Other',
+            'court_type' => $courtType,
+            'sort_order' => ((int) CaseType::query()->where('court_type', $courtType)->max('sort_order')) + 1,
+        ]);
+    }
+
+    public static function resolveCaseTypeId(?string $courtType, mixed $id, mixed $other): ?int
+    {
+        $label = trim((string) $other);
+        if ($label !== '' && filled($courtType)) {
+            return self::otherCaseType($courtType, $label)->id;
+        }
+
+        return filled($id) ? (int) $id : null;
+    }
+
     public static function filledNameRule(string $label): \Closure
     {
         return function (string $attribute, mixed $value, \Closure $fail) use ($label): void {
@@ -254,10 +306,10 @@ class Casebook
 
         if ($courtType === 'high') {
             return [
-                'state' => $state,
+                'state' => self::TAMIL_NADU,
                 'district' => $district,
                 'area' => null,
-                'court' => $court !== '' ? $court : trim($state.' High Court'),
+                'court' => $court !== '' ? $court : self::TAMIL_NADU_HIGH_COURT,
             ];
         }
 

@@ -888,9 +888,7 @@ class _SettingsState extends State<_Settings> {
                           foregroundColor: casebookText,
                           side: const BorderSide(color: casebookLine),
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                          shape: const StadiumBorder(),
                         ),
                         child: const Text('Cancel'),
                       ),
@@ -903,9 +901,7 @@ class _SettingsState extends State<_Settings> {
                           backgroundColor: const Color(0xFFDC2626),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                          shape: const StadiumBorder(),
                         ),
                         child: const Text('Delete case'),
                       ),

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-const casebookPurple = Color(0xFF7C3AED);
-const casebookMenu = Color(0xFF782FE4);
+const casebookPurple = Color(0xFF6523EE);
+const casebookMenu = casebookPurple;
 const casebookBlue = Color(0xFF3B82F6);
 const casebookText = Color(0xFF111827);
 const casebookMuted = Color(0xFF6B7280);
@@ -64,8 +64,27 @@ ThemeData casebookTheme() {
       style: FilledButton.styleFrom(
         backgroundColor: casebookPurple,
         foregroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(46),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        minimumSize: const Size(64, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: casebookPurple,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        minimumSize: const Size(64, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: casebookPurple,
+        shape: const StadiumBorder(),
         textStyle: const TextStyle(fontWeight: FontWeight.w600),
       ),
     ),

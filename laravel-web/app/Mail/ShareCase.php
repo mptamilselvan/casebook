@@ -25,8 +25,17 @@ class ShareCase extends Mailable
     public function content(): Content
     {
         return new Content(
-            view: 'mail.share-case',
-            text: 'mail.share-case-text',
+            view: 'mail.message',
+            text: 'mail.message-text',
+            with: [
+                'heading' => 'A case was shared with you',
+                'paragraphs' => [
+                    'Use this case id to find the shared case.',
+                ],
+                'highlight' => $this->case->case_unique_id,
+                'actionLabel' => null,
+                'actionUrl' => null,
+            ],
         );
     }
 }

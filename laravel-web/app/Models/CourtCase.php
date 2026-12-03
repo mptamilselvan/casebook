@@ -67,27 +67,45 @@ class CourtCase extends Model
                 return;
             }
 
-            if ($user->owner_id) {
-                $builder->where($builder->qualifyColumn('user_id'), $user->owner_id)
-                    ->whereIn($builder->qualifyColumn('id'), function ($query) use ($user) {
-                        $query->select('case_id')
-                            ->from('case_user')
-                            ->where('user_id', $user->id);
+            $builder->where(function (Builder $query) use ($builder, $user) {
+                if ($user->owner_id) {
+                    $query->where(function (Builder $assigned) use ($builder, $user) {
+                        $assigned->where($builder->qualifyColumn('user_id'), $user->owner_id)
+                            ->whereIn($builder->qualifyColumn('id'), function ($inner) use ($user) {
+                                $inner->select('case_id')
+                                    ->from('case_user')
+                                    ->where('user_id', $user->id);
+                            });
                     });
+                } else {
+                    $query->where($builder->qualifyColumn('user_id'), $user->id);
+                }
 
-                return;
-            }
-
-            $builder->where($builder->qualifyColumn('user_id'), $user->id);
+                $query->orWhereIn($builder->qualifyColumn('office_id'), function ($inner) use ($user) {
+                    $inner->select('id')->from('offices');
+                    Office::whereApprovedMember($inner, (int) $user->id);
+                });
+            });
         });
 
         static::addGlobalScope('mode', function (Builder $builder) {
             $mode = CaseMode::current();
+            $user = auth()->user() ?? request()->user();
             if ($mode === null) {
                 return;
             }
 
-            $builder->where($builder->qualifyColumn('mode'), $mode->value);
+            $builder->where(function (Builder $query) use ($builder, $mode, $user) {
+                $query->where($builder->qualifyColumn('mode'), $mode->value);
+                if ($user === null) {
+                    return;
+                }
+
+                $query->orWhereIn($builder->qualifyColumn('office_id'), function ($inner) use ($user) {
+                    $inner->select('id')->from('offices');
+                    Office::whereApprovedMember($inner, (int) $user->id);
+                });
+            });
         });
 
         static::creating(function (CourtCase $case) {

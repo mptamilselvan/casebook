@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\CaseMode;
+use App\Mail\InviteToOffice;
 use App\Mail\ShareCase;
 use App\Models\Area;
 use App\Models\CaseType;
@@ -41,6 +42,9 @@ class CasebookTest extends TestCase
         $this->get('/')->assertOk()->assertSee('Case Book')->assertSee('New Case')->assertSee('id="new-case-hearing"', false)
             ->assertSee('id="new-case-phone"', false)
             ->assertSee('Offices')
+            ->assertSee('id="new-case-type-other"', false)
+            ->assertSee('id="new-case-high-court"', false)
+            ->assertSee('value="Tamil Nadu"', false)
             ->assertSeeInOrder(['id="new-case-court-type"', 'id="new-case-type"', 'id="new-case-office"', 'id="new-case-state"'], false);
     }
 
@@ -182,6 +186,59 @@ class CasebookTest extends TestCase
         $this->assertSame('Chennai', $case->district);
         $this->assertNull($case->area);
         $this->assertSame('Tamil Nadu High Court', $case->court);
+
+        $this->post(route('cases.store'), [
+            'court_type' => 'high',
+            'state' => 'Tamil Nadu',
+            'district' => 'Madurai',
+            'court' => 'Madurai Bench',
+            'case_number' => 'AS 11',
+            'case_year' => '2026',
+            'party1_role' => 'Petitioner',
+            'party2_role' => 'Respondent',
+            'petitioners' => ['Ada'],
+            'respondents' => ['State'],
+        ])->assertRedirect();
+        $this->assertSame('Madurai Bench', CourtCase::query()->where('case_number', 'AS 11')->firstOrFail()->court);
+
+        $this->post(route('cases.store'), [
+            'court_type' => 'high',
+            'state' => 'Kerala',
+            'district' => 'Ernakulam',
+            'court' => 'Kerala High Court',
+            'case_number' => 'AS 12',
+            'case_year' => '2026',
+            'party1_role' => 'Petitioner',
+            'party2_role' => 'Respondent',
+            'petitioners' => ['Ada'],
+            'respondents' => ['State'],
+        ])->assertSessionHasErrors('state');
+    }
+
+    public function test_an_other_case_type_is_stored_for_its_court(): void
+    {
+        $payload = [
+            'court_type' => 'district',
+            'state' => 'Tamil Nadu',
+            'district' => 'Chennai',
+            'court' => 'City Civil Court',
+            'case_type_other' => 'C.M.P.',
+            'case_year' => '2026',
+            'party1_role' => 'Petitioner',
+            'party2_role' => 'Respondent',
+            'petitioners' => ['Ada'],
+            'respondents' => ['State'],
+        ];
+
+        $this->post(route('cases.store'), [...$payload, 'case_number' => 'CMP 1'])->assertRedirect();
+        $type = CaseType::query()->where('code', 'C.M.P.')->where('court_type', 'district')->firstOrFail();
+        $this->assertSame('C.M.P.', $type->name);
+        $this->assertSame('Other', $type->category);
+        $this->assertSame($type->id, CourtCase::query()->where('case_number', 'CMP 1')->firstOrFail()->case_type_id);
+
+        $this->post(route('cases.store'), [...$payload, 'case_number' => 'CMP 2'])->assertRedirect();
+        $this->assertSame(1, CaseType::query()->where('code', 'C.M.P.')->where('court_type', 'district')->count());
+        $this->assertSame($type->id, CourtCase::query()->where('case_number', 'CMP 2')->firstOrFail()->case_type_id);
     }
 
     public function test_sharing_a_case_sends_its_unique_id(): void
@@ -720,6 +777,7 @@ class CasebookTest extends TestCase
 
     public function test_an_office_belongs_to_the_account_and_can_be_saved_on_a_case(): void
     {
+        Mail::fake();
         $this->post(route('offices.store'), [
             'name' => 'Chennai Desk',
             'city' => 'Chennai',
@@ -729,10 +787,64 @@ class CasebookTest extends TestCase
         $office = Office::query()->firstOrFail();
         $this->assertSame($this->user->id, $office->owner_id);
 
-        $this->get(route('cases.index'))
+        $this->get(route('offices.index'))
             ->assertOk()
             ->assertSee('Chennai Desk')
-            ->assertSee('Create office')
+            ->assertSee('Create office');
+
+        $this->get(route('offices.show', $office))
+            ->assertOk()
+            ->assertSee('Join office')
+            ->assertSee('Total cases')
+            ->assertSee('Total members')
+            ->assertSee('Office members')
+            ->assertSee('Office cases')
+            ->assertSee('Roles')
+            ->assertSee('Joining requests')
+            ->assertSee('id="office-join-popup"', false)
+            ->assertSee('id="office-join-email"', false);
+
+        $joiner = User::factory()->create();
+        $invitation = null;
+        $this->post(route('offices.join', $office), [
+            'email' => $joiner->email,
+        ])->assertRedirect(route('offices.show', $office))
+            ->assertSessionHas('status', 'Invitation sent.');
+        $this->assertSame([
+            ['user_id' => $joiner->id, 'approved' => false],
+        ], $office->fresh()->members);
+        $this->get(route('offices.members', $office))
+            ->assertOk()
+            ->assertDontSee($joiner->email);
+        Mail::assertSent(InviteToOffice::class, function (InviteToOffice $mail) use ($office, $joiner, &$invitation) {
+            $invitation = $mail;
+
+            return $mail->hasTo($joiner->email)
+                && str_contains($mail->render(), 'Please accept this invitation to join my office')
+                && str_contains($mail->render(), $office->name)
+                && str_contains($mail->render(), 'Accept');
+        });
+
+        $this->post(route('offices.join', $office), [
+            'email' => strtoupper($joiner->email),
+        ])->assertRedirect(route('offices.show', $office));
+        $this->assertSame([
+            ['user_id' => $joiner->id, 'approved' => false],
+        ], $office->fresh()->members);
+
+        $this->from(route('offices.show', $office))->post(route('offices.join', $office), [
+            'email' => 'missing@example.test',
+        ])->assertRedirect(route('offices.show', $office))
+            ->assertSessionHasErrors('email');
+        $this->assertSame([$joiner->email], $office->fresh()->join_requests);
+        $this->get(route('offices.requests', $office))
+            ->assertOk()
+            ->assertSee($joiner->email)
+            ->assertDontSee('missing@example.test');
+
+        $this->get(route('cases.index'))
+            ->assertOk()
+            ->assertSee('Offices')
             ->assertSee('id="new-case-office"', false);
 
         $this->put(route('offices.update', $office), [
@@ -742,15 +854,12 @@ class CasebookTest extends TestCase
         ])->assertRedirect();
         $this->assertSame('Madurai Desk', $office->fresh()->name);
 
-        $this->from(route('cases.index'))->post(route('offices.store'), [
+        $this->from(route('offices.create'))->post(route('offices.store'), [
             'name' => '',
             'city' => 'Chennai',
             'address' => 'Anna Salai',
-            'office_form' => 'create',
-        ])->assertRedirect(route('cases.index'))
-            ->assertSessionHasErrors('name')
-            ->assertSessionHas('offices_open', true)
-            ->assertSessionHas('office_form', 'create');
+        ])->assertRedirect(route('offices.create'))
+            ->assertSessionHasErrors('name');
 
         $this->seed(CaseTypeSeeder::class);
         $type = CaseType::query()->where('code', 'W.P.')->where('court_type', 'high')->firstOrFail();
@@ -770,6 +879,36 @@ class CasebookTest extends TestCase
 
         $this->post(route('cases.store'), [...$payload, 'office_id' => $office->id])->assertRedirect();
         $this->assertSame($office->id, CourtCase::query()->firstOrFail()->office_id);
+        $this->actingAs($joiner)->get($invitation->acceptUrl())
+            ->assertRedirect(route('offices.cases', $office));
+        $this->assertSame([
+            ['user_id' => $joiner->id, 'approved' => true],
+        ], $office->fresh()->members);
+        $this->actingAs($this->user)->get(route('offices.members', $office))
+            ->assertOk()
+            ->assertSee($joiner->email)
+            ->assertSee($joiner->name)
+            ->assertSee($this->user->email)
+            ->assertSee($this->user->name);
+        $this->actingAs($this->user)->get(route('offices.show', $office))
+            ->assertOk()
+            ->assertSee('Total members');
+        $this->actingAs($this->user)->get(route('offices.roles', $office))
+            ->assertOk()
+            ->assertSee('Member')
+            ->assertSee('Assigned to')
+            ->assertSee('Pin case')
+            ->assertSee($joiner->name);
+        $this->actingAs($this->user)->get(route('offices.cases', $office))
+            ->assertOk()
+            ->assertSee('W.P. 4')
+            ->assertDontSee($joiner->email);
+        $this->actingAs($joiner)->get(route('cases.index'))
+            ->assertOk()
+            ->assertSee('W.P. 4');
+        $this->actingAs($joiner)->get(route('offices.cases', $office))
+            ->assertOk()
+            ->assertSee('W.P. 4');
 
         $other = User::factory()->create();
         $this->actingAs($other)
@@ -777,6 +916,11 @@ class CasebookTest extends TestCase
                 'name' => 'Taken',
                 'city' => 'X',
                 'address' => 'Y',
+            ])->assertForbidden();
+
+        $this->actingAs($other)
+            ->post(route('offices.join', $office), [
+                'email' => $joiner->email,
             ])->assertForbidden();
 
         $this->actingAs($other)
@@ -797,6 +941,21 @@ class CasebookTest extends TestCase
             'city' => 'Salem',
             'address' => 'Main road',
         ])->assertCreated()->assertJsonPath('name', 'API Desk');
+
+        $this->postJson('/api/offices/'.$office->id.'/join', [
+            'email' => $joiner->email,
+        ])->assertOk()->assertJsonPath('status', 'Invitation sent.');
+
+        $overview = $this->getJson('/api/offices/'.$office->id);
+        $overview->assertOk()
+            ->assertJsonPath('case_count', 1)
+            ->assertJsonPath('member_count', 2)
+            ->assertJsonPath('cases.0.case_number', 'W.P. 4')
+            ->assertJsonPath('roles.0.name', 'Member');
+        $this->assertEqualsCanonicalizing(
+            [$this->user->email, $joiner->email],
+            collect($overview->json('members'))->pluck('email')->all(),
+        );
 
         $this->getJson('/api/casebook')
             ->assertOk()

@@ -121,9 +121,14 @@
                 </div>
                 <div>
                     <label for="new-case-type" class="block text-xs font-semibold text-gray-500 mb-1">Case type</label>
-                    <select id="new-case-type" name="case_type_id" x-model="caseTypeId" x-init="fillCaseTypes($el); $watch('courtType', () => fillCaseTypes($el))" :disabled="courtType === ''" class="{{ $inputClass }} disabled:opacity-50">
+                    <select id="new-case-type" x-model="caseTypeId" x-init="fillCaseTypes($el); $watch('courtType', () => fillCaseTypes($el))" :disabled="courtType === ''" class="{{ $inputClass }} disabled:opacity-50">
                         <option value="">Select case type</option>
                     </select>
+                    <input type="hidden" name="case_type_id" :value="caseTypeId === 'other' ? '' : caseTypeId">
+                </div>
+                <div x-show="caseTypeId === 'other'" x-cloak>
+                    <label for="new-case-type-other" class="block text-xs font-semibold text-gray-500 mb-1">Other case type</label>
+                    <input id="new-case-type-other" type="text" name="case_type_other" x-model="caseTypeOther" placeholder="Enter the case type" class="{{ $inputClass }}">
                 </div>
                 <div>
                     <label for="new-case-office" class="block text-xs font-semibold text-gray-500 mb-1">Office</label>
@@ -139,7 +144,11 @@
                     <input id="new-case-supreme-court" type="text" x-model="supremeCourt" class="{{ $inputClass }}">
                 </div>
                 <div x-show="courtType !== 'supreme'" class="space-y-5">
-                <div class="relative" @click.outside.capture="stateMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) stateMenu = false">
+                <div x-show="courtType === 'high'" x-cloak>
+                    <label for="new-case-high-state" class="block text-xs font-semibold text-gray-500 mb-1">State</label>
+                    <input id="new-case-high-state" type="text" value="Tamil Nadu" readonly class="{{ $inputClass }}">
+                </div>
+                <div x-show="courtType !== 'high'" class="relative" @click.outside.capture="stateMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) stateMenu = false">
                     <label for="new-case-state" class="block text-xs font-semibold text-gray-500 mb-1">State</label>
                     <input id="new-case-state" type="text" x-model="stateQuery" @focus="stateMenu = true; districtMenu = false; areaMenu = false; courtMenu = false" @input="stateMenu = true; if (stateQuery !== state) { state = ''; selectState(); districtQuery = ''; areaQuery = ''; courtQuery = ''; }" placeholder="Search state" autocomplete="off" class="{{ $inputClass }}">
                     <div x-show="stateMenu" x-cloak class="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
@@ -149,7 +158,7 @@
                         <p x-show="filteredStates().length === 0" class="px-3 py-2 text-sm text-gray-500">No matches</p>
                     </div>
                 </div>
-                <div class="relative" @click.outside.capture="districtMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) districtMenu = false">
+                <div x-show="courtType !== 'high' || isTamilNadu(state)" class="relative" @click.outside.capture="districtMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) districtMenu = false">
                     <label for="new-case-district" class="block text-xs font-semibold text-gray-500 mb-1">District</label>
                     <input id="new-case-district" type="text" x-model="districtQuery" @focus="if (state !== '') { districtMenu = true; stateMenu = false; areaMenu = false; courtMenu = false }" @input="districtMenu = true; if (districtQuery !== district) { district = ''; selectDistrict(); areaQuery = ''; courtQuery = ''; }" :disabled="state === ''" placeholder="Search district" autocomplete="off" class="{{ $inputClass }} disabled:opacity-50">
                     <div x-show="districtMenu && state !== ''" x-cloak class="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
@@ -158,6 +167,10 @@
                         </template>
                         <p x-show="filteredDistricts().length === 0" class="px-3 py-2 text-sm text-gray-500">No matches</p>
                     </div>
+                </div>
+                <div x-show="courtType === 'high'" x-cloak>
+                    <label for="new-case-high-court" class="block text-xs font-semibold text-gray-500 mb-1">Court <span class="text-red-500">*</span></label>
+                    <input id="new-case-high-court" type="text" x-model="highCourt" class="{{ $inputClass }}">
                 </div>
                 <div x-show="courtType !== 'high'" class="space-y-5">
                 <div class="relative" @click.outside.capture="areaMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) areaMenu = false">

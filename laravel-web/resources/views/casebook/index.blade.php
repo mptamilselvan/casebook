@@ -38,6 +38,7 @@
             'case_number' => old('case_number', ''),
             'case_year' => old('case_year', now()->year),
             'case_type_id' => old('case_type_id', ''),
+            'case_type_other' => old('case_type_other', ''),
             'court_type' => old('court_type', ''),
             'p1' => old('party1_role', 'Petitioner'),
             'p2' => old('party2_role', 'Respondent'),

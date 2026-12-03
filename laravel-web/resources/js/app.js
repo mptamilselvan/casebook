@@ -35,9 +35,11 @@ window.casebookPage = function (config) {
         courtOther: '',
         caseNumber: old.case_number || '',
         caseYear: String(old.case_year || new Date().getFullYear()),
-        caseTypeId: String(old.case_type_id || ''),
+        caseTypeId: old.case_type_other ? 'other' : String(old.case_type_id || ''),
+        caseTypeOther: old.case_type_other || '',
         courtType: old.court_type || '',
         supremeCourt: old.court_type === 'supreme' && old.court ? old.court : 'Supreme Court of India',
+        highCourt: old.court_type === 'high' && old.court ? old.court : 'Tamil Nadu High Court',
         p1Role: old.p1 || 'Petitioner',
         p2Role: old.p2 || 'Respondent',
         petitioners: Array.isArray(old.petitioners) && old.petitioners.length ? old.petitioners : [''],
@@ -68,7 +70,7 @@ window.casebookPage = function (config) {
         init() {
             this.applyTheme();
             this.syncCourtChoice();
-            if (this.courtType === 'supreme') {
+            if (this.courtType === 'supreme' || this.courtType === 'high') {
                 this.applyCourtType();
             }
             if (config.modal === 'event') {
@@ -146,12 +148,15 @@ window.casebookPage = function (config) {
             names.push('Other');
             return names;
         },
+        isTamilNadu(value) {
+            return String(value || '').toLowerCase().replace(/[^a-z]/g, '') === 'tamilnadu';
+        },
         courtValue() {
             if (this.courtType === 'supreme') {
                 return (this.supremeCourt || '').trim();
             }
             if (this.courtType === 'high') {
-                return (this.state || '').trim() === '' ? '' : `${this.state.trim()} High Court`;
+                return (this.highCourt || '').trim();
             }
             if (this.courtChoice === 'Other') {
                 return (this.courtOther || '').trim();
@@ -173,14 +178,17 @@ window.casebookPage = function (config) {
             }[char]));
             select.innerHTML = '<option value="">Select case type</option>' + types.map((type) => {
                 return `<option value="${escape(type.id)}">${escape(type.label)}</option>`;
-            }).join('');
-            const allowed = types.some((type) => String(type.id) === current);
+            }).join('') + '<option value="other">Other</option>';
+            const allowed = current === 'other' || types.some((type) => String(type.id) === current);
             select.value = allowed ? current : '';
             if (!allowed) {
                 this.caseTypeId = '';
             }
         },
         syncCaseType() {
+            if (this.caseTypeId === 'other') {
+                return;
+            }
             const allowed = this.caseTypesForCourt().some((type) => String(type.id) === String(this.caseTypeId));
             if (!allowed) {
                 this.caseTypeId = '';
@@ -190,8 +198,11 @@ window.casebookPage = function (config) {
             if (this.caseTypeId === '' || this.courtType === '') {
                 return false;
             }
+            if (this.caseTypeId === 'other' && this.caseTypeOther.trim() === '') {
+                return false;
+            }
             if (this.courtType === 'high') {
-                return this.state !== '' && this.district !== '';
+                return this.isTamilNadu(this.state) && this.district !== '' && this.courtValue().trim() !== '';
             }
             return this.courtValue().trim() !== '';
         },
@@ -217,13 +228,23 @@ window.casebookPage = function (config) {
                 return;
             }
             if (this.courtType === 'high') {
+                if (!this.isTamilNadu(this.state)) {
+                    this.district = '';
+                    this.districtQuery = '';
+                }
+                this.state = 'Tamil Nadu';
+                this.stateQuery = 'Tamil Nadu';
                 this.area = '';
                 this.areaQuery = '';
                 this.areaMenu = false;
+                this.stateMenu = false;
                 this.courtMenu = false;
                 this.courtChoice = '';
                 this.courtQuery = '';
                 this.courtOther = '';
+                if ((this.highCourt || '').trim() === '') {
+                    this.highCourt = 'Tamil Nadu High Court';
+                }
             }
             this.syncCaseType();
         },

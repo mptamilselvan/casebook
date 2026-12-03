@@ -93,7 +93,7 @@ class CaseController extends Controller
         RoleAccess::authorize($request->user(), 'CASE', 'create');
 
         $validator = Validator::make($request->all(), [
-            'state' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
+            'state' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100', Casebook::tamilNaduRule()],
             'district' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
             'area' => ['nullable', 'string', 'max:100'],
             'court' => ['nullable', 'required_unless:court_type,high', 'string', 'max:255'],
@@ -103,6 +103,7 @@ class CaseController extends Controller
                     $query->where('court_type', $request->input('court_type'));
                 }
             })],
+            'case_type_other' => ['nullable', 'string', 'max:100'],
             'court_type' => ['required', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
             'office_id' => Office::idRule($request->user()),
             'case_number' => ['required', 'string', 'max:100'],
@@ -124,7 +125,7 @@ class CaseController extends Controller
                 ->withErrors($validator)
                 ->withInput()
                 ->with('modal', 'new-case')
-                ->with('modal_step', $validator->errors()->hasAny(['court', 'state', 'district', 'case_type_id', 'court_type']) ? 1 : 2);
+                ->with('modal_step', $validator->errors()->hasAny(['court', 'state', 'district', 'case_type_id', 'case_type_other', 'court_type']) ? 1 : 2);
         }
 
         if ($reason = Usage::caseBlockReason($request->user())) {
@@ -136,6 +137,11 @@ class CaseController extends Controller
         }
 
         $data = $validator->validated();
+        $data['case_type_id'] = Casebook::resolveCaseTypeId(
+            $data['court_type'] ?? null,
+            $data['case_type_id'] ?? null,
+            $data['case_type_other'] ?? null,
+        );
         $placed = Casebook::placedCourt(
             $data['court_type'] ?? null,
             $data['state'] ?? null,

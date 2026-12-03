@@ -34,8 +34,7 @@
             </div>
 
             @if ($current)
-                <a href="{{ route('cases.index') }}" class="mt-5 inline-flex text-sm font-semibold text-blue-600">Back to
-                    cases</a>
+                <x-back-link :href="route('cases.index')" label="Back to cases" class="mt-5" />
             @endif
         </div>
     </div>

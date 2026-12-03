@@ -72,16 +72,39 @@
                 $menuOn = 'font-bold text-white';
                 $casesOn = request()->routeIs('cases.index');
                 $plansOn = request()->routeIs('plans.index');
+                $officesOn = request()->routeIs('offices.*');
             @endphp
-            <a href="{{ route('cases.index', ['filter' => $filter ?? 'All']) }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $casesOn ? $menuOn : $menuOff }}" @if ($casesOn) style="background:#782fe4" @endif>
-                <x-icon name="briefcase" class="w-4 h-4" style="color:{{ $casesOn ? '#fff' : '#2563EB' }}" />
+            <a href="{{ route('cases.index', ['filter' => $filter ?? 'All']) }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $casesOn ? $menuOn : $menuOff }}" @if ($casesOn) style="background:#6523ee" @endif>
+                <x-icon name="briefcase" class="w-4 h-4" style="color:{{ $casesOn ? '#fff' : '#6523ee' }}" />
                 <span class="text-sm">Cases</span>
             </a>
-            <a href="{{ route('plans.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $plansOn ? $menuOn : $menuOff }}" @if ($plansOn) style="background:#782fe4" @endif>
+            <a href="{{ route('plans.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $plansOn ? $menuOn : $menuOff }}" @if ($plansOn) style="background:#6523ee" @endif>
                 <x-icon name="indian-rupee" class="w-4 h-4" style="color:{{ $plansOn ? '#fff' : '#CA8A04' }}" />
                 <span class="text-sm">Prices</span>
             </a>
-            @include('casebook.partials.offices')
+            <a href="{{ route('offices.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $officesOn ? $menuOn : $menuOff }}" @if ($officesOn) style="background:#6523ee" @endif>
+                <x-icon name="building" class="w-4 h-4" style="color:{{ $officesOn ? '#fff' : '#6523ee' }}" />
+                <span class="text-sm">Offices</span>
+            </a>
+            @if (request()->routeIs('offices.show', 'offices.members', 'offices.cases', 'offices.roles', 'offices.requests') && request()->route('office') instanceof \App\Models\Office)
+                @php $viewingOffice = request()->route('office'); @endphp
+                <a href="{{ route('offices.members', $viewingOffice) }}" class="flex items-center gap-3 py-2 rounded-md {{ request()->routeIs('offices.members') ? $menuOn : $menuOff }}" style="padding-left:2.25rem;padding-right:0.75rem;{{ request()->routeIs('offices.members') ? 'background:#6523ee' : '' }}">
+                    <x-icon name="users" class="w-4 h-4" style="color:{{ request()->routeIs('offices.members') ? '#fff' : '#6523ee' }}" />
+                    <span class="text-sm">Office members</span>
+                </a>
+                <a href="{{ route('offices.cases', $viewingOffice) }}" class="flex items-center gap-3 py-2 rounded-md {{ request()->routeIs('offices.cases') ? $menuOn : $menuOff }}" style="padding-left:2.25rem;padding-right:0.75rem;{{ request()->routeIs('offices.cases') ? 'background:#6523ee' : '' }}">
+                    <x-icon name="briefcase" class="w-4 h-4" style="color:{{ request()->routeIs('offices.cases') ? '#fff' : '#6523ee' }}" />
+                    <span class="text-sm">Office cases</span>
+                </a>
+                <a href="{{ route('offices.roles', $viewingOffice) }}" class="flex items-center gap-3 py-2 rounded-md {{ request()->routeIs('offices.roles') ? $menuOn : $menuOff }}" style="padding-left:2.25rem;padding-right:0.75rem;{{ request()->routeIs('offices.roles') ? 'background:#6523ee' : '' }}">
+                    <x-icon name="list-todo" class="w-4 h-4" style="color:{{ request()->routeIs('offices.roles') ? '#fff' : '#6523ee' }}" />
+                    <span class="text-sm">Roles</span>
+                </a>
+                <a href="{{ route('offices.requests', $viewingOffice) }}" class="flex items-center gap-3 py-2 rounded-md {{ request()->routeIs('offices.requests') ? $menuOn : $menuOff }}" style="padding-left:2.25rem;padding-right:0.75rem;{{ request()->routeIs('offices.requests') ? 'background:#6523ee' : '' }}">
+                    <x-icon name="mail" class="w-4 h-4" style="color:{{ request()->routeIs('offices.requests') ? '#fff' : '#6523ee' }}" />
+                    <span class="text-sm">Joining requests</span>
+                </a>
+            @endif
         </div>
 
         @if ($switchMode = \App\Enums\CaseMode::current())
@@ -89,15 +112,15 @@
                 $switchTo = $switchMode === \App\Enums\CaseMode::Office ? \App\Enums\CaseMode::Personal : \App\Enums\CaseMode::Office;
             @endphp
             <div class="px-3 mt-4">
-                <a href="{{ route('mode.create') }}" class="flex items-center gap-3 px-3 py-3 rounded-lg border" style="background:#EFF6FF;border-color:#BFDBFE">
-                    <span class="flex items-center justify-center rounded-lg shrink-0" style="width:2rem;height:2rem;background:#2563EB;color:#fff">
+                <a href="{{ route('mode.create') }}" class="flex items-center gap-3 px-3 py-3 rounded-lg border" style="background:#F4F0FC;border-color:#DDD0FB">
+                    <span class="flex items-center justify-center rounded-lg shrink-0" style="width:2rem;height:2rem;background:#6523ee;color:#fff">
                         <x-icon name="arrow-left-right" class="w-4 h-4" />
                     </span>
                     <span class="min-w-0 flex-1">
                         <span class="block text-xs text-gray-500">{{ $switchMode->label() }} mode</span>
-                        <span class="block text-sm font-semibold" style="color:#1D4ED8">Switch to {{ $switchTo->label() }}</span>
+                        <span class="block text-sm font-semibold" style="color:#6523ee">Switch to {{ $switchTo->label() }}</span>
                     </span>
-                    <x-icon name="chevron-right" class="w-4 h-4 shrink-0" style="color:#2563EB" />
+                    <x-icon name="chevron-right" class="w-4 h-4 shrink-0" style="color:#6523ee" />
                 </a>
             </div>
         @endif

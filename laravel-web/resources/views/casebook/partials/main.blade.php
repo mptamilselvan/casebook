@@ -1,10 +1,7 @@
 <div :class="draftFullscreen ? 'absolute inset-0 z-50' : 'flex-1'" class="flex flex-col min-w-0 bg-white relative">
     @if ($active)
         <header x-show="!draftFullscreen" class="h-16 border-b border-gray-200 dark:border-[#262833] flex items-center justify-between px-6 gap-4">
-            <a href="{{ route('cases.index', ['filter' => $filter]) }}" class="inline-flex items-center gap-1 text-sm font-semibold text-blue-600 shrink-0">
-                <x-icon name="chevron-left" class="w-5 h-5" />
-                Cases
-            </a>
+            <x-back-link :href="route('cases.index', ['filter' => $filter])" label="Cases" class="shrink-0" />
             <div class="flex-1 max-w-xl relative">
                 <x-icon name="search" class="w-4 h-4 absolute left-3 top-2.5 text-gray-500 dark:text-gray-400" />
                 <input type="text" x-model="searchMain" placeholder="Search documents, drafting, hearings..." class="w-full bg-white dark:bg-[#14151B] border border-gray-300 dark:border-[#2A2D39] rounded-md py-1.5 pl-9 pr-3 text-sm outline-none focus:border-blue-500">
@@ -180,7 +177,7 @@
                     <div class="flex gap-6 overflow-x-auto no-scrollbar">
                         @foreach (['Timeline' => $can['TIMELINE']['view'], 'Documents' => $can['DOCUMENT']['view'], 'Templates' => true, 'Parties' => true, 'Tasks' => true, 'Settings' => $can['CASE']['delete']] as $item => $visible)
                             @if ($visible)
-                            <button type="button" @click="tab = '{{ $item }}'; draftFullscreen = false" class="pb-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap" :class="tab === '{{ $item }}' ? '' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-blue-400'" :style="tab === '{{ $item }}' ? 'color:#782fe4;border-color:#782fe4' : ''">{{ $item === 'Timeline' ? 'Case history' : $item }}</button>
+                            <button type="button" @click="tab = '{{ $item }}'; draftFullscreen = false" class="pb-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap" :class="tab === '{{ $item }}' ? '' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-blue-400'" :style="tab === '{{ $item }}' ? 'color:#6523ee;border-color:#6523ee' : ''">{{ $item === 'Timeline' ? 'Case history' : $item }}</button>
                             @endif
                         @endforeach
                     </div>
@@ -461,7 +458,7 @@
             <div class="flex gap-6 overflow-x-auto border-b border-gray-200 dark:border-[#262833] mb-4">
                 @foreach (\App\Support\Casebook::FILTERS as $item)
                     <a :href="caseUrl(@js(route('cases.index', ['filter' => $item])))"
-                       class="pb-2 text-sm whitespace-nowrap border-b-2 {{ $filter === $item ? 'font-semibold' : 'border-transparent text-gray-500' }}" @if ($filter === $item) style="color:#782fe4;border-color:#782fe4" @endif>{{ $item }} ({{ $counts[$item] ?? 0 }})</a>
+                       class="pb-2 text-sm whitespace-nowrap border-b-2 {{ $filter === $item ? 'font-semibold' : 'border-transparent text-gray-500' }}" @if ($filter === $item) style="color:#6523ee;border-color:#6523ee" @endif>{{ $item }} ({{ $counts[$item] ?? 0 }})</a>
                 @endforeach
             </div>
             <div class="mb-4 relative max-w-xl">

@@ -2,7 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\InviteToOffice;
+use App\Models\CourtCase;
 use App\Models\Office;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use App\Support\TeamDirectory;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,11 +21,22 @@ use Illuminate\Validation\ValidationException;
 
 class OfficeController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request): JsonResponse|View
     {
-        return response()->json([
-            'offices' => Office::forUser($request->user())->map->brief()->values(),
-        ]);
+        $offices = Office::forUser($request->user());
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'offices' => $offices->map->brief()->values(),
+            ]);
+        }
+
+        return view('casebook.offices.index', ['offices' => $offices]);
+    }
+
+    public function create(): View
+    {
+        return view('casebook.offices.form', ['office' => null]);
     }
 
     public function store(Request $request): JsonResponse|RedirectResponse
@@ -29,7 +50,70 @@ class OfficeController extends Controller
             return response()->json($office->brief(), 201);
         }
 
-        return back()->with('offices_open', true)->with('status', 'Office saved.');
+        return redirect()->route('offices.show', $office)->with('status', 'Office saved.');
+    }
+
+    public function show(Request $request, Office $office): View|JsonResponse
+    {
+        abort_unless($office->visibleTo($request->user()), 403);
+
+        $overview = $this->overview($office);
+        if ($request->expectsJson()) {
+            return response()->json($overview);
+        }
+
+        return view('casebook.offices.show', [
+            'office' => $office,
+            'caseCount' => $overview['case_count'],
+            'memberCount' => $overview['member_count'],
+        ]);
+    }
+
+    public function members(Request $request, Office $office): View
+    {
+        abort_unless($office->visibleTo($request->user()), 403);
+
+        return view('casebook.offices.members', [
+            'office' => $office,
+            'members' => $this->overview($office)['members'],
+        ]);
+    }
+
+    public function cases(Request $request, Office $office): View
+    {
+        abort_unless($office->visibleTo($request->user()), 403);
+
+        return view('casebook.offices.cases', [
+            'office' => $office,
+            'cases' => $this->overview($office)['cases'],
+        ]);
+    }
+
+    public function roles(Request $request, Office $office): View
+    {
+        abort_unless($office->visibleTo($request->user()), 403);
+
+        return view('casebook.offices.roles', [
+            'office' => $office,
+            'roles' => $this->overview($office)['roles'],
+        ]);
+    }
+
+    public function requests(Request $request, Office $office): View
+    {
+        abort_unless($office->visibleTo($request->user()), 403);
+
+        return view('casebook.offices.requests', [
+            'office' => $office,
+            'requests' => array_values($office->join_requests ?? []),
+        ]);
+    }
+
+    public function edit(Request $request, Office $office): View
+    {
+        abort_unless($office->belongsToAccount($request->user()), 403);
+
+        return view('casebook.offices.form', ['office' => $office]);
     }
 
     public function update(Request $request, Office $office): JsonResponse|RedirectResponse
@@ -42,7 +126,158 @@ class OfficeController extends Controller
             return response()->json($office->brief());
         }
 
-        return back()->with('offices_open', true)->with('status', 'Office updated.');
+        return redirect()->route('offices.show', $office)->with('status', 'Office updated.');
+    }
+
+    public function join(Request $request, Office $office): JsonResponse|RedirectResponse
+    {
+        abort_unless($office->belongsToAccount($request->user()), 403);
+
+        $validator = Validator::make($request->all(), [
+            'email' => ['required', 'email'],
+        ]);
+
+        if ($validator->fails()) {
+            if (! $request->expectsJson()) {
+                session()->flash('join_open', true);
+            }
+
+            throw new ValidationException($validator);
+        }
+
+        $email = strtolower(trim($validator->validated()['email']));
+        $invitee = User::query()->whereRaw('lower(email) = ?', [$email])->first();
+        if ($invitee === null) {
+            $validator->errors()->add('email', 'No account uses this email.');
+            if (! $request->expectsJson()) {
+                session()->flash('join_open', true);
+            }
+
+            throw new ValidationException($validator);
+        }
+
+        Mail::to($email)->send(new InviteToOffice($office, $email));
+        $office->addMember($invitee->id, false);
+        $office->addJoinRequest($email);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'Invitation sent.',
+            ]);
+        }
+
+        return redirect()->route('offices.show', $office)->with('status', 'Invitation sent.');
+    }
+
+    public function accept(Request $request, Office $office): View|RedirectResponse
+    {
+        $email = strtolower(trim((string) $request->query('email')));
+        $user = $request->user();
+        if ($email === '' || strtolower($user->email) !== $email) {
+            return view('casebook.offices.accept', [
+                'office' => $office,
+                'email' => $email,
+            ]);
+        }
+
+        $office->addMember($user->id, true);
+
+        return redirect()->route('offices.cases', $office)->with('status', 'You joined '.$office->name.'.');
+    }
+
+    /**
+     * @return array{case_count: int, member_count: int, members: \Illuminate\Support\Collection<int, array{id: int, name: string, email: string, role: string}>, cases: \Illuminate\Support\Collection<int, array{id: int, title: ?string, parties_label: ?string, case_number: ?string, case_year: ?string, court: ?string, status: ?string, case_unique_id: ?string}>}
+     */
+    private function overview(Office $office): array
+    {
+        $ids = $office->memberIds();
+        $people = $ids === []
+            ? collect()
+            : User::query()->whereIn('id', $ids)->orderBy('name')->get();
+        $cases = CourtCase::query()
+            ->withoutGlobalScope('mode')
+            ->withoutGlobalScope('owner')
+            ->where('user_id', $office->owner_id)
+            ->where('office_id', $office->id)
+            ->latest('id')
+            ->get();
+
+        return [
+            'case_count' => $cases->count(),
+            'member_count' => $people->count(),
+            'members' => $people->map(fn (User $user) => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->roleName(),
+            ])->values(),
+            'cases' => $cases->map(fn (CourtCase $case) => [
+                'id' => $case->id,
+                'title' => $case->title,
+                'parties_label' => $case->parties_label,
+                'case_number' => $case->case_number,
+                'case_year' => $case->case_year,
+                'court' => $case->court,
+                'status' => $case->status,
+                'case_unique_id' => $case->case_unique_id,
+            ])->values(),
+            'roles' => $this->assignedRoles($office, $people),
+            'join_requests' => array_values($office->join_requests ?? []),
+        ];
+    }
+
+    /**
+     * @param  Collection<int, User>  $people
+     * @return list<array{name: string, people: list<string>, permissions: list<array{area: string, allowed: list<string>}>}>
+     */
+    private function assignedRoles(Office $office, Collection $people): array
+    {
+        if ($people->isEmpty()) {
+            return [];
+        }
+
+        $owner = User::query()->find($office->owner_id);
+        if ($owner) {
+            TeamDirectory::ensurePermissionSet($owner);
+        }
+
+        $roles = Role::query()->whereIn('slug', $people->pluck('role')->unique()->all())->get()->keyBy('slug');
+        $grants = $owner === null
+            ? collect()
+            : DB::table('owner_role_permission')
+                ->join('permissions', 'permissions.id', '=', 'owner_role_permission.permission_id')
+                ->where('owner_id', $owner->id)
+                ->whereIn('owner_role_permission.role_id', $roles->pluck('id'))
+                ->get(['owner_role_permission.role_id', 'permissions.group', 'permissions.action'])
+                ->groupBy('role_id');
+
+        return $people
+            ->groupBy('role')
+            ->map(function (Collection $group, string $slug) use ($roles, $grants) {
+                $role = $roles->get($slug);
+                $allowed = collect($grants[$role?->id] ?? [])->groupBy('group');
+                $fullAccess = $slug === User::ROLE_SUPERADMIN;
+
+                return [
+                    'name' => $role?->name ?? $group->first()->roleName(),
+                    'people' => $group->pluck('name')->values()->all(),
+                    'permissions' => collect(Permission::GROUPS)->map(function (string $label, string $group) use ($allowed, $fullAccess) {
+                        $actions = $fullAccess
+                            ? Permission::ACTIONS
+                            : array_values(array_intersect(
+                                Permission::ACTIONS,
+                                $allowed->get($group, collect())->pluck('action')->all(),
+                            ));
+
+                        return [
+                            'area' => $label,
+                            'allowed' => array_map(ucfirst(...), $actions),
+                        ];
+                    })->values()->all(),
+                ];
+            })
+            ->values()
+            ->all();
     }
 
     /**
@@ -57,11 +292,6 @@ class OfficeController extends Controller
         ]);
 
         if ($validator->fails()) {
-            if (! $request->expectsJson()) {
-                session()->flash('offices_open', true);
-                session()->flash('office_form', $request->input('office_form', 'create'));
-            }
-
             throw new ValidationException($validator);
         }
 

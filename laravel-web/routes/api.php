@@ -32,8 +32,10 @@ Route::middleware(['auth:sanctum', EnsureEmailIsVerified::class, EnsureUserIsEna
     Route::post('/plans/{plan}/checkout', [PlanCheckoutController::class, 'checkout']);
     Route::post('/plans/verify', [PlanCheckoutController::class, 'verify']);
     Route::get('/offices', [OfficeController::class, 'index']);
+    Route::get('/offices/{office}', [OfficeController::class, 'show']);
     Route::post('/offices', [OfficeController::class, 'store']);
     Route::put('/offices/{office}', [OfficeController::class, 'update']);
+    Route::post('/offices/{office}/join', [OfficeController::class, 'join']);
     Route::get('/casebook', [CaseController::class, 'index']);
     Route::post('/cases', [CaseController::class, 'store']);
     Route::get('/cases/{case}', [CaseController::class, 'show']);

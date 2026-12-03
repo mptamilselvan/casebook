@@ -72,6 +72,10 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, EnsureUserIsEnabled::cl
     Route::get('/mode', [CaseModeController::class, 'create'])->name('mode.create');
     Route::post('/mode', [CaseModeController::class, 'store'])->name('mode.store');
 
+    Route::get('/offices/{office}/accept', [OfficeController::class, 'accept'])
+        ->middleware('signed')
+        ->name('offices.accept');
+
     Route::middleware(EnsureCaseMode::class)->group(function () {
     Route::get('/', [CaseController::class, 'index'])->name('cases.index');
     Route::get('/plans', [PlanController::class, 'index'])->name('plans.index');
@@ -83,8 +87,17 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, EnsureUserIsEnabled::cl
     Route::put('/roles-permissions', [TeamPermissionController::class, 'update'])->name('team.permissions.update');
     Route::post('/plans/{plan}/checkout', [PlanCheckoutController::class, 'checkout'])->name('plans.checkout');
     Route::post('/plans/verify', [PlanCheckoutController::class, 'verify'])->name('plans.verify');
+    Route::get('/offices', [OfficeController::class, 'index'])->name('offices.index');
+    Route::get('/offices/create', [OfficeController::class, 'create'])->name('offices.create');
     Route::post('/offices', [OfficeController::class, 'store'])->name('offices.store');
+    Route::get('/offices/{office}', [OfficeController::class, 'show'])->name('offices.show');
+    Route::get('/offices/{office}/members', [OfficeController::class, 'members'])->name('offices.members');
+    Route::get('/offices/{office}/cases', [OfficeController::class, 'cases'])->name('offices.cases');
+    Route::get('/offices/{office}/roles', [OfficeController::class, 'roles'])->name('offices.roles');
+    Route::get('/offices/{office}/requests', [OfficeController::class, 'requests'])->name('offices.requests');
+    Route::get('/offices/{office}/edit', [OfficeController::class, 'edit'])->name('offices.edit');
     Route::put('/offices/{office}', [OfficeController::class, 'update'])->name('offices.update');
+    Route::post('/offices/{office}/join', [OfficeController::class, 'join'])->name('offices.join');
     Route::post('/cases', [CaseController::class, 'store'])->name('cases.store');
     Route::put('/cases/{case}', [CaseController::class, 'update'])->name('cases.update');
     Route::delete('/cases/{case}', [CaseController::class, 'destroy'])->name('cases.destroy');

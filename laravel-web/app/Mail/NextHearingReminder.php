@@ -27,8 +27,25 @@ class NextHearingReminder extends Mailable
 
     public function content(): Content
     {
+        $date = $this->case->next_hearing?->toDateString() ?? 'the listed date';
+        $paragraphs = [
+            $this->case->title.' is listed for hearing on '.$date.'.',
+        ];
+        if (filled($this->case->parties_label)) {
+            $paragraphs[] = 'Parties: '.$this->case->parties_label;
+        }
+        $paragraphs[] = 'Court: '.$this->case->court;
+
         return new Content(
-            view: 'mail.next-hearing',
+            view: 'mail.message',
+            text: 'mail.message-text',
+            with: [
+                'heading' => 'Hearing in '.$this->whenLabel,
+                'paragraphs' => $paragraphs,
+                'highlight' => null,
+                'actionLabel' => null,
+                'actionUrl' => null,
+            ],
         );
     }
 }

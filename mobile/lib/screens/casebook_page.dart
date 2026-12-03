@@ -8,7 +8,7 @@ import 'chrome.dart';
 import 'forms.dart';
 import 'prices_page.dart';
 
-enum _Screen { list, caseView, templates, calendar }
+enum _Screen { list, caseView, templates, calendar, offices }
 
 class CasebookPage extends StatefulWidget {
   const CasebookPage({
@@ -71,16 +71,13 @@ class _CasebookPageState extends State<CasebookPage> {
     }
   }
 
+  void _leaveCase() => setState(() => screen = _Screen.list);
+
   void _openMenu() => scaffoldKey.currentState?.openDrawer();
 
   void _closeMenu() => scaffoldKey.currentState?.closeDrawer();
 
-  Future<void> _openOffices() {
-    return showDialog<void>(
-      context: context,
-      builder: (_) => _OfficesDialog(state: widget.state),
-    );
-  }
+  void _openOffices() => setState(() => screen = _Screen.offices);
 
   Future<void> _openCreatedCase() async {
     final created = await openNewCase(context, widget.state);
@@ -95,7 +92,15 @@ class _CasebookPageState extends State<CasebookPage> {
     final state = widget.state;
     final workspace = state.workspace;
 
-    return Scaffold(
+    return PopScope(
+      canPop: screen != _Screen.caseView,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop || screen != _Screen.caseView) {
+          return;
+        }
+        _leaveCase();
+      },
+      child: Scaffold(
       key: scaffoldKey,
       backgroundColor: Colors.white,
       drawerEdgeDragWidth: 12,
@@ -140,7 +145,10 @@ class _CasebookPageState extends State<CasebookPage> {
         ),
       ),
       bottomNavigationBar: _BottomNav(
-        casesActive: screen != _Screen.calendar,
+        casesActive: screen == _Screen.list ||
+            screen == _Screen.caseView ||
+            screen == _Screen.templates,
+        officesActive: screen == _Screen.offices,
         calendarActive: screen == _Screen.calendar,
         onCases: () => setState(() => screen = _Screen.list),
         onOffices: _openOffices,
@@ -172,13 +180,22 @@ class _CasebookPageState extends State<CasebookPage> {
                   onChanged: _rebuild,
                   onMenu: _openMenu,
                   onAccount: _account,
-                  onBack: () => setState(() => screen = _Screen.list),
+                  onBack: _leaveCase,
                 ),
                 _Screen.templates => _TemplatesScreen(
                   state: state,
                   onMenu: _openMenu,
                   onAccount: _account,
                   onRun: _run,
+                ),
+                _Screen.offices => _OfficesScreen(
+                  state: state,
+                  onMenu: _openMenu,
+                  onAccount: _account,
+                  onOpenCase: (id) {
+                    setState(() => screen = _Screen.caseView);
+                    _run(state.load(caseId: id));
+                  },
                 ),
                 _Screen.calendar => _CalendarScreen(
                   state: state,
@@ -191,6 +208,7 @@ class _CasebookPageState extends State<CasebookPage> {
                 ),
               },
       ),
+    ),
     );
   }
 }
@@ -998,22 +1016,35 @@ class _ListChip extends StatelessWidget {
   }
 }
 
-class _OfficesDialog extends StatefulWidget {
-  const _OfficesDialog({required this.state});
+class _OfficesScreen extends StatefulWidget {
+  const _OfficesScreen({
+    required this.state,
+    required this.onMenu,
+    required this.onAccount,
+    required this.onOpenCase,
+  });
 
   final AppState state;
+  final VoidCallback onMenu;
+  final VoidCallback onAccount;
+  final ValueChanged<int> onOpenCase;
 
   @override
-  State<_OfficesDialog> createState() => _OfficesDialogState();
+  State<_OfficesScreen> createState() => _OfficesScreenState();
 }
 
-class _OfficesDialogState extends State<_OfficesDialog> {
+class _OfficesScreenState extends State<_OfficesScreen> {
   final name = TextEditingController();
   final city = TextEditingController();
   final address = TextEditingController();
-  OfficeRecord? editing;
+  final email = TextEditingController();
+  OfficeRecord? selected;
+  OfficeDetail? detail;
   bool creating = false;
+  bool editing = false;
   bool busy = false;
+  bool detailLoading = false;
+  String? panel;
   String? error;
 
   @override
@@ -1028,6 +1059,7 @@ class _OfficesDialogState extends State<_OfficesDialog> {
     name.dispose();
     city.dispose();
     address.dispose();
+    email.dispose();
     super.dispose();
   }
 
@@ -1042,8 +1074,9 @@ class _OfficesDialogState extends State<_OfficesDialog> {
 
   void _showCreate() {
     setState(() {
+      selected = null;
       creating = true;
-      editing = null;
+      editing = false;
       error = null;
       name.clear();
       city.clear();
@@ -1053,8 +1086,9 @@ class _OfficesDialogState extends State<_OfficesDialog> {
 
   void _showEdit(OfficeRecord office) {
     setState(() {
+      selected = office;
       creating = false;
-      editing = office;
+      editing = true;
       error = null;
       name.text = office.name;
       city.text = office.city ?? '';
@@ -1062,28 +1096,75 @@ class _OfficesDialogState extends State<_OfficesDialog> {
     });
   }
 
-  void _showList() {
+  void _openOffice(OfficeRecord office) {
     setState(() {
+      selected = office;
+      detail = null;
       creating = false;
-      editing = null;
+      editing = false;
+      panel = null;
       error = null;
+      email.clear();
+    });
+    _loadDetail(office.id);
+  }
+
+  Future<void> _loadDetail(int id) async {
+    setState(() => detailLoading = true);
+    try {
+      final loaded = await widget.state.loadOffice(id);
+      if (mounted && selected?.id == id) {
+        setState(() => detail = loaded);
+      }
+    } catch (failure) {
+      if (mounted && selected?.id == id) {
+        setState(() => error = '$failure');
+      }
+    } finally {
+      if (mounted && selected?.id == id) {
+        setState(() => detailLoading = false);
+      }
+    }
+  }
+
+  void _back() {
+    setState(() {
+      error = null;
+      if (panel != null) {
+        panel = null;
+        return;
+      }
+      if (creating || editing) {
+        creating = false;
+        editing = false;
+        return;
+      }
+      selected = null;
+      detail = null;
     });
   }
 
   Future<void> _save() async {
+    final savedId = editing ? selected?.id : null;
     setState(() {
       busy = true;
       error = null;
     });
     try {
       await widget.state.saveOffice(
-        id: editing?.id,
+        id: savedId,
         name: name.text,
         city: city.text,
         address: address.text,
       );
       if (mounted) {
-        _showList();
+        setState(() {
+          creating = false;
+          editing = false;
+          if (savedId != null) {
+            selected = offices.where((office) => office.id == savedId).firstOrNull;
+          }
+        });
       }
     } catch (failure) {
       if (mounted) {
@@ -1096,113 +1177,484 @@ class _OfficesDialogState extends State<_OfficesDialog> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final formOpen = creating || editing != null;
-    return AlertDialog(
-      backgroundColor: Colors.white,
-      title: Row(
-        children: [
-          Expanded(
-            child: Text(
-              formOpen
-                  ? (editing == null ? 'Create office' : 'Edit office')
-                  : 'Offices',
-            ),
-          ),
-          if (!formOpen)
-            TextButton.icon(
-              onPressed: busy ? null : _showCreate,
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                foregroundColor: Colors.white,
-                backgroundColor: casebookBlue,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Create office'),
-            ),
-        ],
-      ),
-      content: SizedBox(
-        width: 360,
-        child: formOpen
-            ? Column(
+  Future<void> _openJoin(OfficeRecord office) async {
+    email.clear();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        var localError = '';
+        var localBusy = false;
+        return StatefulBuilder(
+          builder: (_, setLocal) {
+            return AlertDialog(
+              backgroundColor: Colors.white,
+              title: const Text('Join office'),
+              content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TextField(
-                    controller: name,
-                    decoration: casebookField('Office name'),
+                    controller: email,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: casebookField('Email'),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: city,
-                    decoration: casebookField('City'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: address,
-                    decoration: casebookField('Address'),
-                  ),
-                  if (error != null) ...[
+                  if (localError.isNotEmpty) ...[
                     const SizedBox(height: 10),
-                    Text(error!, style: const TextStyle(color: Color(0xFFDC2626))),
+                    Text(
+                      localError,
+                      style: const TextStyle(color: Color(0xFFDC2626)),
+                    ),
                   ],
                 ],
-              )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (offices.isEmpty)
-                    const Text('No offices yet.')
-                  else
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 280),
-                      child: ListView(
-                        shrinkWrap: true,
-                        children: [
-                          for (final office in offices)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(office.name),
-                              subtitle: office.city == null && office.address == null
-                                  ? null
-                                  : Text(
-                                      [
-                                        if (office.city != null) office.city,
-                                        if (office.address != null) office.address,
-                                      ].join(', '),
-                                    ),
-                              trailing: TextButton(
-                                onPressed: busy ? null : () => _showEdit(office),
-                                child: const Text('Edit'),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                ],
               ),
-      ),
-      actions: formOpen
-          ? [
-              TextButton(
-                onPressed: busy ? null : _showList,
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: busy ? null : _save,
-                child: const Text('Save'),
-              ),
-            ]
-          : [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Close'),
-              ),
+              actions: [
+                TextButton(
+                  onPressed: localBusy ? null : () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: localBusy
+                      ? null
+                      : () async {
+                          setLocal(() {
+                            localBusy = true;
+                            localError = '';
+                          });
+                          try {
+                            final message = await widget.state.joinOffice(
+                              office.id,
+                              email.text,
+                            );
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext);
+                            }
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(message)),
+                              );
+                              setState(() {
+                                selected = offices
+                                        .where((item) => item.id == office.id)
+                                        .firstOrNull ??
+                                    office;
+                              });
+                              await _loadDetail(office.id);
+                            }
+                          } catch (failure) {
+                            setLocal(() {
+                              localBusy = false;
+                              localError = '$failure';
+                            });
+                          }
+                        },
+                  child: const Text('Join'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  bool get _atList => selected == null && !creating;
+
+  String? _place(OfficeRecord office) {
+    final parts = [
+      if (office.city != null) office.city,
+      if (office.address != null) office.address,
+    ];
+    return parts.isEmpty ? null : parts.join(', ');
+  }
+
+  Widget _officeBody(OfficeRecord office) {
+    final loaded = detail;
+    final caseCount = loaded?.caseCount ?? 0;
+    final memberCount = loaded?.memberCount ?? office.members.length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_place(office) != null)
+            Text(_place(office)!, style: const TextStyle(color: casebookMuted)),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: _countBox('Total cases', caseCount)),
+              const SizedBox(width: 12),
+              Expanded(child: _countBox('Total members', memberCount)),
             ],
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: busy ? null : () => _openJoin(office),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: casebookPurple,
+                side: const BorderSide(color: casebookPurple),
+                shape: const StadiumBorder(),
+              ),
+              icon: const Icon(Icons.group_outlined),
+              label: const Text('Join office'),
+            ),
+          ),
+          const Spacer(),
+          _sectionLink(
+            label: 'Office members',
+            icon: Icons.group_outlined,
+            onTap: () => setState(() => panel = 'members'),
+          ),
+          _sectionLink(
+            label: 'Office cases',
+            icon: Icons.folder_outlined,
+            onTap: () => setState(() => panel = 'cases'),
+          ),
+          _sectionLink(
+            label: 'Roles',
+            icon: Icons.checklist_outlined,
+            onTap: () => setState(() => panel = 'roles'),
+          ),
+          _sectionLink(
+            label: 'Joining requests',
+            icon: Icons.mail_outline,
+            onTap: () => setState(() => panel = 'requests'),
+          ),
+          if (error != null) ...[
+            const SizedBox(height: 10),
+            Text(error!, style: const TextStyle(color: Color(0xFFDC2626))),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _detailBody() {
+    final loaded = detail;
+    if (detailLoading && loaded == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      children: [
+        ..._detailItems(loaded),
+        if (error != null)
+          Text(error!, style: const TextStyle(color: Color(0xFFDC2626))),
+      ],
+    );
+  }
+
+  List<Widget> _detailItems(OfficeDetail? loaded) {
+    if (panel == 'cases') {
+      if (loaded == null || loaded.cases.isEmpty) {
+        return const [Text('No cases yet.')];
+      }
+      return [
+        for (final item in loaded.cases)
+          _detailCard(
+            title: item.partiesLabel ?? (item.title.isEmpty ? 'Case' : item.title),
+            subtitle: [
+              if (item.caseNumber != null) item.caseNumber,
+              if (item.caseYear != null) item.caseYear,
+              if (item.court != null) item.court,
+              if (item.status != null) item.status,
+            ].join(' · '),
+            onTap: () => widget.onOpenCase(item.id),
+          ),
+      ];
+    }
+    if (panel == 'requests') {
+      if (loaded == null || loaded.joinRequests.isEmpty) {
+        return const [Text('No joining requests yet.')];
+      }
+      return [
+        for (final email in loaded.joinRequests) _detailCard(title: email),
+      ];
+    }
+    if (panel == 'roles') {
+      if (loaded == null || loaded.roles.isEmpty) {
+        return const [Text('No roles assigned yet.')];
+      }
+      return [
+        for (final role in loaded.roles)
+          _detailCard(
+            title: role.name,
+            subtitle: 'Assigned to ${role.people.join(', ')}',
+            extra: [
+              for (final permission in role.permissions)
+                '${permission.area}: ${permission.allowed.isEmpty ? 'None' : permission.allowed.join(', ')}',
+            ].join('\n'),
+          ),
+      ];
+    }
+    if (loaded == null || loaded.members.isEmpty) {
+      return const [Text('No members yet.')];
+    }
+    return [
+      for (final member in loaded.members)
+        _detailCard(
+          title: member.name,
+          subtitle: '${member.email}\n${member.role}',
+        ),
+    ];
+  }
+
+  Widget _detailCard({
+    required String title,
+    String? subtitle,
+    String? extra,
+    VoidCallback? onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: casebookLine),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                if (subtitle != null && subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(subtitle, style: const TextStyle(color: casebookMuted)),
+                ],
+                if (extra != null && extra.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(extra),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionLink({
+    required String label,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: casebookLine),
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: casebookPurple),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: casebookMuted),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _officeCard(OfficeRecord item) {
+    final place = _place(item);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: busy ? null : () => _openOffice(item),
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: casebookLine),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.name,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                if (place != null) ...[
+                  const SizedBox(height: 4),
+                  Text(place, style: const TextStyle(color: casebookMuted)),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _countBox(String label, int count) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: casebookLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(color: casebookMuted, fontSize: 13)),
+          const SizedBox(height: 8),
+          Text(
+            '$count',
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _screenTitle(OfficeRecord? office, bool formOpen) {
+    if (formOpen) {
+      return editing ? 'Edit office' : 'Create office';
+    }
+    return switch (panel) {
+      'members' => 'Office members',
+      'cases' => 'Office cases',
+      'roles' => 'Roles',
+      'requests' => 'Joining requests',
+      _ => office?.name ?? 'Offices',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final office = selected;
+    final formOpen = creating || editing;
+    final onOffice = office != null && !formOpen && panel == null;
+
+    return PopScope(
+      canPop: _atList,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop || _atList) {
+          return;
+        }
+        _back();
+      },
+      child: ColoredBox(
+        color: Colors.white,
+        child: Column(
+          children: [
+            CasebookTopBar(
+              title: _screenTitle(office, formOpen),
+              onMenu: _atList ? widget.onMenu : _back,
+              menuIcon: _atList ? Icons.menu : Icons.arrow_back,
+              onAvatar: widget.onAccount,
+              avatarLetter: avatarLetter(widget.state),
+              notifications: widget.state.workspace?.notifications ?? const [],
+              actions: [
+                if (onOffice)
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, color: casebookText),
+                    onSelected: (value) {
+                      if (value == 'edit') {
+                        _showEdit(office);
+                      }
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(value: 'edit', child: Text('Edit office')),
+                    ],
+                  ),
+              ],
+            ),
+            if (_atList)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: FilledButton.icon(
+                    onPressed: busy ? null : _showCreate,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Create office'),
+                  ),
+                ),
+              ),
+            Expanded(
+              child: formOpen || office == null
+                  ? ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                      children: [
+                        if (formOpen) ...[
+                          TextField(
+                            controller: name,
+                            decoration: casebookField('Office name'),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: city,
+                            decoration: casebookField('City'),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: address,
+                            decoration: casebookField('Address'),
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              TextButton(
+                                onPressed: busy ? null : _back,
+                                child: const Text('Cancel'),
+                              ),
+                              const SizedBox(width: 8),
+                              TextButton(
+                                onPressed: busy ? null : _save,
+                                child: const Text('Save'),
+                              ),
+                            ],
+                          ),
+                        ] else if (offices.isEmpty)
+                          const Text('No offices yet.')
+                        else
+                          for (final item in offices) _officeCard(item),
+                        if (error != null) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            error!,
+                            style: const TextStyle(color: Color(0xFFDC2626)),
+                          ),
+                        ],
+                      ],
+                    )
+                  : panel == null
+                      ? _officeBody(office)
+                      : _detailBody(),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1210,6 +1662,7 @@ class _OfficesDialogState extends State<_OfficesDialog> {
 class _BottomNav extends StatelessWidget {
   const _BottomNav({
     required this.casesActive,
+    required this.officesActive,
     required this.calendarActive,
     required this.onCases,
     required this.onOffices,
@@ -1217,6 +1670,7 @@ class _BottomNav extends StatelessWidget {
   });
 
   final bool casesActive;
+  final bool officesActive;
   final bool calendarActive;
   final VoidCallback onCases;
   final VoidCallback onOffices;
@@ -1244,7 +1698,7 @@ class _BottomNav extends StatelessWidget {
             _NavItem(
               icon: Icons.domain,
               label: 'Offices',
-              active: false,
+              active: officesActive,
               onTap: onOffices,
             ),
             _NavItem(
@@ -1437,7 +1891,7 @@ class _MiniButton extends StatelessWidget {
         minimumSize: Size.zero,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        shape: const StadiumBorder(),
       ),
       onPressed: onTap,
       child: Text(

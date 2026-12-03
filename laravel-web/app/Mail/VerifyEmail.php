@@ -26,10 +26,16 @@ class VerifyEmail extends Mailable
     public function content(): Content
     {
         return new Content(
-            view: 'mail.verify-email',
-            text: 'mail.verify-email-text',
+            view: 'mail.message',
+            text: 'mail.message-text',
             with: [
-                'url' => $this->verificationUrl(),
+                'heading' => 'Verify your email',
+                'paragraphs' => [
+                    'Use this link to confirm '.$this->user->email.' and open your Case Book dashboard. The link expires in 24 hours.',
+                ],
+                'highlight' => null,
+                'actionLabel' => 'Verify email',
+                'actionUrl' => $this->verificationUrl(),
             ],
         );
     }

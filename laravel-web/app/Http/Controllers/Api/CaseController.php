@@ -86,7 +86,7 @@ class CaseController extends Controller
         RoleAccess::authorize($request->user(), 'CASE', 'create');
 
         $data = $request->validate([
-            'state' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
+            'state' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100', Casebook::tamilNaduRule()],
             'district' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
             'area' => ['nullable', 'string', 'max:100'],
             'court' => ['nullable', 'required_unless:court_type,high', 'string', 'max:255'],
@@ -96,6 +96,7 @@ class CaseController extends Controller
                     $query->where('court_type', $request->input('court_type'));
                 }
             })],
+            'case_type_other' => ['nullable', 'string', 'max:100'],
             'court_type' => ['required', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
             'office_id' => Office::idRule($request->user()),
             'case_number' => ['required', 'string', 'max:100'],
@@ -135,7 +136,11 @@ class CaseController extends Controller
             'area' => filled($data['area'] ?? null) ? $data['area'] : null,
             'court' => $data['court'],
             'client_phone' => filled($data['client_phone'] ?? null) ? $data['client_phone'] : null,
-            'case_type_id' => $data['case_type_id'] ?? null,
+            'case_type_id' => Casebook::resolveCaseTypeId(
+                $data['court_type'] ?? null,
+                $data['case_type_id'] ?? null,
+                $data['case_type_other'] ?? null,
+            ),
             'court_type' => $data['court_type'] ?? null,
             'office_id' => $data['office_id'] ?? null,
             'case_number' => $number !== '' ? $number : null,
@@ -172,7 +177,7 @@ class CaseController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'court' => ['required', 'string', 'max:255'],
             'status' => ['nullable', 'in:'.implode(',', array_keys(Casebook::STATUSES))],
-            'state' => ['nullable', 'string', 'max:100'],
+            'state' => ['nullable', 'string', 'max:100', Casebook::tamilNaduRule()],
             'district' => ['nullable', 'string', 'max:100'],
             'area' => ['nullable', 'string', 'max:100'],
             'case_number' => ['nullable', 'string', 'max:100'],
@@ -182,6 +187,7 @@ class CaseController extends Controller
                     $query->where('court_type', $request->input('court_type'));
                 }
             })],
+            'case_type_other' => ['nullable', 'string', 'max:100'],
             'court_type' => ['nullable', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
             'office_id' => Office::idRule($request->user()),
             'client_phone' => ['nullable', 'string', 'max:20'],
@@ -206,6 +212,7 @@ class CaseController extends Controller
             }
         }
 
+        $court = $request->exists('court') ? (string) ($data['court'] ?? '') : (string) $case->court;
         $courtType = $request->exists('court_type') ? ($data['court_type'] ?? null) : $case->court_type;
         $state = $request->exists('state') ? ($data['state'] ?: null) : $case->state;
         $district = $request->exists('district') ? ($data['district'] ?: null) : $case->district;
@@ -226,7 +233,9 @@ class CaseController extends Controller
             'area' => $area,
             'case_number' => $number !== '' ? $number : null,
             'case_year' => $year !== '' ? $year : null,
-            'case_type_id' => $request->exists('case_type_id') ? ($data['case_type_id'] ?? null) : $case->case_type_id,
+            'case_type_id' => $request->filled('case_type_other') || $request->exists('case_type_id')
+                ? Casebook::resolveCaseTypeId($courtType, $data['case_type_id'] ?? null, $data['case_type_other'] ?? null)
+                : $case->case_type_id,
             'court_type' => $courtType,
             'office_id' => $request->exists('office_id') ? ($data['office_id'] ?? null) : $case->office_id,
             'party1_role' => $data['party1_role'] ?? $case->party1_role,

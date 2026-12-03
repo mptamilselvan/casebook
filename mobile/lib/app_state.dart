@@ -163,6 +163,21 @@ class AppState extends ChangeNotifier {
     await load(caseId: workspace?.active?.id);
   }
 
+  Future<String> joinOffice(int id, String email) async {
+    final result = await api.postJson('offices/$id/join', {'email': email.trim()});
+    await load(caseId: workspace?.active?.id);
+    if (result is Map && result['status'] is String) {
+      return result['status'] as String;
+    }
+    return 'Invitation sent.';
+  }
+
+  Future<OfficeDetail> loadOffice(int id) async {
+    return OfficeDetail.fromJson(
+      await api.getJson('offices/$id') as Map<String, dynamic>,
+    );
+  }
+
   Future<CaseDetail> createCase(Map<String, dynamic> payload) async {
     final created = CaseDetail.fromJson(
       await api.postJson('cases', payload) as Map<String, dynamic>,
