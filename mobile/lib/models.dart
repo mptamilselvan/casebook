@@ -81,7 +81,8 @@ class CaseSummary {
     this.courtType,
     this.clientPhone,
     this.caseUniqueId,
-    this.officeId,
+    this.officeIds = const [],
+    this.offices = const [],
     this.assignedPeople = const [],
   });
 
@@ -107,10 +108,38 @@ class CaseSummary {
   final String? courtType;
   final String? clientPhone;
   final String? caseUniqueId;
-  final int? officeId;
+  final List<int> officeIds;
+  final List<OfficeRecord> offices;
   final List<CasePerson> assignedPeople;
 
+  static List<int> parseOfficeIds(dynamic value) {
+    if (value is List) {
+      return [
+        for (final item in value)
+          if (item is num) item.toInt() else if (item is String) ...parseOfficeIds(item),
+      ];
+    }
+    if (value is num) {
+      return [value.toInt()];
+    }
+    if (value is String && value.trim().isNotEmpty) {
+      return [
+        for (final part in value.split(','))
+          if (int.tryParse(part.trim()) != null) int.parse(part.trim()),
+      ];
+    }
+    return const [];
+  }
+
   factory CaseSummary.fromJson(Map<String, dynamic> json) {
+    final officeIds = json.containsKey('office_ids')
+        ? parseOfficeIds(json['office_ids'])
+        : parseOfficeIds(json['office_id']);
+    final offices = [
+      for (final item in json['offices'] as List? ?? const [])
+        if (item is Map)
+          OfficeRecord.fromJson(Map<String, dynamic>.from(item)),
+    ];
     return CaseSummary(
       id: json['id'] as int,
       title: json['title'] as String? ?? 'Untitled Case',
@@ -137,7 +166,8 @@ class CaseSummary {
       courtType: json['court_type'] as String?,
       clientPhone: json['client_phone'] as String?,
       caseUniqueId: json['case_unique_id'] as String?,
-      officeId: (json['office_id'] as num?)?.toInt(),
+      officeIds: officeIds,
+      offices: offices,
       assignedPeople: [
         for (final item in json['assignees'] as List? ?? const [])
           if (item is Map)
@@ -262,7 +292,8 @@ class CaseDetail extends CaseSummary {
     super.courtType,
     super.clientPhone,
     super.caseUniqueId,
-    super.officeId,
+    super.officeIds,
+    super.offices,
     this.caseTypeId,
     this.caseTypeLabel,
     required this.tasks,
@@ -307,7 +338,8 @@ class CaseDetail extends CaseSummary {
       courtType: summary.courtType,
       clientPhone: summary.clientPhone,
       caseUniqueId: summary.caseUniqueId,
-      officeId: summary.officeId,
+      officeIds: summary.officeIds,
+      offices: summary.offices,
       tasks: json['tasks'] as String? ?? '',
       parties: (json['parties'] as List? ?? [])
           .map((item) => Party.fromJson(item as Map<String, dynamic>))
@@ -437,17 +469,32 @@ class StatePlace {
 }
 
 class AppNotification {
-  AppNotification({required this.id, required this.title, required this.date});
+  AppNotification({
+    required this.id,
+    required this.title,
+    required this.date,
+    this.type = 'hearing_reminder',
+    this.caseId,
+    this.action,
+  });
 
   final int id;
   final String title;
   final String date;
+  final String type;
+  final int? caseId;
+  final String? action;
+
+  bool get canApproveShare => action == 'approve_share' && caseId != null;
 
   factory AppNotification.fromJson(Map<String, dynamic> json) {
     return AppNotification(
       id: (json['id'] as num).toInt(),
       title: json['title'] as String? ?? '',
       date: json['date'] as String? ?? '',
+      type: json['type'] as String? ?? 'hearing_reminder',
+      caseId: (json['case_id'] as num?)?.toInt(),
+      action: json['action'] as String?,
     );
   }
 }
@@ -484,6 +531,7 @@ class OfficeRecord {
   const OfficeRecord({
     required this.id,
     required this.name,
+    this.officeUniqueId,
     this.city,
     this.address,
     this.members = const [],
@@ -491,6 +539,7 @@ class OfficeRecord {
 
   final int id;
   final String name;
+  final String? officeUniqueId;
   final String? city;
   final String? address;
   final List<int> members;
@@ -498,9 +547,11 @@ class OfficeRecord {
   factory OfficeRecord.fromJson(Map<String, dynamic> json) {
     final city = (json['city'] as String?)?.trim();
     final address = (json['address'] as String?)?.trim();
+    final uniqueId = (json['office_unique_id'] as String?)?.trim();
     return OfficeRecord(
       id: (json['id'] as num).toInt(),
       name: json['name'] as String? ?? '',
+      officeUniqueId: uniqueId == null || uniqueId.isEmpty ? null : uniqueId,
       city: city == null || city.isEmpty ? null : city,
       address: address == null || address.isEmpty ? null : address,
       members: [
@@ -697,6 +748,7 @@ class Workspace {
     this.locations = const [],
     this.caseTypes = const [],
     this.offices = const [],
+    this.shareOffices = const [],
     this.notifications = const [],
     this.permissions,
     this.active,
@@ -716,6 +768,7 @@ class Workspace {
   final List<StatePlace> locations;
   final List<CaseKind> caseTypes;
   final List<OfficeRecord> offices;
+  final List<OfficeRecord> shareOffices;
   final List<CaseSummary> cases;
   final List<CaseTemplate> templates;
   final List<AppNotification> notifications;
@@ -764,6 +817,9 @@ class Workspace {
       offices: (json['offices'] as List? ?? [])
           .map((item) => OfficeRecord.fromJson(item as Map<String, dynamic>))
           .toList(),
+      shareOffices: (json['share_offices'] as List? ?? json['offices'] as List? ?? [])
+          .map((item) => OfficeRecord.fromJson(item as Map<String, dynamic>))
+          .toList(),
       cases: (json['cases'] as List? ?? [])
           .map((item) => CaseSummary.fromJson(item as Map<String, dynamic>))
           .toList(),
@@ -798,6 +854,7 @@ class Workspace {
       locations: locations,
       caseTypes: caseTypes,
       offices: offices,
+      shareOffices: shareOffices,
       cases: [
         for (final item in cases)
           if (item.id == detail.id) detail else item,
@@ -806,6 +863,31 @@ class Workspace {
       notifications: notifications,
       permissions: permissions,
       active: detail,
+      page: page,
+      lastPage: lastPage,
+      total: total,
+    );
+  }
+
+  Workspace withNotifications(List<AppNotification> items) {
+    return Workspace(
+      filter: filter,
+      today: today,
+      counts: counts,
+      filters: filters,
+      tabs: tabs,
+      party1Roles: party1Roles,
+      party2Roles: party2Roles,
+      folders: folders,
+      locations: locations,
+      caseTypes: caseTypes,
+      offices: offices,
+      shareOffices: shareOffices,
+      cases: cases,
+      templates: templates,
+      notifications: items,
+      permissions: permissions,
+      active: active,
       page: page,
       lastPage: lastPage,
       total: total,

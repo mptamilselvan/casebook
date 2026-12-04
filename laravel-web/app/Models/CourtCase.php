@@ -6,6 +6,7 @@ use App\Enums\CaseMode;
 use App\Support\Casebook;
 use App\Support\Usage;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -81,10 +82,7 @@ class CourtCase extends Model
                     $query->where($builder->qualifyColumn('user_id'), $user->id);
                 }
 
-                $query->orWhereIn($builder->qualifyColumn('office_id'), function ($inner) use ($user) {
-                    $inner->select('id')->from('offices');
-                    Office::whereApprovedMember($inner, (int) $user->id);
-                });
+                self::orWhereSharedOffice($query, $builder, $user);
             });
         });
 
@@ -101,10 +99,7 @@ class CourtCase extends Model
                     return;
                 }
 
-                $query->orWhereIn($builder->qualifyColumn('office_id'), function ($inner) use ($user) {
-                    $inner->select('id')->from('offices');
-                    Office::whereApprovedMember($inner, (int) $user->id);
-                });
+                self::orWhereSharedOffice($query, $builder, $user);
             });
         });
 
@@ -143,9 +138,126 @@ class CourtCase extends Model
         });
     }
 
-    public function office(): BelongsTo
+    /**
+     * @param  list<int|string>|int|string|null  $value
+     * @return list<int>
+     */
+    public static function parseOfficeIds(mixed $value): array
     {
-        return $this->belongsTo(Office::class);
+        if (is_array($value)) {
+            $parts = $value;
+        } elseif (is_int($value) || (is_string($value) && preg_match('/^\d+$/', trim($value)))) {
+            $parts = [(int) $value];
+        } elseif (is_string($value) && trim($value) !== '') {
+            $parts = explode(',', $value);
+        } else {
+            $parts = [];
+        }
+
+        return collect($parts)
+            ->map(fn ($id) => (int) trim((string) $id))
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  list<int|string>|int|string|null  $value
+     */
+    public static function encodeOfficeIds(mixed $value): ?string
+    {
+        $ids = self::parseOfficeIds($value);
+
+        return $ids === [] ? null : implode(',', $ids);
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function officeIds(): array
+    {
+        return self::parseOfficeIds($this->office_id);
+    }
+
+    /**
+     * @return Collection<int, Office>
+     */
+    public function offices(): Collection
+    {
+        $ids = $this->officeIds();
+        if ($ids === []) {
+            return collect();
+        }
+
+        return Office::query()->whereIn('id', $ids)->orderBy('name')->get();
+    }
+
+    /**
+     * @param  list<int|string>|int|string|null  $ids
+     */
+    public function mergeOfficeIds(mixed $ids): void
+    {
+        $this->office_id = self::encodeOfficeIds([...$this->officeIds(), ...self::parseOfficeIds($ids)]);
+        $this->save();
+    }
+
+    public static function whereHasOfficeId(Builder $query, int $officeId): Builder
+    {
+        return self::whereHasAnyOfficeId($query, [$officeId]);
+    }
+
+    /**
+     * @param  list<int>  $officeIds
+     */
+    public static function whereHasAnyOfficeId(Builder $query, array $officeIds): Builder
+    {
+        $officeIds = array_values(array_unique(array_filter(
+            array_map(fn ($id) => (int) $id, $officeIds),
+            fn (int $id) => $id > 0,
+        )));
+        if ($officeIds === []) {
+            return $query->whereRaw('0 = 1');
+        }
+
+        $column = $query->qualifyColumn('office_id');
+        $sqlite = $query->getConnection()->getDriverName() === 'sqlite';
+
+        return $query->where(function (Builder $match) use ($column, $officeIds, $sqlite) {
+            $match->whereNotNull($column)->where($column, '!=', '');
+            $match->where(function (Builder $any) use ($column, $officeIds, $sqlite) {
+                foreach ($officeIds as $officeId) {
+                    if ($sqlite) {
+                        $any->orWhereRaw("(',' || {$column} || ',') LIKE ?", ['%,'.$officeId.',%']);
+                    } else {
+                        $any->orWhereRaw("FIND_IN_SET(?, {$column})", [$officeId]);
+                    }
+                }
+            });
+        });
+    }
+
+    protected static function orWhereSharedOffice(Builder $query, Builder $builder, User $user): void
+    {
+        $column = $builder->qualifyColumn('office_id');
+        $query->orWhere(function (Builder $shared) use ($column, $user) {
+            $shared->whereNotNull($column)
+                ->where($column, '!=', '')
+                ->whereExists(function ($inner) use ($column, $user) {
+                    $inner->selectRaw('1')
+                        ->from('offices')
+                        ->where(function ($officeQuery) use ($user) {
+                            $officeQuery->where('owner_id', Office::accountId($user))
+                                ->orWhere(fn ($approved) => Office::whereApprovedMember($approved, (int) $user->id));
+                        });
+                    if ($inner->getConnection()->getDriverName() === 'sqlite') {
+                        $inner->whereRaw("(',' || {$column} || ',') LIKE ('%,' || offices.id || ',%')");
+                    } else {
+                        $inner->whereRaw("FIND_IN_SET(offices.id, {$column})");
+                    }
+                });
+        });
     }
 
     public function user(): BelongsTo
@@ -189,6 +301,28 @@ class CourtCase extends Model
             ])
             ->keyBy('email');
 
+        if (! $rows->has($email)) {
+            $rows[$email] = [
+                'email' => $email,
+                'approved' => false,
+            ];
+        }
+
+        $this->allowed_users = $rows->values()->all();
+        $this->save();
+    }
+
+    public function approveEmail(string $email): void
+    {
+        $email = Str::lower(trim($email));
+        $rows = collect($this->allowed_users ?? [])
+            ->filter(fn ($row) => is_array($row) && filled($row['email'] ?? null))
+            ->map(fn ($row) => [
+                'email' => Str::lower((string) $row['email']),
+                'approved' => (bool) ($row['approved'] ?? false),
+            ])
+            ->keyBy('email');
+
         $rows[$email] = [
             'email' => $email,
             'approved' => true,
@@ -196,6 +330,12 @@ class CourtCase extends Model
 
         $this->allowed_users = $rows->values()->all();
         $this->save();
+
+        CaseShareInvite::query()
+            ->where('case_id', $this->id)
+            ->where('email', $email)
+            ->whereNull('approved_at')
+            ->update(['approved_at' => now()]);
     }
 
     public function syncPartiesLabel(): void

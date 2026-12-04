@@ -17,8 +17,11 @@ window.casebookPage = function (config) {
         searchSidebar: '',
         searchMain: '',
         newCaseOpen: config.modal === 'new-case',
+        shareOpen: Boolean(config.shareOpen),
         modalStep: config.modal === 'new-case' ? (config.modalStep || 1) : 1,
         locations: config.locations || [],
+        offices: config.offices || [],
+        shareOffices: config.shareOffices || [],
         caseTypes: config.caseTypes || [],
         state: old.state || '',
         district: old.district || '',
@@ -27,6 +30,12 @@ window.casebookPage = function (config) {
         districtQuery: old.district || '',
         areaQuery: old.area || '',
         courtQuery: '',
+        officeQuery: '',
+        shareOfficeQuery: '',
+        selectedOfficeIds: Array.isArray(old.office_ids) ? old.office_ids.map((id) => Number(id)).filter((id) => id > 0) : [],
+        shareOfficeIds: Array.isArray(config.shareOfficeIds) ? config.shareOfficeIds.map((id) => Number(id)).filter((id) => id > 0) : [],
+        officeMenu: false,
+        shareOfficeMenu: false,
         stateMenu: false,
         districtMenu: false,
         areaMenu: false,
@@ -198,6 +207,42 @@ window.casebookPage = function (config) {
             const allowed = this.caseTypesForCourt().some((type) => String(type.id) === String(this.caseTypeId));
             if (!allowed) {
                 this.caseTypeId = '';
+            }
+        },
+        filteredOffices(query = '', list = null) {
+            const needle = String(query || '').trim().toLowerCase();
+            const source = Array.isArray(list) ? list : (this.offices || []);
+            return source.filter((office) => {
+                if (needle === '') {
+                    return true;
+                }
+                const hay = [
+                    office.label,
+                    office.name,
+                    office.city,
+                    office.address,
+                ].filter(Boolean).join(' ').toLowerCase();
+                return hay.includes(needle);
+            });
+        },
+        officeLabel(id, list = null) {
+            const source = Array.isArray(list) ? list : (this.offices || []);
+            const office = source.find((item) => Number(item.id) === Number(id));
+            return office ? (office.label || office.name) : String(id);
+        },
+        shareOfficeLabel(id) {
+            return this.officeLabel(id, this.shareOffices);
+        },
+        filteredShareOffices(query = '') {
+            return this.filteredOffices(query, this.shareOffices);
+        },
+        toggleOfficeId(target, id) {
+            const value = Number(id);
+            const list = Array.isArray(this[target]) ? this[target] : [];
+            if (list.includes(value)) {
+                this[target] = list.filter((item) => item !== value);
+            } else {
+                this[target] = [...list, value];
             }
         },
         stepReady() {

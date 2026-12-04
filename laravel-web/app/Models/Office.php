@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Support\Casebook;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class Office extends Model
 {
@@ -27,14 +29,25 @@ class Office extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::creating(function (Office $office) {
+            if (! filled($office->office_unique_id)) {
+                $office->office_unique_id = Casebook::officeUniqueId();
+            }
+        });
+    }
+
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');
     }
 
-    public function cases(): HasMany
+    public function cases(): Builder
     {
-        return $this->hasMany(CourtCase::class);
+        return CourtCase::query()
+            ->withoutGlobalScopes()
+            ->tap(fn (Builder $query) => CourtCase::whereHasOfficeId($query, (int) $this->id));
     }
 
     public static function accountId(User $user): int
@@ -155,12 +168,107 @@ class Office extends Model
     {
         return [
             'nullable',
+            'array',
+        ];
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    public static function idItemRule(User $user): array
+    {
+        return [
             'integer',
             Rule::exists('offices', 'id')->where(function ($query) use ($user) {
                 $query->where('owner_id', self::accountId($user))
                     ->orWhere(fn ($approved) => self::whereApprovedMember($approved, $user->id));
             }),
         ];
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    public static function anyIdItemRule(): array
+    {
+        return [
+            'integer',
+            Rule::exists('offices', 'id'),
+        ];
+    }
+
+    /**
+     * @return Collection<int, self>
+     */
+    public static function allOrdered(): Collection
+    {
+        return static::query()->orderBy('name')->get();
+    }
+
+    /**
+     * @param  list<int|string>|int|string|null  $value
+     */
+    public static function normalizeRequestIds(mixed $value): array
+    {
+        return CourtCase::parseOfficeIds($value);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function parseUniqueIds(mixed $value): array
+    {
+        if ($value === null || $value === '') {
+            return [];
+        }
+
+        $parts = is_array($value)
+            ? $value
+            : (preg_split('/[\s,]+/', (string) $value) ?: []);
+
+        return collect($parts)
+            ->map(fn ($item) => strtoupper(trim((string) $item)))
+            ->filter(fn (string $item) => $item !== '' && preg_match('/^[A-Z0-9]+$/', $item) === 1)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Resolve share-form unique office ids into numeric office ids.
+     *
+     * @return list<int>
+     */
+    public static function resolveShareOfficeIds(mixed $value): array
+    {
+        $uniqueIds = self::parseUniqueIds($value);
+        if ($uniqueIds === []) {
+            return [];
+        }
+
+        $found = static::query()
+            ->whereIn('office_unique_id', $uniqueIds)
+            ->get(['id', 'office_unique_id'])
+            ->keyBy(fn (self $office) => strtoupper((string) $office->office_unique_id));
+
+        $missing = [];
+        $ids = [];
+        foreach ($uniqueIds as $uniqueId) {
+            $office = $found->get($uniqueId);
+            if ($office === null) {
+                $missing[] = $uniqueId;
+                continue;
+            }
+            $ids[] = (int) $office->id;
+        }
+
+        if ($missing !== []) {
+            throw ValidationException::withMessages([
+                'office_id' => 'Unknown office id: '.implode(', ', $missing).'.',
+            ]);
+        }
+
+        return array_values(array_unique($ids));
     }
 
     public function addMember(int $userId, bool $approved = false): void
@@ -193,12 +301,13 @@ class Office extends Model
     }
 
     /**
-     * @return array{id: int, name: string, city: ?string, address: ?string, members: list<int>}
+     * @return array{id: int, office_unique_id: ?string, name: string, city: ?string, address: ?string, members: list<int>}
      */
     public function brief(): array
     {
         return [
             'id' => $this->id,
+            'office_unique_id' => $this->office_unique_id,
             'name' => $this->name,
             'city' => $this->city,
             'address' => $this->address,

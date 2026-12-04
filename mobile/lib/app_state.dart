@@ -259,8 +259,31 @@ class AppState extends ChangeNotifier {
     await load(caseId: id);
   }
 
-  Future<void> shareCase(int caseId, String email) async {
-    await api.postJson('cases/$caseId/share', {'email': email});
+  Future<void> shareCase(
+    int caseId,
+    String email, {
+    String officeUniqueId = '',
+  }) async {
+    await api.postJson('cases/$caseId/share', {
+      'email': email,
+      'office_id': officeUniqueId.trim().isEmpty ? null : officeUniqueId.trim(),
+    });
+    await load(caseId: caseId);
+  }
+
+  Future<void> approveShare(int caseId) async {
+    final body = await api.postJson('cases/$caseId/approve-share', {});
+    final current = workspace;
+    if (body is Map<String, dynamic> && current != null) {
+      final rows = (body['notifications'] as List? ?? [])
+          .whereType<Map>()
+          .map((item) => AppNotification.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+      workspace = current.withNotifications(rows);
+      notifyListeners();
+      return;
+    }
+    await load();
   }
 
   Future<void> assignPerson(int caseId, String email, String role) async {

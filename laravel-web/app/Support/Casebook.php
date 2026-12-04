@@ -7,6 +7,7 @@ use App\Models\CourtCase;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -41,6 +42,15 @@ class Casebook
             $suffix = strtoupper(Str::random(6));
             $id = $base !== '' ? $base.$suffix : 'CASE'.$suffix;
         } while (CourtCase::withoutGlobalScopes()->where('case_unique_id', $id)->exists());
+
+        return $id;
+    }
+
+    public static function officeUniqueId(): string
+    {
+        do {
+            $id = strtoupper(Str::random(10));
+        } while (DB::table('offices')->where('office_unique_id', $id)->exists());
 
         return $id;
     }

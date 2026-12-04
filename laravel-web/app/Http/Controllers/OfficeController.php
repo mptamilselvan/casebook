@@ -197,8 +197,7 @@ class OfficeController extends Controller
         $cases = CourtCase::query()
             ->withoutGlobalScope('mode')
             ->withoutGlobalScope('owner')
-            ->where('user_id', $office->owner_id)
-            ->where('office_id', $office->id)
+            ->tap(fn ($query) => CourtCase::whereHasOfficeId($query, (int) $office->id))
             ->latest('id')
             ->get();
 

@@ -399,6 +399,7 @@ class _CaseListScreen extends StatelessWidget {
             onAvatar: onAccount,
             avatarLetter: avatarLetter(state),
             notifications: state.workspace?.notifications ?? const [],
+            onApproveShare: state.approveShare,
             subtitle: _AccountSubtitle(user: user),
           ),
           Padding(
@@ -1293,13 +1294,25 @@ class _OfficesScreenState extends State<_OfficesScreen> {
     final loaded = detail;
     final caseCount = loaded?.caseCount ?? 0;
     final memberCount = loaded?.memberCount ?? office.members.length;
+    final uniqueId = office.officeUniqueId?.trim();
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_place(office) != null)
+          if (uniqueId != null && uniqueId.isNotEmpty)
+            Text(
+              uniqueId,
+              style: const TextStyle(
+                color: casebookMuted,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          if (_place(office) != null) ...[
+            if (uniqueId != null && uniqueId.isNotEmpty)
+              const SizedBox(height: 4),
             Text(_place(office)!, style: const TextStyle(color: casebookMuted)),
+          ],
           const SizedBox(height: 12),
           Row(
             children: [
@@ -1382,6 +1395,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
               if (item.court != null) item.court,
               if (item.status != null) item.status,
             ].join(' · '),
+            leading: const Icon(Icons.folder, size: 20, color: casebookBlue),
             onTap: () => widget.onOpenCase(item.id),
           ),
       ];
@@ -1579,6 +1593,18 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                   item.name,
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
+                if (item.officeUniqueId != null &&
+                    item.officeUniqueId!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    item.officeUniqueId!,
+                    style: const TextStyle(
+                      color: casebookMuted,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
                 if (place != null) ...[
                   const SizedBox(height: 4),
                   Text(place, style: const TextStyle(color: casebookMuted)),
@@ -1651,6 +1677,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
               onAvatar: widget.onAccount,
               avatarLetter: avatarLetter(widget.state),
               notifications: widget.state.workspace?.notifications ?? const [],
+              onApproveShare: widget.state.approveShare,
               actions: [
                 if (onOffice)
                   PopupMenuButton<String>(
@@ -1869,6 +1896,7 @@ class _TemplatesScreen extends StatelessWidget {
             onAvatar: onAccount,
             avatarLetter: avatarLetter(state),
             notifications: state.workspace?.notifications ?? const [],
+            onApproveShare: state.approveShare,
           ),
           Expanded(
             child: ListView(
@@ -2162,6 +2190,7 @@ class _CalendarScreenState extends State<_CalendarScreen> {
             onAvatar: widget.onAccount,
             avatarLetter: avatarLetter(widget.state),
             notifications: widget.state.workspace?.notifications ?? const [],
+            onApproveShare: widget.state.approveShare,
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),

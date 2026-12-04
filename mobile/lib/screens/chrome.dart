@@ -50,6 +50,7 @@ class CasebookTopBar extends StatelessWidget {
     this.onCloseSearch,
     this.onSearchChanged,
     this.notifications = const [],
+    this.onApproveShare,
     this.subtitle,
     this.menuIcon = Icons.menu,
     this.menuLabel,
@@ -70,6 +71,7 @@ class CasebookTopBar extends StatelessWidget {
   final VoidCallback? onCloseSearch;
   final ValueChanged<String>? onSearchChanged;
   final List<AppNotification> notifications;
+  final Future<void> Function(int caseId)? onApproveShare;
   final Widget? subtitle;
 
   Widget _searchField() {
@@ -177,7 +179,10 @@ class CasebookTopBar extends StatelessWidget {
                       color: casebookText,
                     ),
                   ),
-                _NotificationButton(items: notifications),
+                _NotificationButton(
+                  items: notifications,
+                  onApproveShare: onApproveShare,
+                ),
                 if (onAvatar != null) _avatar(),
                 ...actions,
               ],
@@ -313,7 +318,10 @@ class CasebookTopBar extends StatelessWidget {
                 icon: const Icon(Icons.search, size: 22, color: casebookText),
               ),
           ],
-          _NotificationButton(items: notifications),
+          _NotificationButton(
+            items: notifications,
+            onApproveShare: onApproveShare,
+          ),
           if (onAvatar != null)
             Padding(
               padding: EdgeInsets.only(top: subtitle == null ? 0 : 8),
@@ -341,9 +349,10 @@ class CasebookTopBar extends StatelessWidget {
 }
 
 class _NotificationButton extends StatelessWidget {
-  const _NotificationButton({required this.items});
+  const _NotificationButton({required this.items, this.onApproveShare});
 
   final List<AppNotification> items;
+  final Future<void> Function(int caseId)? onApproveShare;
 
   @override
   Widget build(BuildContext context) {
@@ -358,7 +367,10 @@ class _NotificationButton extends StatelessWidget {
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
           ),
-          builder: (context) => _NotificationSheet(items: items),
+          builder: (context) => _NotificationSheet(
+            items: items,
+            onApproveShare: onApproveShare,
+          ),
         );
       },
       icon: Stack(
@@ -393,10 +405,45 @@ class _NotificationButton extends StatelessWidget {
   }
 }
 
-class _NotificationSheet extends StatelessWidget {
-  const _NotificationSheet({required this.items});
+class _NotificationSheet extends StatefulWidget {
+  const _NotificationSheet({required this.items, this.onApproveShare});
 
   final List<AppNotification> items;
+  final Future<void> Function(int caseId)? onApproveShare;
+
+  @override
+  State<_NotificationSheet> createState() => _NotificationSheetState();
+}
+
+class _NotificationSheetState extends State<_NotificationSheet> {
+  late List<AppNotification> items = List.of(widget.items);
+  int? approvingCaseId;
+
+  Future<void> _approve(AppNotification item) async {
+    final caseId = item.caseId;
+    final onApprove = widget.onApproveShare;
+    if (caseId == null || onApprove == null || approvingCaseId != null) {
+      return;
+    }
+    setState(() => approvingCaseId = caseId);
+    try {
+      await onApprove(caseId);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        items = items
+            .where((row) => !(row.canApproveShare && row.caseId == caseId))
+            .toList();
+        approvingCaseId = null;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => approvingCaseId = null);
+      }
+      rethrow;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -433,6 +480,7 @@ class _NotificationSheet extends StatelessWidget {
                     const Divider(height: 1, color: casebookLine),
                 itemBuilder: (context, index) {
                   final item = items[index];
+                  final approving = approvingCaseId == item.caseId;
                   return ListTile(
                     title: Text(
                       item.title,
@@ -445,6 +493,14 @@ class _NotificationSheet extends StatelessWidget {
                       item.date,
                       style: const TextStyle(color: casebookMuted),
                     ),
+                    trailing: item.canApproveShare
+                        ? TextButton(
+                            onPressed: approving || widget.onApproveShare == null
+                                ? null
+                                : () => _approve(item),
+                            child: Text(approving ? '…' : 'Approve'),
+                          )
+                        : null,
                   );
                 },
               ),

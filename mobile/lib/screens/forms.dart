@@ -69,7 +69,10 @@ class _NewCasePageState extends State<NewCasePage> {
   );
   late String caseMode = _caseMode(widget.caseFile?.mode ?? widget.state.mode);
   late int? caseTypeId = widget.caseFile?.caseTypeId;
-  late int? officeId = widget.caseFile?.officeId;
+  late final Set<int> selectedOfficeIds = {
+    ...?widget.caseFile?.officeIds,
+  };
+  String officeQuery = '';
   late String? courtType = widget.caseFile?.courtType;
   late final Set<String> selectedCounsel = {
     for (final name in widget.caseFile?.counsel ?? const <String>[]) name,
@@ -161,8 +164,8 @@ class _NewCasePageState extends State<NewCasePage> {
       if (!caseTypeIsOther && caseTypeId != null) 'case_type_id': caseTypeId,
       'office_id':
           (editing == null ? _caseMode(widget.state.mode) : caseMode) == 'office'
-          ? officeId
-          : null,
+          ? selectedOfficeIds.toList()
+          : <int>[],
       if (courtType != null) 'court_type': courtType,
       'case_number': number.text,
       'case_year': year.text,
@@ -255,27 +258,46 @@ class _NewCasePageState extends State<NewCasePage> {
               if (offices.isEmpty)
                 TextField(
                   enabled: false,
-                  decoration: casebookField('Office', hint: 'No offices'),
+                  decoration: casebookField('Offices', hint: 'No offices'),
                 )
-              else
-                DropdownButtonFormField<int>(
-                  initialValue: offices.any((office) => office.id == officeId)
-                      ? officeId
-                      : null,
-                  decoration: casebookField('Office'),
-                  items: [
-                    for (final office in offices)
-                      DropdownMenuItem(
-                        value: office.id,
-                        child: Text(
-                          office.city == null
-                              ? office.name
-                              : '${office.name} (${office.city})',
-                        ),
-                      ),
-                  ],
-                  onChanged: (value) => setState(() => officeId = value),
+              else ...[
+                TextField(
+                  decoration: casebookField('Offices', hint: 'Search offices'),
+                  onChanged: (value) => setState(() => officeQuery = value),
                 ),
+                const SizedBox(height: 8),
+                ...[
+                  for (final office in offices.where((office) {
+                    final needle = officeQuery.trim().toLowerCase();
+                    if (needle.isEmpty) {
+                      return true;
+                    }
+                    final label = office.city == null
+                        ? office.name
+                        : '${office.name} (${office.city})';
+                    return label.toLowerCase().contains(needle);
+                  }))
+                    CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: selectedOfficeIds.contains(office.id),
+                      title: Text(
+                        office.city == null
+                            ? office.name
+                            : '${office.name} (${office.city})',
+                      ),
+                      onChanged: (checked) {
+                        setState(() {
+                          if (checked == true) {
+                            selectedOfficeIds.add(office.id);
+                          } else {
+                            selectedOfficeIds.remove(office.id);
+                          }
+                        });
+                      },
+                    ),
+                ],
+              ],
               const SizedBox(height: 12),
             ],
             const Text(

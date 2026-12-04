@@ -9,6 +9,7 @@ use App\Models\CourtCase;
 use App\Models\Office;
 use App\Models\Template;
 use App\Mail\ShareCase;
+use App\Models\CaseShareInvite;
 use App\Support\Casebook;
 use App\Support\CasebookData;
 use App\Support\EmailLogin;
@@ -62,6 +63,7 @@ class CaseController extends Controller
             'locations' => IndiaLocations::tree(),
             'case_types' => CaseType::query()->orderBy('sort_order')->orderBy('code')->get(['id', 'code', 'name', 'category', 'court_type']),
             'offices' => Office::forUser($request->user())->map->brief()->values(),
+            'share_offices' => Office::allOrdered()->map->brief()->values(),
             'cases' => $cases->getCollection()->map(fn (CourtCase $case) => CasebookData::caseSummary($case))->values(),
             'page' => $cases->currentPage(),
             'per_page' => $cases->perPage(),
@@ -85,6 +87,9 @@ class CaseController extends Controller
     {
         RoleAccess::authorize($request->user(), 'CASE', 'create');
 
+        $request->merge([
+            'office_id' => Office::normalizeRequestIds($request->input('office_id')),
+        ]);
         $data = $request->validate([
             'state' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
             'district' => ['nullable', 'string', 'max:100', Casebook::districtRule()],
@@ -99,6 +104,7 @@ class CaseController extends Controller
             'case_type_other' => ['nullable', 'string', 'max:100'],
             'court_type' => ['required', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
             'office_id' => Office::idRule($request->user()),
+            'office_id.*' => Office::idItemRule($request->user()),
             'case_number' => ['required', 'string', 'max:100'],
             'case_year' => ['nullable', 'string', 'max:10'],
             'next_hearing' => ['nullable', 'date'],
@@ -142,7 +148,7 @@ class CaseController extends Controller
                 $data['case_type_other'] ?? null,
             ),
             'court_type' => $data['court_type'] ?? null,
-            'office_id' => $data['office_id'] ?? null,
+            'office_id' => CourtCase::encodeOfficeIds($data['office_id'] ?? null),
             'case_number' => $number !== '' ? $number : null,
             'case_year' => $year !== '' ? $year : null,
             'next_hearing' => $data['next_hearing'] ?? null,
@@ -173,6 +179,12 @@ class CaseController extends Controller
     {
         RoleAccess::authorize($request->user(), 'CASE', 'edit');
 
+        if ($request->exists('office_id')) {
+            $request->merge([
+                'office_id' => Office::normalizeRequestIds($request->input('office_id')),
+            ]);
+        }
+
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'court' => ['required', 'string', 'max:255'],
@@ -190,6 +202,7 @@ class CaseController extends Controller
             'case_type_other' => ['nullable', 'string', 'max:100'],
             'court_type' => ['nullable', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
             'office_id' => Office::idRule($request->user()),
+            'office_id.*' => Office::idItemRule($request->user()),
             'client_phone' => ['nullable', 'string', 'max:20'],
             'party1_role' => ['nullable', 'in:'.implode(',', array_keys(Casebook::PARTY_1))],
             'party2_role' => ['nullable', 'in:'.implode(',', array_keys(Casebook::PARTY_2))],
@@ -237,7 +250,9 @@ class CaseController extends Controller
                 ? Casebook::resolveCaseTypeId($courtType, $data['case_type_id'] ?? null, $data['case_type_other'] ?? null)
                 : $case->case_type_id,
             'court_type' => $courtType,
-            'office_id' => $request->exists('office_id') ? ($data['office_id'] ?? null) : $case->office_id,
+            'office_id' => $request->exists('office_id')
+                ? CourtCase::encodeOfficeIds($data['office_id'] ?? null)
+                : $case->office_id,
             'party1_role' => $data['party1_role'] ?? $case->party1_role,
             'party2_role' => $data['party2_role'] ?? $case->party2_role,
             'mode' => filled($data['mode'] ?? null) ? $data['mode'] : $case->mode,
@@ -345,13 +360,41 @@ class CaseController extends Controller
 
         $data = $request->validate([
             'email' => ['required', 'email', 'max:255'],
+            'office_id' => ['nullable'],
         ]);
 
+        $officeIds = Office::resolveShareOfficeIds($data['office_id'] ?? null);
         $email = strtolower($data['email']);
         $case->allowEmail($email);
-        Mail::to($email)->send(new ShareCase($case));
+        Mail::to($email)->send(new ShareCase($case, $email));
+        CaseShareInvite::notifyShare($case, $email);
+        if ($officeIds !== []) {
+            $case->mergeOfficeIds($officeIds);
+        }
 
-        return response()->json(['status' => 'sent']);
+        return response()->json([
+            'status' => 'sent',
+            'office_id' => $case->fresh()->office_id,
+            'office_ids' => $case->fresh()->officeIds(),
+        ]);
+    }
+
+    public function approveShare(Request $request, int $case): JsonResponse
+    {
+        $shared = CourtCase::withoutGlobalScopes()->findOrFail($case);
+        $email = strtolower(trim((string) $request->user()->email));
+        $allowed = collect($shared->allowed_users ?? [])
+            ->contains(fn ($row) => is_array($row) && strtolower((string) ($row['email'] ?? '')) === $email);
+
+        abort_unless($allowed, 403);
+
+        $shared->approveEmail($email);
+
+        return response()->json([
+            'status' => 'approved',
+            'case_id' => $shared->id,
+            'notifications' => CasebookData::notifications(),
+        ]);
     }
 
     public function updatePeople(Request $request, CourtCase $case): JsonResponse

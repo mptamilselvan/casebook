@@ -58,55 +58,18 @@
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            @if ($can['CASE']['edit'])
-                            <div x-data="{ shareOpen: {{ session('share_case') ? 'true' : 'false' }} }">
-                                <button type="button" @click="shareOpen = true" class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-bold uppercase text-gray-700 hover:bg-gray-100">
-                                    <x-icon name="share" class="w-3 h-3" />
-                                    Share
-                                </button>
-                                <div x-show="shareOpen" x-cloak @click.self="shareOpen = false" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                                    <form method="POST" action="{{ route('cases.share', $active) }}" @click.stop class="w-full max-w-md rounded-3xl bg-white shadow-2xl overflow-hidden">
-                                        @csrf
-                                        @include('casebook.partials.return-fields')
-                                        <div class="px-7 pt-7 pb-5">
-                                            <h2 class="text-center text-xl font-bold text-gray-900">Share case</h2>
-                                            <label for="share-email" class="mt-4 block text-sm font-semibold text-gray-800 break-all">{{ $active->case_unique_id }}</label>
-                                            <input id="share-email" type="email" name="email" value="{{ session('share_case') ? old('email') : '' }}" required placeholder="name@example.com" class="mt-2 w-full bg-white border border-gray-300 rounded-lg p-3 text-sm outline-none focus:border-blue-500">
-                                            @if (session('share_case'))
-                                                @error('email')
-                                                    <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
-                                                @enderror
-                                            @endif
-                                        </div>
-                                        <div class="grid grid-cols-2 gap-3 bg-gray-50 px-7 py-5">
-                                            <button type="button" @click="shareOpen = false" class="rounded-xl border border-gray-200 bg-white py-3 text-sm font-semibold text-gray-700">Cancel</button>
-                                            <button type="submit" class="rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white">Send</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                            @endif
                             @if ($active->caseType)
                                 <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full">{{ $active->caseType->label() }}</span>
                             @endif
                             <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full">{{ $active->court }}</span>
+                            @foreach ($active->offices() as $caseOffice)
+                                <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full inline-flex items-center gap-1.5">
+                                    <x-icon name="building" class="w-3 h-3 text-blue-500" />
+                                    {{ $caseOffice->name }}@if (filled($caseOffice->city)) ({{ $caseOffice->city }})@endif
+                                </span>
+                            @endforeach
                             @if (filled($active->client_phone))
                                 <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full">{{ $active->client_phone }}</span>
-                            @endif
-                            @if ($can['STAR_CASE']['edit'] || $can['PIN_CASE']['edit'])
-                            <form method="POST" action="{{ route('cases.pin', $active) }}" class="inline-flex">
-                                @csrf
-                                @include('casebook.partials.return-fields')
-                                <button type="submit" class="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold uppercase {{ $active->is_pinned ? 'border border-yellow-500/50 bg-yellow-500/10' : 'bg-gray-100 text-gray-600' }}" @if ($active->is_pinned) style="color: #ca8a04" @endif>
-                                    <x-icon name="star" class="w-3 h-3 {{ $active->is_pinned ? 'fill-current' : '' }}" />
-                                    {{ $active->is_pinned ? 'Starred' : 'Star' }}
-                                </button>
-                            </form>
-                            @elseif ($active->is_pinned && ($can['STAR_CASE']['view'] || $can['PIN_CASE']['view']))
-                            <span class="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold uppercase border border-yellow-500/50 bg-yellow-500/10" style="color: #ca8a04">
-                                <x-icon name="star" class="w-3 h-3 fill-current" />
-                                Starred
-                            </span>
                             @endif
                             @php
                                 $caseStatus = \App\Support\Casebook::status($active->status);
@@ -144,6 +107,63 @@
                             <span class="rounded-full px-3 py-1 text-xs font-bold uppercase bg-gray-100 text-gray-600">{{ $caseMode->label() }}</span>
                             @endif
                         </div>
+                        @if ($can['CASE']['edit'] || $can['STAR_CASE']['edit'] || $can['PIN_CASE']['edit'] || ($active->is_pinned && ($can['STAR_CASE']['view'] || $can['PIN_CASE']['view'])))
+                        <div class="mt-4 flex flex-wrap items-center gap-2">
+                            @if ($can['CASE']['edit'])
+                            <div>
+                                <button type="button" @click="shareOpen = true" title="Share case" aria-label="Share case" class="inline-flex h-10 w-10 items-center justify-center rounded-full text-white shadow-sm hover:opacity-90" style="background:#EA580C">
+                                    <x-icon name="share" class="w-5 h-5" />
+                                </button>
+                                <div x-show="shareOpen" x-cloak @click.self="shareOpen = false" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                                    <form method="POST" action="{{ route('cases.share', $active) }}" @click.stop class="w-full max-w-md rounded-3xl bg-white shadow-2xl overflow-hidden">
+                                        @csrf
+                                        @include('casebook.partials.return-fields')
+                                        <div class="px-7 pt-7 pb-5">
+                                            <h2 class="text-center text-xl font-bold text-gray-900">Share case</h2>
+                                            <label for="share-email" class="mt-4 block text-sm font-semibold text-gray-800 break-all">{{ $active->case_unique_id }}</label>
+                                            <input id="share-email" type="email" name="email" value="{{ session('share_case') ? old('email') : '' }}" required placeholder="name@example.com" class="mt-2 w-full bg-white border border-gray-300 rounded-lg p-3 text-sm outline-none focus:border-blue-500">
+                                            <label for="share-office-id" class="mt-4 block text-sm font-semibold text-gray-800">Office unique id</label>
+                                            @php
+                                                $shareOfficeValue = session('share_case')
+                                                    ? old('office_id')
+                                                    : $active->offices()->pluck('office_unique_id')->filter()->implode(',');
+                                            @endphp
+                                            <input id="share-office-id" type="text" name="office_id" value="{{ $shareOfficeValue }}" placeholder="e.g. AB12CD34EF" class="mt-2 w-full bg-white border border-gray-300 rounded-lg p-3 text-sm outline-none focus:border-blue-500">
+                                            @if (session('share_case'))
+                                                @error('email')
+                                                    <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                                                @enderror
+                                                @error('office_id')
+                                                    <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                                                @enderror
+                                                @error('office_id.*')
+                                                    <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                                                @enderror
+                                            @endif
+                                        </div>
+                                        <div class="grid grid-cols-2 gap-3 bg-gray-50 px-7 py-5">
+                                            <button type="button" @click="shareOpen = false" class="rounded-xl border border-gray-200 bg-white py-3 text-sm font-semibold text-gray-700">Cancel</button>
+                                            <button type="submit" class="rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white">Send</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                            @endif
+                            @if ($can['STAR_CASE']['edit'] || $can['PIN_CASE']['edit'])
+                            <form method="POST" action="{{ route('cases.pin', $active) }}" class="inline-flex">
+                                @csrf
+                                @include('casebook.partials.return-fields')
+                                <button type="submit" title="{{ $active->is_pinned ? 'Starred' : 'Star case' }}" aria-label="{{ $active->is_pinned ? 'Starred' : 'Star case' }}" class="inline-flex h-10 w-10 items-center justify-center rounded-full {{ $active->is_pinned ? 'bg-yellow-100 text-yellow-600' : 'bg-amber-50 text-amber-500 hover:bg-amber-100' }}">
+                                    <x-icon name="star" class="w-5 h-5 {{ $active->is_pinned ? 'fill-current' : '' }}" />
+                                </button>
+                            </form>
+                            @elseif ($active->is_pinned && ($can['STAR_CASE']['view'] || $can['PIN_CASE']['view']))
+                            <span title="Starred" aria-label="Starred" class="inline-flex h-10 w-10 items-center justify-center rounded-full bg-yellow-100 text-yellow-600">
+                                <x-icon name="star" class="w-5 h-5 fill-current" />
+                            </span>
+                            @endif
+                        </div>
+                        @endif
                     </div>
 
                     <div class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] rounded-xl p-4 flex items-center gap-4 w-60 group shrink-0">

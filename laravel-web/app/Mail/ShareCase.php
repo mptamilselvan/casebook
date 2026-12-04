@@ -8,17 +8,34 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 
 class ShareCase extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public CourtCase $case) {}
+    public function __construct(
+        public CourtCase $case,
+        public string $email,
+    ) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(
             subject: 'A case was shared with you',
+        );
+    }
+
+    public function approveUrl(): string
+    {
+        return URL::temporarySignedRoute(
+            'cases.approve',
+            now()->addDays(7),
+            [
+                'case' => $this->case->id,
+                'email' => Str::lower(trim($this->email)),
+            ],
         );
     }
 
@@ -31,10 +48,11 @@ class ShareCase extends Mailable
                 'heading' => 'A case was shared with you',
                 'paragraphs' => [
                     'Use this case id to find the shared case.',
+                    'Open the approve link to accept access to this case.',
                 ],
                 'highlight' => $this->case->case_unique_id,
-                'actionLabel' => null,
-                'actionUrl' => null,
+                'actionLabel' => 'Approve',
+                'actionUrl' => $this->approveUrl(),
             ],
         );
     }

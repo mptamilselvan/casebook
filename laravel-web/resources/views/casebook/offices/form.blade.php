@@ -15,6 +15,12 @@
             @if ($office)
                 @method('PUT')
             @endif
+            @if ($office && filled($office->office_unique_id))
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 mb-1">Office unique id</label>
+                    <p class="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm font-semibold break-all">{{ $office->office_unique_id }}</p>
+                </div>
+            @endif
             <div>
                 <label for="office-name" class="block text-xs font-semibold text-gray-500 mb-1">Office name</label>
                 <input id="office-name" name="name" type="text" value="{{ old('name', $office->name ?? '') }}" required class="{{ $officeInput }}">

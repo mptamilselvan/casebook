@@ -7,10 +7,25 @@
     $inputClass = 'w-full bg-gray-50 dark:bg-[#16181D] border border-gray-300 dark:border-[#2A2D39] rounded-lg p-3 text-sm text-gray-800 dark:text-gray-200 outline-none focus:border-blue-500';
     $menuClass = 'bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] rounded-md shadow-xl z-50 py-1';
     $menuItemClass = 'w-full text-left px-4 py-2 flex items-center gap-2 hover:bg-gray-100 dark:hover:bg-[#20222B]';
+    $oldOfficeIds = collect(old('office_id', []))->map(fn ($id) => (int) $id)->filter()->values()->all();
     $alpine = [
         'tab' => $tab,
         'today' => $today,
         'locations' => $locations,
+        'offices' => $offices->map(fn ($office) => [
+            'id' => $office->id,
+            'name' => $office->name,
+            'city' => $office->city,
+            'address' => $office->address,
+            'label' => filled($office->city) ? $office->name.' ('.$office->city.')' : $office->name,
+        ])->values(),
+        'shareOffices' => $shareOffices->map(fn ($office) => [
+            'id' => $office->id,
+            'name' => $office->name,
+            'city' => $office->city,
+            'address' => $office->address,
+            'label' => collect([$office->name, $office->city, $office->address])->filter()->implode(' · '),
+        ])->values(),
         'caseTypes' => $caseTypes->map(fn ($type) => [
             'id' => $type->id,
             'label' => $type->label(),
@@ -40,6 +55,7 @@
             'case_type_id' => old('case_type_id', ''),
             'case_type_other' => old('case_type_other', ''),
             'court_type' => old('court_type', ''),
+            'office_ids' => $oldOfficeIds,
             'p1' => old('party1_role', 'Petitioner'),
             'p2' => old('party2_role', 'Respondent'),
             'petitioners' => array_values(is_array(old('petitioners')) ? old('petitioners') : ['']),
@@ -49,6 +65,8 @@
             'doc_folder' => session('modal') === 'document' ? old('folder', 'Pleadings') : 'Pleadings',
             'template_title' => session('modal') === 'template' ? old('title', '') : '',
         ],
+        'shareOpen' => (bool) session('share_case'),
+        'shareOfficeIds' => session('share_case') ? $oldOfficeIds : ($active ? $active->officeIds() : []),
     ];
 @endphp
 

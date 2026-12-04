@@ -81,6 +81,13 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, EnsureUserIsEnabled::cl
         ->middleware('signed')
         ->name('offices.accept');
 
+    Route::get('/cases/{case}/approve', [CaseController::class, 'approve'])
+        ->middleware('signed')
+        ->name('cases.approve');
+
+    Route::post('/cases/{case}/approve-share', [CaseController::class, 'approveShare'])
+        ->name('cases.approveShare');
+
     Route::middleware(EnsureCaseMode::class)->group(function () {
     Route::get('/', [CaseController::class, 'index'])->name('cases.index');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

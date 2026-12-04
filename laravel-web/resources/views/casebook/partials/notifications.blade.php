@@ -14,6 +14,12 @@
             <div class="px-4 py-3 border-t border-gray-100 dark:border-[#262833]">
                 <p class="text-xs text-gray-500">{{ $notification['date'] }}</p>
                 <p class="mt-0.5 text-sm font-semibold text-gray-800 dark:text-gray-200">{{ $notification['title'] }}</p>
+                @if (($notification['action'] ?? null) === 'approve_share' && filled($notification['case_id'] ?? null))
+                    <form method="POST" action="{{ route('cases.approveShare', $notification['case_id']) }}" class="mt-2">
+                        @csrf
+                        <button type="submit" class="inline-flex items-center rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3 py-1.5">Approve</button>
+                    </form>
+                @endif
             </div>
         @empty
             <p class="px-4 py-3 text-sm text-gray-500">No notifications</p>

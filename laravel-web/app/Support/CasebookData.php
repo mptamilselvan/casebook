@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\CaseEvent;
 use App\Models\CaseParty;
+use App\Models\CaseShareInvite;
 use App\Models\CourtCase;
 use App\Models\Document;
 use App\Models\HearingReminder;
@@ -65,6 +66,13 @@ class CasebookData
             'counsel' => array_values($case->counsel ?? []),
             'court_type' => $case->court_type,
             'office_id' => $case->office_id,
+            'office_ids' => $case->officeIds(),
+            'offices' => $case->offices()->map(fn ($office) => [
+                'id' => $office->id,
+                'office_unique_id' => $office->office_unique_id,
+                'name' => $office->name,
+                'city' => $office->city,
+            ])->values()->all(),
             'assignees' => $case->viewers
                 ->sortBy('email')
                 ->map(fn (User $person) => self::personBrief($person))
@@ -161,7 +169,8 @@ class CasebookData
 
     public static function notifications(): array
     {
-        return HearingReminder::query()
+        $user = auth()->user() ?? request()->user();
+        $hearings = HearingReminder::query()
             ->whereHas('courtCase')
             ->with('courtCase:id,title')
             ->orderByDesc('sent_at')
@@ -169,9 +178,41 @@ class CasebookData
             ->get()
             ->map(fn (HearingReminder $reminder) => [
                 'id' => $reminder->id,
+                'type' => 'hearing_reminder',
                 'title' => $reminder->title(),
                 'date' => $reminder->sent_at?->format('d M Y') ?? '',
-            ])
+                'case_id' => $reminder->case_id,
+                'action' => null,
+                'sent_at' => $reminder->sent_at,
+            ]);
+
+        $shares = $user === null
+            ? collect()
+            : CaseShareInvite::query()
+                ->where('user_id', $user->id)
+                ->whereNull('approved_at')
+                ->orderByDesc('sent_at')
+                ->orderByDesc('id')
+                ->get()
+                ->map(fn (CaseShareInvite $invite) => [
+                    'id' => $invite->id,
+                    'type' => 'case_share',
+                    'title' => $invite->title,
+                    'date' => $invite->sent_at?->format('d M Y') ?? '',
+                    'case_id' => $invite->case_id,
+                    'action' => 'approve_share',
+                    'sent_at' => $invite->sent_at,
+                ]);
+
+        return $hearings
+            ->concat($shares)
+            ->sortByDesc(fn (array $row) => [$row['sent_at']?->timestamp ?? 0, $row['id']])
+            ->values()
+            ->map(function (array $row) {
+                unset($row['sent_at']);
+
+                return $row;
+            })
             ->all();
     }
 }

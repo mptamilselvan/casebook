@@ -8,8 +8,11 @@
         <div class="flex items-start justify-between gap-3 mt-2">
             <div class="min-w-0">
                 <h1 class="text-2xl font-bold">{{ $office->name }}</h1>
+                @if (filled($office->office_unique_id))
+                    <p class="mt-2 text-sm font-semibold text-gray-500 break-all">{{ $office->office_unique_id }}</p>
+                @endif
                 @if (filled($office->city) || filled($office->address))
-                    <p class="mt-2 text-sm text-gray-500">{{ collect([$office->city, $office->address])->filter()->implode(', ') }}</p>
+                    <p class="mt-1 text-sm text-gray-500">{{ collect([$office->city, $office->address])->filter()->implode(', ') }}</p>
                 @endif
             </div>
             <div class="flex items-center gap-2">

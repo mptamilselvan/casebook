@@ -10,16 +10,19 @@ use App\Models\Office;
 use App\Models\Template;
 use App\Models\User;
 use App\Mail\ShareCase;
+use App\Models\CaseShareInvite;
 use App\Support\Casebook;
 use App\Support\CasebookData;
 use App\Support\IndiaLocations;
 use App\Support\RoleAccess;
 use App\Support\TeamDirectory;
 use App\Support\Usage;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class CaseController extends Controller
@@ -66,6 +69,9 @@ class CaseController extends Controller
         $templates = Template::query()->orderBy('title')->get();
         $activeTemplate = Template::query()->find($request->integer('template')) ?? $templates->first();
 
+        $offices = Office::forUser($request->user());
+        $shareOffices = Office::allOrdered();
+
         return view('casebook.index', [
             'cases' => $cases,
             'active' => $active,
@@ -85,6 +91,8 @@ class CaseController extends Controller
             'team' => $team,
             'canAssignPeople' => $canAssignPeople,
             'caseTypes' => CaseType::query()->orderBy('sort_order')->orderBy('code')->get(),
+            'offices' => $offices,
+            'shareOffices' => $shareOffices,
         ]);
     }
 
@@ -92,7 +100,8 @@ class CaseController extends Controller
     {
         RoleAccess::authorize($request->user(), 'CASE', 'create');
 
-        $validator = Validator::make($request->all(), [
+        $input = $this->withOfficeIdArray($request->all());
+        $validator = Validator::make($input, [
             'state' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
             'district' => ['nullable', 'string', 'max:100', Casebook::districtRule()],
             'area' => ['nullable', 'string', 'max:100'],
@@ -106,12 +115,12 @@ class CaseController extends Controller
             'case_type_other' => ['nullable', 'string', 'max:100'],
             'court_type' => ['required', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
             'office_id' => Office::idRule($request->user()),
+            'office_id.*' => Office::idItemRule($request->user()),
             'case_number' => ['required', 'string', 'max:100'],
             'case_year' => ['nullable', 'string', 'max:10'],
             'next_hearing' => ['nullable', 'date'],
             'party1_role' => ['required', 'in:'.implode(',', array_keys(Casebook::PARTY_1))],
             'party2_role' => ['required', 'in:'.implode(',', array_keys(Casebook::PARTY_2))],
-            'mode' => ['nullable', Rule::enum(CaseMode::class)],
             'petitioners' => ['required', 'array', Casebook::filledNameRule('petitioner')],
             'petitioners.*' => ['nullable', 'string', 'max:255'],
             'respondents' => ['required', 'array', Casebook::filledNameRule('respondent')],
@@ -164,7 +173,7 @@ class CaseController extends Controller
             'client_phone' => filled($data['client_phone'] ?? null) ? $data['client_phone'] : null,
             'case_type_id' => $data['case_type_id'] ?? null,
             'court_type' => $data['court_type'] ?? null,
-            'office_id' => $data['office_id'] ?? null,
+            'office_id' => CourtCase::encodeOfficeIds($data['office_id'] ?? null),
             'case_number' => $number !== '' ? $number : null,
             'case_year' => $year !== '' ? $year : null,
             'next_hearing' => $data['next_hearing'] ?? null,
@@ -178,20 +187,13 @@ class CaseController extends Controller
             'party2_role' => $data['party2_role'],
             'parties_label' => '',
             'counsel' => Casebook::counselList($data['counsel'] ?? [], array_merge($data['petitioners'] ?? [], $data['respondents'] ?? [])),
+            'mode' => CaseMode::current()?->value ?? CaseMode::Personal->value,
         ];
-        if (filled($data['mode'] ?? null)) {
-            $attributes['mode'] = $data['mode'];
-        }
         $case = CourtCase::query()->create($attributes);
 
         $this->storeParties($case, $data['petitioners'] ?? [], 1);
         $this->storeParties($case, $data['respondents'] ?? [], 2);
         $case->syncPartiesLabel();
-
-        $mode = CaseMode::tryFrom((string) $case->mode);
-        if ($mode !== null && $request->hasSession() && CaseMode::current() !== $mode) {
-            $request->session()->put('case_mode', $mode->value);
-        }
 
         return $this->redirectToCase($request, $case, [
             'tab' => 'Timeline',
@@ -340,6 +342,7 @@ class CaseController extends Controller
 
         $validator = Validator::make($request->all(), [
             'email' => ['required', 'email', 'max:255'],
+            'office_id' => ['nullable', 'string', 'max:500'],
         ]);
 
         if ($validator->fails()) {
@@ -349,11 +352,62 @@ class CaseController extends Controller
                 ->with('share_case', true);
         }
 
-        $email = strtolower($validator->validated()['email']);
+        try {
+            $officeIds = Office::resolveShareOfficeIds($request->input('office_id'));
+        } catch (ValidationException $exception) {
+            return $this->redirectToCase($request, $case)
+                ->withErrors($exception->errors())
+                ->withInput()
+                ->with('share_case', true);
+        }
+
+        $data = $validator->validated();
+        $email = strtolower($data['email']);
         $case->allowEmail($email);
-        Mail::to($email)->send(new ShareCase($case));
+        Mail::to($email)->send(new ShareCase($case, $email));
+        CaseShareInvite::notifyShare($case, $email);
+        if ($officeIds !== []) {
+            $case->mergeOfficeIds($officeIds);
+        }
 
         return $this->redirectToCase($request, $case)->with('status', 'Case id sent.');
+    }
+
+    public function approve(Request $request, int $case): View|RedirectResponse
+    {
+        $shared = CourtCase::withoutGlobalScopes()->findOrFail($case);
+        $email = strtolower(trim((string) $request->query('email')));
+        $user = $request->user();
+        if ($email === '' || strtolower((string) $user->email) !== $email) {
+            return view('casebook.cases.approve', [
+                'caseFile' => $shared,
+                'email' => $email,
+            ]);
+        }
+
+        $shared->approveEmail($email);
+
+        return redirect()->route('cases.index', [
+            'filter' => 'All',
+            'case' => $shared->id,
+        ])->with('status', 'Share approved.');
+    }
+
+    public function approveShare(Request $request, int $case): RedirectResponse
+    {
+        $shared = CourtCase::withoutGlobalScopes()->findOrFail($case);
+        $email = strtolower(trim((string) $request->user()->email));
+        $allowed = collect($shared->allowed_users ?? [])
+            ->contains(fn ($row) => is_array($row) && strtolower((string) ($row['email'] ?? '')) === $email);
+
+        abort_unless($allowed, 403);
+
+        $shared->approveEmail($email);
+
+        return redirect()->route('cases.index', [
+            'filter' => 'All',
+            'case' => $shared->id,
+        ])->with('status', 'Share approved.');
     }
 
     public function updateTasks(Request $request, CourtCase $case)
@@ -383,5 +437,20 @@ class CaseController extends Controller
                 'sort_order' => $index,
             ]);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    private function withOfficeIdArray(array $input): array
+    {
+        if (! array_key_exists('office_id', $input)) {
+            return $input;
+        }
+
+        $input['office_id'] = Office::normalizeRequestIds($input['office_id']);
+
+        return $input;
     }
 }

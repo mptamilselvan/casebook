@@ -49,6 +49,7 @@ Route::middleware(['auth:sanctum', EnsureEmailIsVerified::class, EnsureUserIsEna
     Route::put('/cases/{case}/people', [CaseController::class, 'updatePeople']);
     Route::post('/cases/{case}/assignees', [CaseController::class, 'assignPerson']);
     Route::post('/cases/{case}/share', [CaseController::class, 'share']);
+    Route::post('/cases/{case}/approve-share', [CaseController::class, 'approveShare']);
     Route::put('/cases/{case}/tasks', [CaseController::class, 'updateTasks']);
     Route::put('/cases/{case}/parties', [CasePartyController::class, 'sync']);
 

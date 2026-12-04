@@ -111,14 +111,29 @@
                 <input type="hidden" name="area" :value="courtType === 'supreme' || courtType === 'high' ? '' : area">
                 <input type="hidden" name="court" :value="courtValue()">
                 @if (\App\Enums\CaseMode::current() === \App\Enums\CaseMode::Office)
-                    <div>
-                        <label for="new-case-office" class="block text-xs font-semibold text-gray-500 mb-1">Office</label>
-                        <select id="new-case-office" name="office_id" class="{{ $inputClass }}">
-                            <option value="">Select office</option>
-                            @foreach (\App\Models\Office::forUser(auth()->user()) as $office)
-                                <option value="{{ $office->id }}" @selected((string) old('office_id') === (string) $office->id)>{{ $office->name }}@if (filled($office->city)) ({{ $office->city }})@endif</option>
-                            @endforeach
-                        </select>
+                    <div class="relative" @click.outside.capture="officeMenu = false">
+                        <label for="new-case-office-search" class="block text-xs font-semibold text-gray-500 mb-1">Offices</label>
+                        <template x-for="id in selectedOfficeIds" :key="'new-office-'+id">
+                            <input type="hidden" name="office_id[]" :value="id">
+                        </template>
+                        <div class="flex flex-wrap gap-2 mb-2" x-show="selectedOfficeIds.length > 0">
+                            <template x-for="id in selectedOfficeIds" :key="'chip-'+id">
+                                <button type="button" @click="toggleOfficeId('selectedOfficeIds', id)" class="inline-flex items-center gap-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold px-2.5 py-1">
+                                    <span x-text="officeLabel(id)"></span>
+                                    <span aria-hidden="true">×</span>
+                                </button>
+                            </template>
+                        </div>
+                        <input id="new-case-office-search" type="text" x-model="officeQuery" @focus="officeMenu = true" @input="officeMenu = true" placeholder="Search offices" autocomplete="off" class="{{ $inputClass }}">
+                        <div x-show="officeMenu" x-cloak class="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
+                            <template x-for="office in filteredOffices(officeQuery)" :key="office.id">
+                                <button type="button" @click="toggleOfficeId('selectedOfficeIds', office.id); officeQuery = ''; officeMenu = true" class="flex w-full items-center justify-between gap-2 text-left px-3 py-2 text-sm hover:bg-gray-100">
+                                    <span x-text="office.label || office.name"></span>
+                                    <span x-show="selectedOfficeIds.includes(Number(office.id))" class="text-xs font-semibold text-blue-600">Selected</span>
+                                </button>
+                            </template>
+                            <p x-show="filteredOffices(officeQuery).length === 0" class="px-3 py-2 text-sm text-gray-500">No matches</p>
+                        </div>
                     </div>
                 @endif
                 <div>
@@ -210,14 +225,6 @@
                 <button type="button" @click="if (stepReady()) modalStep = 2" :disabled="!stepReady()" class="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold disabled:opacity-50">Next Details <x-icon name="chevron-right" class="w-4 h-4 inline" /></button>
             </div>
             <div x-show="modalStep === 2" x-cloak class="space-y-5">
-                <div>
-                    <label for="new-case-mode" class="block text-xs font-semibold text-gray-500 mb-1">Mode</label>
-                    <select id="new-case-mode" name="mode" class="{{ $inputClass }}">
-                        @foreach (\App\Enums\CaseMode::cases() as $mode)
-                            <option value="{{ $mode->value }}" @selected(old('mode', \App\Enums\CaseMode::current()?->value ?? 'personal') === $mode->value)>{{ $mode->label() }}</option>
-                        @endforeach
-                    </select>
-                </div>
                 <div class="flex items-end gap-2">
                     <div class="min-w-0 flex-1">
                         <label for="new-case-number" class="block text-xs font-semibold text-gray-500 mb-1">Case number <span class="text-red-500">*</span></label>

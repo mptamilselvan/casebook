@@ -58,6 +58,13 @@ class _CasePageState extends State<CasePage> {
 
   Future<void> _share(CaseDetail item) async {
     final email = TextEditingController();
+    final officeId = TextEditingController(
+      text: item.offices
+          .map((office) => office.officeUniqueId)
+          .whereType<String>()
+          .where((id) => id.isNotEmpty)
+          .join(','),
+    );
     var error = '';
     var busy = false;
     try {
@@ -69,26 +76,38 @@ class _CasePageState extends State<CasePage> {
               return AlertDialog(
                 backgroundColor: Colors.white,
                 title: const Text('Share case'),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextField(
-                      controller: email,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: casebookField(
-                        'Email',
-                        hint: 'name@example.com',
+                content: SizedBox(
+                  width: 420,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        controller: email,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: casebookField(
+                          'Email',
+                          hint: 'name@example.com',
+                        ),
                       ),
-                    ),
-                    if (error.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        error,
-                        style: const TextStyle(color: Color(0xFFDC2626)),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: officeId,
+                        keyboardType: TextInputType.text,
+                        decoration: casebookField(
+                          'Office unique id',
+                          hint: 'e.g. AB12CD34EF',
+                        ),
                       ),
+                      if (error.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          error,
+                          style: const TextStyle(color: Color(0xFFDC2626)),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
                 actions: [
                   TextButton(
@@ -111,7 +130,11 @@ class _CasePageState extends State<CasePage> {
                               error = '';
                             });
                             try {
-                              await widget.state.shareCase(item.id, address);
+                              await widget.state.shareCase(
+                                item.id,
+                                address,
+                                officeUniqueId: officeId.text.trim(),
+                              );
                               if (dialogContext.mounted) {
                                 Navigator.pop(dialogContext);
                               }
@@ -146,6 +169,7 @@ class _CasePageState extends State<CasePage> {
       );
     } finally {
       email.dispose();
+      officeId.dispose();
     }
   }
 
@@ -273,6 +297,7 @@ class _CasePageState extends State<CasePage> {
             onAvatar: widget.onAccount,
             avatarLetter: avatarLetter(widget.state),
             notifications: widget.state.workspace?.notifications ?? const [],
+            onApproveShare: widget.state.approveShare,
             searching: searching,
             searchController: searchBox,
             searchHint: current.isEmpty ? 'Search' : 'Search in $current...',
@@ -575,6 +600,15 @@ class _CaseHeader extends StatelessWidget {
                   foreground: casebookText,
                   expand: true,
                 ),
+                for (final office in item.offices)
+                  _Tag(
+                    icon: Icons.apartment,
+                    label: office.city == null
+                        ? office.name
+                        : '${office.name} (${office.city})',
+                    background: const Color(0xFFF3F4F6),
+                    foreground: casebookText,
+                  ),
                 if ((item.clientPhone ?? '').trim().isNotEmpty)
                   _Tag(
                     icon: Icons.phone,
@@ -633,16 +667,25 @@ class _CaseHeader extends StatelessWidget {
                     background: const Color(0xFFF3F4F6),
                     foreground: const Color(0xFF4B5563),
                   ),
-                if (onShare != null)
-                  _ShareButton(onPressed: onShare!),
-                if (onToggleStar != null || item.isPinned)
-                  _StarButton(
-                    starred: item.isPinned,
-                    onPressed: onToggleStar,
-                  ),
               ],
             ),
           ),
+          if (onShare != null || onToggleStar != null || item.isPinned)
+            Padding(
+              padding: const EdgeInsets.only(top: 12, right: 12),
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  if (onShare != null) _ShareButton(onPressed: onShare!),
+                  if (onToggleStar != null || item.isPinned)
+                    _StarButton(
+                      starred: item.isPinned,
+                      onPressed: onToggleStar,
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -707,31 +750,15 @@ class _ShareButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Color(0xFFE5E7EB)),
-      ),
+      color: const Color(0xFFEA580C),
+      shape: const CircleBorder(),
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(20),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.share, size: 14, color: casebookBlue),
-              SizedBox(width: 4),
-              Text(
-                'Share',
-                style: TextStyle(
-                  color: casebookBlue,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
+        customBorder: const CircleBorder(),
+        child: const SizedBox(
+          width: 42,
+          height: 42,
+          child: Icon(Icons.share, size: 20, color: Colors.white),
         ),
       ),
     );
@@ -746,33 +773,20 @@ class _StarButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = starred ? const Color(0xFFCA8A04) : casebookMuted;
+    final color = starred ? const Color(0xFFCA8A04) : const Color(0xFFF59E0B);
     return Material(
-      color: starred ? const Color(0xFFFEF3C7) : const Color(0xFFF3F4F6),
-      borderRadius: BorderRadius.circular(20),
+      color: starred ? const Color(0xFFFEF3C7) : const Color(0xFFFFFBEB),
+      shape: const CircleBorder(),
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                starred ? Icons.star : Icons.star_border,
-                size: 14,
-                color: color,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                starred ? 'Starred' : 'Star',
-                style: TextStyle(
-                  color: color,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: 42,
+          height: 42,
+          child: Icon(
+            starred ? Icons.star : Icons.star_border,
+            size: 22,
+            color: color,
           ),
         ),
       ),
