@@ -18,7 +18,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password', 'role', 'owner_id', 'is_enabled', 'plan_id', 'price_id', 'plan_name', 'plan_created_date', 'billing_interval', 'razorpay_subscription_id', 'subscription_status', 'plan_renews_on'])]
+#[Fillable(['name', 'email', 'photo', 'mobile', 'password', 'role', 'owner_id', 'is_enabled', 'plan_id', 'price_id', 'plan_name', 'plan_created_date', 'billing_interval', 'razorpay_subscription_id', 'subscription_status', 'plan_renews_on'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -158,6 +158,25 @@ class User extends Authenticatable implements MustVerifyEmail
     public function sendEmailVerificationNotification(): void
     {
         Mail::to($this)->send(new VerifyEmail($this));
+    }
+
+    public static function photoUrl(?string $photo): ?string
+    {
+        $photo = trim((string) $photo);
+
+        if ($photo === '') {
+            return null;
+        }
+
+        $path = parse_url($photo, PHP_URL_PATH) ?: $photo;
+        $marker = '/storage/profiles/';
+        $position = strpos($path, $marker);
+
+        if ($position === false) {
+            return $photo;
+        }
+
+        return asset('storage/profiles/'.basename($path));
     }
 
     /**

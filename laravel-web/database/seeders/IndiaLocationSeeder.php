@@ -36,6 +36,9 @@ class IndiaLocationSeeder extends Seeder
                         'state_id' => $state->id,
                         'name' => $districtData['name'],
                     ]);
+                    if (in_array(strtolower($district->name), ['chennai', 'madurai'], true) && $district->court_type !== 'high') {
+                        $district->forceFill(['court_type' => 'high'])->save();
+                    }
 
                     foreach ($districtData['courts'] as $name) {
                         Court::query()->firstOrCreate([

@@ -158,7 +158,10 @@ class _NewCasePageState extends State<NewCasePage> {
       'client_phone': phone.text.trim(),
       if (caseTypeIsOther) 'case_type_other': caseTypeOther.text.trim(),
       if (!caseTypeIsOther && caseTypeId != null) 'case_type_id': caseTypeId,
-      'office_id': officeId,
+      'office_id':
+          (editing == null ? _caseMode(widget.state.mode) : caseMode) == 'office'
+          ? officeId
+          : null,
       if (courtType != null) 'court_type': courtType,
       'case_number': number.text,
       'case_year': year.text,
@@ -166,7 +169,7 @@ class _NewCasePageState extends State<NewCasePage> {
         'next_hearing': hearing.text.trim(),
       'party1_role': role1,
       'party2_role': role2,
-      'mode': caseMode,
+      'mode': editing == null ? _caseMode(widget.state.mode) : caseMode,
       'counsel': _partyNames().where(selectedCounsel.contains).toList(),
       'petitioners': petitioners.map((item) => item.text).toList(),
       'respondents': respondents.map((item) => item.text).toList(),
@@ -204,9 +207,15 @@ class _NewCasePageState extends State<NewCasePage> {
         .where((type) => courtType != null && type.courtType == courtType)
         .toList();
     final offices = widget.state.workspace?.offices ?? const <OfficeRecord>[];
+    final showOffice =
+        (widget.caseFile == null ? _caseMode(widget.state.mode) : caseMode) ==
+        'office';
     final districts = places
         .where((place) => place.name == selectedState)
         .expand((place) => place.districts)
+        .toList();
+    final highDistricts = districts
+        .where((place) => place.courtType == 'high')
         .toList();
     final areas = districts
         .where((place) => place.name == selectedDistrict)
@@ -241,48 +250,89 @@ class _NewCasePageState extends State<NewCasePage> {
           if (error != null)
             Text(error!, style: const TextStyle(color: Color(0xFFDC2626))),
           if (step == 1) ...[
-            DropdownButtonFormField<String>(
-              initialValue: const ['district', 'high', 'supreme'].contains(courtType)
-                  ? courtType
-                  : null,
-              decoration: casebookField('Court type *'),
-              items: const [
-                DropdownMenuItem(value: 'district', child: Text('District')),
-                DropdownMenuItem(value: 'high', child: Text('High')),
-                DropdownMenuItem(value: 'supreme', child: Text('Supreme')),
+            if (showOffice) ...[
+              if (offices.isEmpty)
+                TextField(
+                  enabled: false,
+                  decoration: casebookField('Office', hint: 'No offices'),
+                )
+              else
+                DropdownButtonFormField<int>(
+                  initialValue: offices.any((office) => office.id == officeId)
+                      ? officeId
+                      : null,
+                  decoration: casebookField('Office'),
+                  items: [
+                    for (final office in offices)
+                      DropdownMenuItem(
+                        value: office.id,
+                        child: Text(
+                          office.city == null
+                              ? office.name
+                              : '${office.name} (${office.city})',
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => officeId = value),
+                ),
+              const SizedBox(height: 12),
+            ],
+            const Text(
+              'Court type *',
+              style: TextStyle(
+                color: casebookMuted,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (final item in const [
+                  ('high', 'High court'),
+                  ('district', 'District'),
+                  ('supreme', 'Supreme court'),
+                ])
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(right: item.$1 == 'supreme' ? 0 : 8),
+                      child: Material(
+                        color: courtType == item.$1
+                            ? const Color(0xFFF4F0FC)
+                            : Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(
+                            color: courtType == item.$1
+                                ? casebookPurple
+                                : casebookLine,
+                          ),
+                        ),
+                        child: InkWell(
+                          onTap: () => _chooseCourtType(item.$1),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 14,
+                              horizontal: 4,
+                            ),
+                            child: Text(
+                              item.$2,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: courtType == item.$1
+                                    ? casebookPurple
+                                    : casebookText,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
-              onChanged: (value) => setState(() {
-                courtType = value;
-                final allowed = widget.state.workspace?.caseTypes
-                    .where((type) => type.courtType == value)
-                    .map((type) => type.id);
-                if (!caseTypeIsOther &&
-                    caseTypeId != null &&
-                    (allowed == null || !allowed.contains(caseTypeId))) {
-                  caseTypeId = null;
-                }
-                if (value == 'supreme') {
-                  selectedState = null;
-                  selectedDistrict = null;
-                  selectedArea = null;
-                  selectedCourt = null;
-                  courtOther.clear();
-                  if (supremeCourt.text.trim().isEmpty) {
-                    supremeCourt.text = supremeCourtName;
-                  }
-                } else if (value == 'high') {
-                  if (!_isTamilNadu(selectedState)) {
-                    selectedDistrict = null;
-                  }
-                  selectedState = 'Tamil Nadu';
-                  selectedArea = null;
-                  selectedCourt = null;
-                  courtOther.clear();
-                  if (highCourt.text.trim().isEmpty) {
-                    highCourt.text = 'Tamil Nadu High Court';
-                  }
-                }
-              }),
             ),
             const SizedBox(height: 12),
             if (courtType == null)
@@ -328,47 +378,66 @@ class _NewCasePageState extends State<NewCasePage> {
                 ),
               ],
             ],
-            const SizedBox(height: 12),
-            if (offices.isEmpty)
-              TextField(
-                enabled: false,
-                decoration: casebookField('Office', hint: 'No offices'),
-              )
-            else
-              DropdownButtonFormField<int>(
-                initialValue: offices.any((office) => office.id == officeId)
-                    ? officeId
-                    : null,
-                decoration: casebookField('Office'),
-                items: [
-                  for (final office in offices)
-                    DropdownMenuItem(
-                      value: office.id,
-                      child: Text(
-                        office.city == null
-                            ? office.name
-                            : '${office.name} (${office.city})',
-                      ),
-                    ),
-                ],
-                onChanged: (value) => setState(() => officeId = value),
-              ),
             if (courtType == 'supreme') ...[
               const SizedBox(height: 12),
               TextField(
                 controller: supremeCourt,
                 decoration: casebookField('Court *'),
               ),
-            ] else ...[
+            ] else if (courtType == 'high') ...[
+              const SizedBox(height: 12),
+              SearchChoice(
+                label: 'State',
+                value: selectedState,
+                hint: 'Search state',
+                options: [for (final place in places) place.name],
+                onChanged: (value) {
+                  setState(() {
+                    selectedState = value;
+                    selectedDistrict = null;
+                    selectedArea = null;
+                    selectedCourt = null;
+                    courtOther.clear();
+                    if (_isTamilNadu(value) && highCourt.text.trim().isEmpty) {
+                      highCourt.text = 'Tamil Nadu High Court';
+                    }
+                  });
+                },
+              ),
+              if (_isTamilNadu(selectedState)) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: ValueKey(
+                    'high-district-${highDistricts.map((place) => place.name).join('|')}',
+                  ),
+                  initialValue: highDistricts.any((place) => place.name == selectedDistrict)
+                      ? selectedDistrict
+                      : null,
+                  decoration: casebookField('District'),
+                  items: [
+                    for (final place in highDistricts)
+                      DropdownMenuItem(value: place.name, child: Text(place.name)),
+                  ],
+                  onChanged: (value) => setState(() {
+                    selectedDistrict = value;
+                    selectedArea = null;
+                    selectedCourt = null;
+                    courtOther.clear();
+                  }),
+                ),
+              ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: highCourt,
+                decoration: casebookField('Court *'),
+              ),
+            ] else if (courtType == 'district') ...[
             const SizedBox(height: 12),
             SearchChoice(
               label: 'State',
-              value: courtType == 'high' ? 'Tamil Nadu' : selectedState,
+              value: selectedState,
               hint: 'Search state',
-              enabled: courtType != 'high',
-              options: courtType == 'high'
-                  ? const ['Tamil Nadu']
-                  : [for (final place in places) place.name],
+              options: [for (final place in places) place.name],
               onChanged: (value) {
                 setState(() {
                   selectedState = value;
@@ -379,7 +448,6 @@ class _NewCasePageState extends State<NewCasePage> {
                 });
               },
             ),
-            if (courtType != 'high' || _isTamilNadu(selectedState)) ...[
             const SizedBox(height: 12),
             SearchChoice(
               label: 'District',
@@ -396,15 +464,7 @@ class _NewCasePageState extends State<NewCasePage> {
                 });
               },
             ),
-            ],
-            if (courtType == 'high') ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: highCourt,
-                decoration: casebookField('Court *'),
-              ),
-            ],
-            if (courtType != 'high') ...[
+            ...[
               const SizedBox(height: 12),
               SearchChoice(
                 label: 'Area',
@@ -469,15 +529,15 @@ class _NewCasePageState extends State<NewCasePage> {
                   setState(() => error = 'Court is required.');
                   return;
                 }
-                if (high && !_isTamilNadu(selectedState)) {
-                  setState(
-                    () => error = 'High court is available for Tamil Nadu only.',
-                  );
+                if (high &&
+                    (selectedState == null || highCourt.text.trim().isEmpty)) {
+                  setState(() => error = 'State and court are required.');
                   return;
                 }
                 if (high &&
-                    (selectedDistrict == null || highCourt.text.trim().isEmpty)) {
-                  setState(() => error = 'District and court are required.');
+                    _isTamilNadu(selectedState) &&
+                    selectedDistrict == null) {
+                  setState(() => error = 'District is required.');
                   return;
                 }
                 if (!supreme &&
@@ -501,20 +561,22 @@ class _NewCasePageState extends State<NewCasePage> {
               child: const Text('Next'),
             ),
           ] else ...[
-            DropdownButtonFormField<String>(
-              initialValue: caseMode,
-              decoration: casebookField('Mode'),
-              items: const [
-                DropdownMenuItem(value: 'personal', child: Text('Personal')),
-                DropdownMenuItem(value: 'office', child: Text('Office')),
-              ],
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => caseMode = value);
-                }
-              },
-            ),
-            const SizedBox(height: 12),
+            if (widget.caseFile != null) ...[
+              DropdownButtonFormField<String>(
+                initialValue: caseMode,
+                decoration: casebookField('Mode'),
+                items: const [
+                  DropdownMenuItem(value: 'personal', child: Text('Personal')),
+                  DropdownMenuItem(value: 'office', child: Text('Office')),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => caseMode = value);
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -700,6 +762,49 @@ class _NewCasePageState extends State<NewCasePage> {
       }
     }
     return names;
+  }
+
+  void _chooseCourtType(String value) {
+    setState(() {
+      courtType = value;
+      final allowed = widget.state.workspace?.caseTypes
+          .where((type) => type.courtType == value)
+          .map((type) => type.id);
+      if (!caseTypeIsOther &&
+          caseTypeId != null &&
+          (allowed == null || !allowed.contains(caseTypeId))) {
+        caseTypeId = null;
+      }
+      if (value == 'supreme') {
+        selectedState = null;
+        selectedDistrict = null;
+        selectedArea = null;
+        selectedCourt = null;
+        courtOther.clear();
+        if (supremeCourt.text.trim().isEmpty) {
+          supremeCourt.text = supremeCourtName;
+        }
+      } else if (value == 'high') {
+        selectedArea = null;
+        selectedCourt = null;
+        courtOther.clear();
+        if (!_isTamilNadu(selectedState)) {
+          selectedDistrict = null;
+        } else {
+          final names = (widget.state.workspace?.locations ?? const <StatePlace>[])
+              .where((place) => place.name == selectedState)
+              .expand((place) => place.districts)
+              .where((place) => place.courtType == 'high')
+              .map((place) => place.name);
+          if (!names.contains(selectedDistrict)) {
+            selectedDistrict = null;
+          }
+          if (highCourt.text.trim().isEmpty) {
+            highCourt.text = 'Tamil Nadu High Court';
+          }
+        }
+      }
+    });
   }
 
   bool _isTamilNadu(String? value) {

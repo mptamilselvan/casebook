@@ -17,6 +17,7 @@ use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\OfficeController;
 use App\Http\Controllers\PersonController;
 use App\Http\Controllers\PlanCheckoutController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PlanController;
 use App\Http\Controllers\RazorpayWebhookController;
 use App\Http\Controllers\TeamPermissionController;
@@ -26,6 +27,10 @@ use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserIsEnabled;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/storage/profiles/{file}', [ProfileController::class, 'photo'])
+    ->where('file', '[A-Za-z0-9._-]+')
+    ->name('profile.photo');
 
 Route::get('/openapi.yaml', function () {
     return response()->file(base_path('openapi.yaml'), [
@@ -78,6 +83,8 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, EnsureUserIsEnabled::cl
 
     Route::middleware(EnsureCaseMode::class)->group(function () {
     Route::get('/', [CaseController::class, 'index'])->name('cases.index');
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::post('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::get('/plans', [PlanController::class, 'index'])->name('plans.index');
     Route::get('/people', [PersonController::class, 'index'])->name('people.index');
     Route::post('/people', [PersonController::class, 'store'])->name('people.store');

@@ -93,8 +93,8 @@ class CaseController extends Controller
         RoleAccess::authorize($request->user(), 'CASE', 'create');
 
         $validator = Validator::make($request->all(), [
-            'state' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100', Casebook::tamilNaduRule()],
-            'district' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
+            'state' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
+            'district' => ['nullable', 'string', 'max:100', Casebook::districtRule()],
             'area' => ['nullable', 'string', 'max:100'],
             'court' => ['nullable', 'required_unless:court_type,high', 'string', 'max:255'],
             'client_phone' => ['nullable', 'string', 'max:20'],

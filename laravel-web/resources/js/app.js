@@ -130,6 +130,12 @@ window.casebookPage = function (config) {
             const query = this.stateQuery.trim().toLowerCase();
             return this.locations.filter((item) => query === '' || item.name.toLowerCase().includes(query));
         },
+        highDistricts() {
+            if (!this.isTamilNadu(this.state)) {
+                return [];
+            }
+            return this.stateDistricts().filter((item) => item.court_type === 'high');
+        },
         filteredDistricts() {
             const query = this.districtQuery.trim().toLowerCase();
             return this.stateDistricts().filter((item) => query === '' || item.name.toLowerCase().includes(query));
@@ -202,7 +208,10 @@ window.casebookPage = function (config) {
                 return false;
             }
             if (this.courtType === 'high') {
-                return this.isTamilNadu(this.state) && this.district !== '' && this.courtValue().trim() !== '';
+                if (this.state === '' || this.courtValue().trim() === '') {
+                    return false;
+                }
+                return !this.isTamilNadu(this.state) || this.district !== '';
             }
             return this.courtValue().trim() !== '';
         },
@@ -228,12 +237,6 @@ window.casebookPage = function (config) {
                 return;
             }
             if (this.courtType === 'high') {
-                if (!this.isTamilNadu(this.state)) {
-                    this.district = '';
-                    this.districtQuery = '';
-                }
-                this.state = 'Tamil Nadu';
-                this.stateQuery = 'Tamil Nadu';
                 this.area = '';
                 this.areaQuery = '';
                 this.areaMenu = false;
@@ -242,8 +245,18 @@ window.casebookPage = function (config) {
                 this.courtChoice = '';
                 this.courtQuery = '';
                 this.courtOther = '';
-                if ((this.highCourt || '').trim() === '') {
-                    this.highCourt = 'Tamil Nadu High Court';
+                if (!this.isTamilNadu(this.state)) {
+                    this.district = '';
+                    this.districtQuery = '';
+                } else {
+                    const highNames = this.highDistricts().map((item) => item.name);
+                    if (!highNames.includes(this.district)) {
+                        this.district = '';
+                        this.districtQuery = '';
+                    }
+                    if ((this.highCourt || '').trim() === '') {
+                        this.highCourt = 'Tamil Nadu High Court';
+                    }
                 }
             }
             this.syncCaseType();
@@ -255,6 +268,9 @@ window.casebookPage = function (config) {
             this.selectState();
             this.districtQuery = '';
             this.courtQuery = '';
+            if (this.courtType === 'high' && this.isTamilNadu(name) && (this.highCourt || '').trim() === '') {
+                this.highCourt = 'Tamil Nadu High Court';
+            }
         },
         chooseDistrict(name) {
             this.district = name;

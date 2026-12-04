@@ -3,6 +3,8 @@ class UserAccount {
     required this.id,
     required this.name,
     required this.email,
+    this.photo,
+    this.mobile,
     this.planName,
     this.storageLabel,
     this.storageLimitLabel,
@@ -13,6 +15,8 @@ class UserAccount {
   final int id;
   final String name;
   final String email;
+  final String? photo;
+  final String? mobile;
   final String? planName;
   final String? storageLabel;
   final String? storageLimitLabel;
@@ -27,6 +31,8 @@ class UserAccount {
       id: json['id'] as int,
       name: json['name'] as String? ?? '',
       email: json['email'] as String? ?? '',
+      photo: json['photo'] as String?,
+      mobile: json['mobile'] as String?,
       planName: json['plan_name'] as String?,
       storageLabel: map?['storage_label'] as String?,
       storageLimitLabel: map?['storage_limit_label'] as String?,
@@ -40,6 +46,8 @@ class UserAccount {
       id: id,
       name: name,
       email: email,
+      photo: photo,
+      mobile: mobile,
       planName: planName,
       storageLabel: usage['storage_label'] as String?,
       storageLimitLabel: usage['storage_limit_label'] as String?,
@@ -386,11 +394,17 @@ class AreaPlace {
 }
 
 class CourtPlace {
-  CourtPlace({required this.name, required this.courts, this.areas = const []});
+  CourtPlace({
+    required this.name,
+    required this.courts,
+    this.areas = const [],
+    this.courtType,
+  });
 
   final String name;
   final List<String> courts;
   final List<AreaPlace> areas;
+  final String? courtType;
 
   factory CourtPlace.fromJson(Map<String, dynamic> json) {
     return CourtPlace(
@@ -401,6 +415,7 @@ class CourtPlace {
       areas: (json['areas'] as List? ?? [])
           .map((item) => AreaPlace.fromJson(item as Map<String, dynamic>))
           .toList(),
+      courtType: json['court_type'] as String?,
     );
   }
 }
@@ -502,12 +517,14 @@ class OfficeMember {
     required this.name,
     required this.email,
     required this.role,
+    this.photo,
   });
 
   final int id;
   final String name;
   final String email;
   final String role;
+  final String? photo;
 
   factory OfficeMember.fromJson(Map<String, dynamic> json) {
     return OfficeMember(
@@ -515,6 +532,7 @@ class OfficeMember {
       name: json['name'] as String? ?? '',
       email: json['email'] as String? ?? '',
       role: json['role'] as String? ?? '',
+      photo: json['photo'] as String?,
     );
   }
 }
@@ -613,7 +631,7 @@ class OfficeDetail {
   final List<OfficeMember> members;
   final List<OfficeCaseRow> cases;
   final List<OfficeRole> roles;
-  final List<String> joinRequests;
+  final List<OfficeJoinRequest> joinRequests;
 
   factory OfficeDetail.fromJson(Map<String, dynamic> json) {
     return OfficeDetail(
@@ -633,9 +651,34 @@ class OfficeDetail {
       ],
       joinRequests: [
         for (final item in json['join_requests'] as List? ?? const [])
-          item.toString(),
+          OfficeJoinRequest.fromJson(item),
       ],
     );
+  }
+}
+
+class OfficeJoinRequest {
+  const OfficeJoinRequest({
+    required this.email,
+    this.name = '',
+    this.photo,
+  });
+
+  final String email;
+  final String name;
+  final String? photo;
+
+  factory OfficeJoinRequest.fromJson(Object? json) {
+    if (json is Map) {
+      final map = Map<String, dynamic>.from(json);
+      return OfficeJoinRequest(
+        email: map['email'] as String? ?? '',
+        name: map['name'] as String? ?? '',
+        photo: map['photo'] as String?,
+      );
+    }
+
+    return OfficeJoinRequest(email: json?.toString() ?? '');
   }
 }
 

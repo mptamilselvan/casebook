@@ -44,8 +44,10 @@ class CasebookTest extends TestCase
             ->assertSee('Offices')
             ->assertSee('id="new-case-type-other"', false)
             ->assertSee('id="new-case-high-court"', false)
-            ->assertSee('value="Tamil Nadu"', false)
-            ->assertSeeInOrder(['id="new-case-court-type"', 'id="new-case-type"', 'id="new-case-office"', 'id="new-case-state"'], false);
+            ->assertSeeInOrder(['id="new-case-court-type"', 'id="new-case-type"', 'id="new-case-state"'], false)
+            ->assertDontSee('id="new-case-office"', false)
+            ->assertSee('High court')
+            ->assertSee('id="new-case-high-district"', false);
     }
 
     public function test_advocate_can_create_a_case_with_parties(): void
@@ -212,7 +214,11 @@ class CasebookTest extends TestCase
             'party2_role' => 'Respondent',
             'petitioners' => ['Ada'],
             'respondents' => ['State'],
-        ])->assertSessionHasErrors('state');
+        ])->assertRedirect();
+        $kerala = CourtCase::query()->where('case_number', 'AS 12')->firstOrFail();
+        $this->assertSame('Kerala', $kerala->state);
+        $this->assertNull($kerala->district);
+        $this->assertSame('Kerala High Court', $kerala->court);
     }
 
     public function test_an_other_case_type_is_stored_for_its_court(): void
@@ -842,7 +848,8 @@ class CasebookTest extends TestCase
             ->assertSee($joiner->email)
             ->assertDontSee('missing@example.test');
 
-        $this->get(route('cases.index'))
+        $this->withSession(['case_mode' => CaseMode::Office->value])
+            ->get(route('cases.index'))
             ->assertOk()
             ->assertSee('Offices')
             ->assertSee('id="new-case-office"', false);
@@ -961,5 +968,33 @@ class CasebookTest extends TestCase
             ->assertOk()
             ->assertJsonFragment(['name' => 'Madurai Desk'])
             ->assertJsonFragment(['name' => 'API Desk']);
+    }
+
+    public function test_a_user_can_update_their_profile(): void
+    {
+        Storage::fake('public');
+
+        $this->get(route('profile.edit'))
+            ->assertOk()
+            ->assertSee('Update profile')
+            ->assertSee($this->user->name.' ('.$this->user->email.')', false);
+
+        $this->post(route('profile.update'), [
+            'name' => 'Ada Lawyer',
+            'mobile' => '9876543210',
+            'photo' => UploadedFile::fake()->image('face.jpg')->size(500),
+        ])->assertRedirect(route('profile.edit'));
+
+        $user = $this->user->fresh();
+        $this->assertSame('Ada Lawyer', $user->name);
+        $this->assertSame('9876543210', $user->mobile);
+        $this->assertStringContainsString('/storage/profiles/', (string) $user->photo);
+        Storage::disk('public')->assertExists('profiles/'.basename((string) parse_url($user->photo, PHP_URL_PATH)));
+
+        $this->from(route('profile.edit'))->post(route('profile.update'), [
+            'name' => 'Ada Lawyer',
+            'photo' => UploadedFile::fake()->image('big.jpg')->size(3000),
+        ])->assertSessionHasErrors('photo');
+        $this->assertSame($user->photo, $user->fresh()->photo);
     }
 }

@@ -7,7 +7,7 @@
         <button type="button" @click.stop="topMenuOpen = !topMenuOpen; sidebarMenu = null; centerMenuOpen = false; notificationsOpen = false" class="p-1 rounded hover:bg-gray-100 dark:hover:bg-[#20222B]">
             <x-icon name="ellipsis-vertical" class="w-5 h-5" />
         </button>
-        <div x-show="topMenuOpen" x-cloak @click.stop class="absolute right-4 top-12 w-40 {{ $menuClass }}">
+        <div x-show="topMenuOpen" x-cloak @click.stop class="absolute right-4 top-12 {{ $menuClass }}" style="width:14rem">
             <a href="{{ route('plans.index') }}" class="{{ $menuItemClass }} text-sm">
                 <x-icon name="indian-rupee" class="w-4 h-4" /> Prices
             </a>
@@ -23,6 +23,9 @@
                     <x-icon name="settings" class="w-4 h-4" /> Settings
                 </a>
             @endif
+            <a href="{{ route('profile.edit') }}" class="{{ $menuItemClass }} text-sm">
+                <x-icon name="user" class="w-4 h-4" /> Update profile
+            </a>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button type="submit" class="{{ $menuItemClass }} text-sm">Sign out</button>
@@ -40,7 +43,20 @@
                 ? $usage['cases_count'].' cases'
                 : $usage['cases_count'].' of '.$usage['cases_limit'].' cases';
         @endphp
-        <p class="text-xs text-gray-500 break-all">{{ auth()->user()->email }}</p>
+        @php
+            $accountName = trim((string) auth()->user()->name);
+            $accountEmail = auth()->user()->email;
+            $accountLabel = $accountName !== '' ? $accountName.' ('.$accountEmail.')' : $accountEmail;
+            $accountLetter = strtoupper(substr($accountName !== '' ? $accountName : $accountEmail, 0, 1));
+        @endphp
+        <div class="flex items-center gap-3">
+            @if ($accountPhoto = \App\Models\User::photoUrl(auth()->user()->photo))
+                <img src="{{ $accountPhoto }}" alt="" style="width:2.5rem;height:2.5rem;border-radius:999px;object-fit:cover;flex-shrink:0">
+            @else
+                <span style="width:2.5rem;height:2.5rem;border-radius:999px;background:#F4F0FC;color:#6523ee;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">{{ $accountLetter }}</span>
+            @endif
+            <p class="text-sm font-semibold break-all">{{ $accountLabel }}</p>
+        </div>
         <p class="text-sm font-semibold mt-0.5">{{ auth()->user()->plan?->name ?? auth()->user()->plan_name ?? 'Free' }}</p>
         <p class="text-xs text-gray-500 mt-1">{{ $storageLine }}</p>
         <p class="text-xs text-gray-500">{{ $casesLine }}</p>

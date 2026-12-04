@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class District extends Model
 {
-    protected $fillable = ['state_id', 'name'];
+    protected $fillable = ['state_id', 'name', 'court_type'];
 
     public function state(): BelongsTo
     {

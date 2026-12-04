@@ -136,7 +136,7 @@ class _CasebookPageState extends State<CasebookPage> {
                     );
                   },
                   onSwitchMode: widget.onSwitchMode == null
-                      ? null
+          ? null
                       : () {
                           _closeMenu();
                           widget.onSwitchMode!();
@@ -160,7 +160,7 @@ class _CasebookPageState extends State<CasebookPage> {
       body: SafeArea(
         bottom: false,
         child: workspace == null
-            ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator())
             : switch (screen) {
                 _Screen.list => _CaseListScreen(
                   state: state,
@@ -238,7 +238,7 @@ class _Menu extends StatelessWidget {
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-      children: [
+              children: [
           Row(
             children: [
               const Expanded(
@@ -455,7 +455,11 @@ class _AccountSubtitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final name = user?.name.trim() ?? '';
     final email = user?.email.trim() ?? '';
+    final identity = name.isEmpty
+        ? email
+        : (email.isEmpty ? name : '$name ($email)');
     final plan = user?.planName?.trim() ?? '';
     final used = user?.storageLabel?.trim() ?? '';
     final limit = user?.storageLimitLabel?.trim() ?? '';
@@ -468,7 +472,7 @@ class _AccountSubtitle extends StatelessWidget {
         : (user?.casesLimit == null
               ? '$count cases'
               : '$count of ${user?.casesLimit} cases');
-    if (email.isEmpty && plan.isEmpty && storage == null && cases == null) {
+    if (identity.isEmpty && plan.isEmpty && storage == null && cases == null) {
       return const SizedBox.shrink();
     }
 
@@ -477,8 +481,8 @@ class _AccountSubtitle extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (email.isNotEmpty)
-            Text(email, style: const TextStyle(color: casebookMuted, fontSize: 12)),
+          if (identity.isNotEmpty)
+            Text(identity, style: const TextStyle(color: casebookMuted, fontSize: 12)),
           if (plan.isNotEmpty)
             Text(
               plan,
@@ -758,7 +762,7 @@ class _CaseListTabsState extends State<_CaseListTabs> {
               child: Row(
                 children: [
                   for (final label in _CaseListTabs.labels)
-                    SizedBox(
+                SizedBox(
                       width: tabWidth,
                       child: InkWell(
                       onTap: () => widget.onFilter(label),
@@ -836,7 +840,7 @@ class _StatRow extends StatelessWidget {
           children: [
             Icon(icon, size: 16, color: color),
             const SizedBox(width: 12),
-            Expanded(
+                  Expanded(
               child: Text(
                 label,
                 style: TextStyle(
@@ -1303,22 +1307,22 @@ class _OfficesScreenState extends State<_OfficesScreen> {
           const Spacer(),
           _sectionLink(
             label: 'Office members',
-            icon: Icons.group_outlined,
+            icon: Icons.groups_outlined,
             onTap: () => setState(() => panel = 'members'),
           ),
           _sectionLink(
             label: 'Office cases',
-            icon: Icons.folder_outlined,
+            icon: Icons.folder_open_outlined,
             onTap: () => setState(() => panel = 'cases'),
           ),
           _sectionLink(
             label: 'Roles',
-            icon: Icons.checklist_outlined,
+            icon: Icons.admin_panel_settings_outlined,
             onTap: () => setState(() => panel = 'roles'),
           ),
           _sectionLink(
             label: 'Joining requests',
-            icon: Icons.mail_outline,
+            icon: Icons.forward_to_inbox_outlined,
             onTap: () => setState(() => panel = 'requests'),
           ),
           if (error != null) ...[
@@ -1369,7 +1373,13 @@ class _OfficesScreenState extends State<_OfficesScreen> {
         return const [Text('No joining requests yet.')];
       }
       return [
-        for (final email in loaded.joinRequests) _detailCard(title: email),
+        for (final request in loaded.joinRequests)
+          _detailCard(
+            title: request.name.trim().isEmpty
+                ? request.email
+                : '${request.name.trim()} (${request.email})',
+            leading: _memberInitial(request.name, request.email, request.photo),
+          ),
       ];
     }
     if (panel == 'roles') {
@@ -1394,16 +1404,45 @@ class _OfficesScreenState extends State<_OfficesScreen> {
     return [
       for (final member in loaded.members)
         _detailCard(
-          title: member.name,
-          subtitle: '${member.email}\n${member.role}',
+          title: member.name.trim().isEmpty
+              ? member.email
+              : '${member.name.trim()} (${member.email})',
+          subtitle: member.role,
+          leading: _memberInitial(member.name, member.email, member.photo),
         ),
     ];
+  }
+
+  Widget _memberInitial(String name, String email, String? photo) {
+    final source = name.trim().isNotEmpty ? name.trim() : email.trim();
+    final letter = source.isEmpty ? '?' : source[0].toUpperCase();
+    final picture = photo?.trim() ?? '';
+    if (picture.isNotEmpty) {
+      return CircleAvatar(
+        radius: 20,
+        backgroundColor: const Color(0xFFF4F0FC),
+        backgroundImage: NetworkImage(picture),
+      );
+    }
+    return CircleAvatar(
+      radius: 20,
+      backgroundColor: const Color(0xFFF4F0FC),
+      child: Text(
+        letter,
+        style: const TextStyle(
+          color: casebookPurple,
+          fontWeight: FontWeight.w700,
+          fontSize: 16,
+        ),
+      ),
+    );
   }
 
   Widget _detailCard({
     required String title,
     String? subtitle,
     String? extra,
+    Widget? leading,
     VoidCallback? onTap,
   }) {
     return Padding(
@@ -1421,18 +1460,29 @@ class _OfficesScreenState extends State<_OfficesScreen> {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: casebookLine),
             ),
-            child: Column(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                if (subtitle != null && subtitle.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(subtitle, style: const TextStyle(color: casebookMuted)),
+                if (leading != null) ...[
+                  leading,
+                  const SizedBox(width: 12),
                 ],
-                if (extra != null && extra.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(extra),
-                ],
+                Expanded(
+      child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+                      Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      if (subtitle != null && subtitle.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(subtitle, style: const TextStyle(color: casebookMuted)),
+                      ],
+                      if (extra != null && extra.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(extra),
+                      ],
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -1460,9 +1510,18 @@ class _OfficesScreenState extends State<_OfficesScreen> {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: casebookLine),
             ),
-            child: Row(
-              children: [
-                Icon(icon, size: 20, color: casebookPurple),
+              child: Row(
+                children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF4F0FC),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 20, color: casebookPurple),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -1471,9 +1530,9 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                   ),
                 ),
                 const Icon(Icons.chevron_right, color: casebookMuted),
-              ],
+                ],
+              ),
             ),
-          ),
         ),
       ),
     );
@@ -1592,16 +1651,16 @@ class _OfficesScreenState extends State<_OfficesScreen> {
             if (_atList)
               Align(
                 alignment: Alignment.centerRight,
-                child: Padding(
+            child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                   child: FilledButton.icon(
                     onPressed: busy ? null : _showCreate,
                     icon: const Icon(Icons.add, size: 18),
                     label: const Text('Create office'),
                   ),
-                ),
-              ),
-            Expanded(
+            ),
+          ),
+          Expanded(
               child: formOpen || office == null
                   ? ListView(
                       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -1730,18 +1789,18 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = active ? Colors.white : casebookMuted;
-    return InkWell(
+                return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
-      child: Container(
+                  child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
+                    decoration: BoxDecoration(
           color: active ? casebookMenu : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
+                    ),
+                    child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: [
+                      children: [
             Icon(icon, size: 20, color: color),
             const SizedBox(height: 4),
             Text(
@@ -1797,8 +1856,8 @@ class _TemplatesScreen extends StatelessWidget {
                   onPressed: () =>
                       onRun(openTemplateForm(context, state).then((_) {})),
                 ),
-                Row(
-                  children: [
+                        Row(
+                          children: [
                     const Icon(
                       Icons.folder,
                       size: 20,
@@ -1836,7 +1895,7 @@ class _TemplatesScreen extends StatelessWidget {
                     WhiteCard(
                       child: Row(
                         children: [
-                          Expanded(
+                            Expanded(
                             child: Text(
                               template.title,
                               style: const TextStyle(
@@ -2217,10 +2276,10 @@ class _CalendarScreenState extends State<_CalendarScreen> {
                                         fontWeight: FontWeight.w700,
                                         color: casebookText,
                                       ),
-                                    ),
-                                    if (item.partiesLabel.isNotEmpty)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 4),
+                        ),
+                        if (item.partiesLabel.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
                                         child: Text(
                                           item.partiesLabel,
                                           style: const TextStyle(
@@ -2228,9 +2287,9 @@ class _CalendarScreenState extends State<_CalendarScreen> {
                                             fontSize: 12,
                                           ),
                                         ),
-                                      ),
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 4),
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
                                       child: Text(
                                         item.court,
                                         style: const TextStyle(
@@ -2249,7 +2308,7 @@ class _CalendarScreenState extends State<_CalendarScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   for (final person in item.assignedPeople)
-                                    Padding(
+                          Padding(
                                       padding: const EdgeInsets.only(bottom: 4),
                                       child: Text(
                                         person.email,
@@ -2279,12 +2338,12 @@ class _CalendarScreenState extends State<_CalendarScreen> {
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                                    ),
-                                ],
-                              ),
+                          ),
+                      ],
+                    ),
                             ],
                           ],
-                        ),
+                  ),
                       ),
                 ],
               ],
@@ -2325,7 +2384,7 @@ class _DayCell extends StatelessWidget {
           : const Color(0xFFF7F5FB),
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        onTap: onTap,
+      onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

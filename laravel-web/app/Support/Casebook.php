@@ -236,8 +236,24 @@ class Casebook
     public static function tamilNaduRule(): \Closure
     {
         return function (string $attribute, mixed $value, \Closure $fail): void {
-            if (request()->input('court_type') === 'high' && filled($value) && ! self::isTamilNadu(is_string($value) ? $value : null)) {
-                $fail('High court is available for Tamil Nadu only.');
+            // High court accepts every state; districts are limited in the form.
+        };
+    }
+
+    public static function districtRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            $type = request()->input('court_type');
+            if ($type === 'supreme') {
+                return;
+            }
+            if ($type === 'district' && ! filled($value)) {
+                $fail('The district field is required.');
+
+                return;
+            }
+            if ($type === 'high' && self::isTamilNadu(is_string(request()->input('state')) ? request()->input('state') : null) && ! filled($value)) {
+                $fail('The district field is required.');
             }
         };
     }
@@ -305,11 +321,13 @@ class Casebook
         }
 
         if ($courtType === 'high') {
+            $isTamilNadu = self::isTamilNadu($state);
+
             return [
-                'state' => self::TAMIL_NADU,
-                'district' => $district,
+                'state' => $state,
+                'district' => $isTamilNadu ? $district : null,
                 'area' => null,
-                'court' => $court !== '' ? $court : self::TAMIL_NADU_HIGH_COURT,
+                'court' => $court !== '' ? $court : ($isTamilNadu ? self::TAMIL_NADU_HIGH_COURT : ''),
             ];
         }
 

@@ -20,6 +20,8 @@ class CasebookData
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
+            'photo' => User::photoUrl($user->photo),
+            'mobile' => $user->mobile,
             'email_verified_at' => $user->email_verified_at?->toIso8601String(),
             'plan_name' => $user->plan?->name ?? $user->plan_name,
             'usage' => Usage::summary($user),

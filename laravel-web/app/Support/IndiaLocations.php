@@ -13,7 +13,7 @@ class IndiaLocations
      * States, their districts, and the courts that belong to each district.
      * High courts are listed with every district in that state.
      *
-     * @return list<array{name: string, districts: list<array{name: string, courts: list<string>, areas: list<array{name: string, courts: list<string>}>}>}>
+     * @return list<array{name: string, districts: list<array{name: string, court_type: ?string, courts: list<string>, areas: list<array{name: string, courts: list<string>}>}>}>
      */
     public static function tree(): array
     {
@@ -37,6 +37,7 @@ class IndiaLocations
                     'districts' => $state->districts->map(function (District $district) use ($highCourts) {
                         return [
                             'name' => $district->name,
+                            'court_type' => $district->court_type,
                             'courts' => $highCourts
                                 ->merge($district->courts->whereNull('area_id')->pluck('name'))
                                 ->unique()

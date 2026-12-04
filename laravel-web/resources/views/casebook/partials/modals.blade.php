@@ -110,14 +110,25 @@
                 <input type="hidden" name="district" :value="courtType === 'supreme' ? '' : district">
                 <input type="hidden" name="area" :value="courtType === 'supreme' || courtType === 'high' ? '' : area">
                 <input type="hidden" name="court" :value="courtValue()">
+                @if (\App\Enums\CaseMode::current() === \App\Enums\CaseMode::Office)
+                    <div>
+                        <label for="new-case-office" class="block text-xs font-semibold text-gray-500 mb-1">Office</label>
+                        <select id="new-case-office" name="office_id" class="{{ $inputClass }}">
+                            <option value="">Select office</option>
+                            @foreach (\App\Models\Office::forUser(auth()->user()) as $office)
+                                <option value="{{ $office->id }}" @selected((string) old('office_id') === (string) $office->id)>{{ $office->name }}@if (filled($office->city)) ({{ $office->city }})@endif</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
                 <div>
-                    <label for="new-case-court-type" class="block text-xs font-semibold text-gray-500 mb-1">Court type <span class="text-red-500">*</span></label>
-                    <select id="new-case-court-type" name="court_type" x-model="courtType" @change="applyCourtType()" class="{{ $inputClass }}">
-                        <option value="">Select court type</option>
-                        @foreach (\App\Support\Casebook::COURT_TYPES as $value => $label)
-                            <option value="{{ $value }}">{{ $label }}</option>
-                        @endforeach
-                    </select>
+                    <p class="block text-xs font-semibold text-gray-500 mb-2">Court type <span class="text-red-500">*</span></p>
+                    <input type="hidden" id="new-case-court-type" name="court_type" x-model="courtType">
+                    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.75rem">
+                        <template x-for="item in [{value:'high', label:'High court'}, {value:'district', label:'District'}, {value:'supreme', label:'Supreme court'}]" :key="item.value">
+                            <button type="button" @click="courtType = item.value; applyCourtType()" class="rounded-xl border px-2 py-3 text-sm font-semibold" :style="courtType === item.value ? 'border-color:#6523ee;background:#F4F0FC;color:#6523ee' : 'border-color:#E5E7EB;background:#fff;color:#111827'" x-text="item.label"></button>
+                        </template>
+                    </div>
                 </div>
                 <div>
                     <label for="new-case-type" class="block text-xs font-semibold text-gray-500 mb-1">Case type</label>
@@ -130,25 +141,12 @@
                     <label for="new-case-type-other" class="block text-xs font-semibold text-gray-500 mb-1">Other case type</label>
                     <input id="new-case-type-other" type="text" name="case_type_other" x-model="caseTypeOther" placeholder="Enter the case type" class="{{ $inputClass }}">
                 </div>
-                <div>
-                    <label for="new-case-office" class="block text-xs font-semibold text-gray-500 mb-1">Office</label>
-                    <select id="new-case-office" name="office_id" class="{{ $inputClass }}">
-                        <option value="">Select office</option>
-                        @foreach (\App\Models\Office::forUser(auth()->user()) as $office)
-                            <option value="{{ $office->id }}" @selected((string) old('office_id') === (string) $office->id)>{{ $office->name }}@if (filled($office->city)) ({{ $office->city }})@endif</option>
-                        @endforeach
-                    </select>
-                </div>
                 <div x-show="courtType === 'supreme'" x-cloak>
                     <label for="new-case-supreme-court" class="block text-xs font-semibold text-gray-500 mb-1">Court <span class="text-red-500">*</span></label>
                     <input id="new-case-supreme-court" type="text" x-model="supremeCourt" class="{{ $inputClass }}">
                 </div>
                 <div x-show="courtType !== 'supreme'" class="space-y-5">
-                <div x-show="courtType === 'high'" x-cloak>
-                    <label for="new-case-high-state" class="block text-xs font-semibold text-gray-500 mb-1">State</label>
-                    <input id="new-case-high-state" type="text" value="Tamil Nadu" readonly class="{{ $inputClass }}">
-                </div>
-                <div x-show="courtType !== 'high'" class="relative" @click.outside.capture="stateMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) stateMenu = false">
+                <div class="relative" @click.outside.capture="stateMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) stateMenu = false">
                     <label for="new-case-state" class="block text-xs font-semibold text-gray-500 mb-1">State</label>
                     <input id="new-case-state" type="text" x-model="stateQuery" @focus="stateMenu = true; districtMenu = false; areaMenu = false; courtMenu = false" @input="stateMenu = true; if (stateQuery !== state) { state = ''; selectState(); districtQuery = ''; areaQuery = ''; courtQuery = ''; }" placeholder="Search state" autocomplete="off" class="{{ $inputClass }}">
                     <div x-show="stateMenu" x-cloak class="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
@@ -158,7 +156,16 @@
                         <p x-show="filteredStates().length === 0" class="px-3 py-2 text-sm text-gray-500">No matches</p>
                     </div>
                 </div>
-                <div x-show="courtType !== 'high' || isTamilNadu(state)" class="relative" @click.outside.capture="districtMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) districtMenu = false">
+                <div x-show="courtType === 'high' && isTamilNadu(state)" x-cloak>
+                    <label for="new-case-high-district" class="block text-xs font-semibold text-gray-500 mb-1">District</label>
+                    <select id="new-case-high-district" x-model="district" class="{{ $inputClass }}">
+                        <option value="">Select district</option>
+                        <template x-for="item in highDistricts()" :key="item.name">
+                            <option :value="item.name" x-text="item.name"></option>
+                        </template>
+                    </select>
+                </div>
+                <div x-show="courtType !== 'high'" class="relative" @click.outside.capture="districtMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) districtMenu = false">
                     <label for="new-case-district" class="block text-xs font-semibold text-gray-500 mb-1">District</label>
                     <input id="new-case-district" type="text" x-model="districtQuery" @focus="if (state !== '') { districtMenu = true; stateMenu = false; areaMenu = false; courtMenu = false }" @input="districtMenu = true; if (districtQuery !== district) { district = ''; selectDistrict(); areaQuery = ''; courtQuery = ''; }" :disabled="state === ''" placeholder="Search district" autocomplete="off" class="{{ $inputClass }} disabled:opacity-50">
                     <div x-show="districtMenu && state !== ''" x-cloak class="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">

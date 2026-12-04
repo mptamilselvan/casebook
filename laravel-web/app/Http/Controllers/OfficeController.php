@@ -105,7 +105,7 @@ class OfficeController extends Controller
 
         return view('casebook.offices.requests', [
             'office' => $office,
-            'requests' => array_values($office->join_requests ?? []),
+            'requests' => $this->joinRequestRows($office),
         ]);
     }
 
@@ -209,6 +209,8 @@ class OfficeController extends Controller
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
+                'photo' => User::photoUrl($user->photo),
+                'mobile' => $user->mobile,
                 'role' => $user->roleName(),
             ])->values(),
             'cases' => $cases->map(fn (CourtCase $case) => [
@@ -222,8 +224,42 @@ class OfficeController extends Controller
                 'case_unique_id' => $case->case_unique_id,
             ])->values(),
             'roles' => $this->assignedRoles($office, $people),
-            'join_requests' => array_values($office->join_requests ?? []),
+            'join_requests' => $this->joinRequestRows($office),
         ];
+    }
+
+    /**
+     * @return list<array{email: string, name: string, photo: ?string}>
+     */
+    private function joinRequestRows(Office $office): array
+    {
+        $emails = array_values(array_filter(array_map(
+            fn ($email) => strtolower(trim((string) $email)),
+            $office->join_requests ?? [],
+        )));
+
+        if ($emails === []) {
+            return [];
+        }
+
+        $people = User::query()
+            ->where(function ($query) use ($emails) {
+                foreach ($emails as $email) {
+                    $query->orWhereRaw('lower(email) = ?', [$email]);
+                }
+            })
+            ->get()
+            ->keyBy(fn (User $user) => strtolower($user->email));
+
+        return array_map(function (string $email) use ($people) {
+            $user = $people->get($email);
+
+            return [
+                'email' => $user?->email ?? $email,
+                'name' => trim((string) ($user?->name ?? '')),
+                'photo' => User::photoUrl($user?->photo),
+            ];
+        }, $emails);
     }
 
     /**
