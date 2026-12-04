@@ -98,6 +98,18 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<T> runBusy<T>(Future<T> Function() action) async {
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      return await action();
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> load({int? caseId, bool keepSelection = true}) async {
     final id = caseId ?? (keepSelection ? workspace?.active?.id : null);
     final query = StringBuffer(

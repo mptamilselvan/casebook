@@ -55,7 +55,7 @@ class _CasebookPageState extends State<CasebookPage> {
 
   Future<void> _run(Future<void> action) async {
     try {
-      await action;
+      await widget.state.runBusy(() => action);
     } on Exception catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -159,9 +159,11 @@ class _CasebookPageState extends State<CasebookPage> {
       ),
       body: SafeArea(
         bottom: false,
-        child: workspace == null
-          ? const Center(child: CircularProgressIndicator())
-            : switch (screen) {
+        child: Stack(
+          children: [
+            workspace == null
+                ? const CasebookLoadingView()
+                : switch (screen) {
                 _Screen.list => _CaseListScreen(
                   state: state,
                   search: search,
@@ -207,6 +209,13 @@ class _CasebookPageState extends State<CasebookPage> {
                   },
                 ),
               },
+            if (state.busy && workspace != null)
+              const ColoredBox(
+                color: Color(0x8FFFFFFF),
+                child: CasebookLoadingView(),
+              ),
+          ],
+        ),
       ),
     ),
     );
@@ -1251,7 +1260,16 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                             });
                           }
                         },
-                  child: const Text('Join'),
+                  child: localBusy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: casebookPurple,
+                          ),
+                        )
+                      : const Text('Join'),
                 ),
               ],
             );
@@ -1337,7 +1355,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
   Widget _detailBody() {
     final loaded = detail;
     if (detailLoading && loaded == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const CasebookLoadingView();
     }
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -1688,9 +1706,13 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                                 child: const Text('Cancel'),
                               ),
                               const SizedBox(width: 8),
-                              TextButton(
-                                onPressed: busy ? null : _save,
-                                child: const Text('Save'),
+                              Expanded(
+                                child: CasebookSubmitButton(
+                                  label: 'Save',
+                                  busy: busy,
+                                  onPressed: _save,
+                                  expanded: false,
+                                ),
                               ),
                             ],
                           ),
@@ -1708,7 +1730,9 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                       ],
                     )
                   : panel == null
-                      ? _officeBody(office)
+                      ? (detailLoading && detail == null
+                          ? const CasebookLoadingView()
+                          : _officeBody(office))
                       : _detailBody(),
             ),
           ],
@@ -2077,7 +2101,16 @@ class _CalendarScreenState extends State<_CalendarScreen> {
                               });
                             }
                           },
-                    child: const Text('Add'),
+                    child: busy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: casebookPurple,
+                            ),
+                          )
+                        : const Text('Add'),
                   ),
                 ],
               );

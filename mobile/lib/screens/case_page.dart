@@ -76,7 +76,10 @@ class _CasePageState extends State<CasePage> {
                     TextField(
                       controller: email,
                       keyboardType: TextInputType.emailAddress,
-                      decoration: casebookField(item.caseUniqueId ?? ''),
+                      decoration: casebookField(
+                        'Email',
+                        hint: 'name@example.com',
+                      ),
                     ),
                     if (error.isNotEmpty) ...[
                       const SizedBox(height: 10),
@@ -124,7 +127,16 @@ class _CasePageState extends State<CasePage> {
                               });
                             }
                           },
-                    child: const Text('Send'),
+                    child: busy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: casebookPurple,
+                            ),
+                          )
+                        : const Text('Send'),
                   ),
                 ],
               );
@@ -903,7 +915,16 @@ class _SettingsState extends State<_Settings> {
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: const StadiumBorder(),
                         ),
-                        child: const Text('Delete case'),
+                        child: busy
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Delete case'),
                       ),
                     ),
                   ],

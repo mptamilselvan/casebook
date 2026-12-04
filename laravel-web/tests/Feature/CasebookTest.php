@@ -92,10 +92,8 @@ class CasebookTest extends TestCase
         $this->assertSame($type->id, $case->case_type_id);
         $this->assertSame('high', $case->court_type);
         $this->assertSame('9876543210', $case->client_phone);
-        $this->assertStringStartsWith('O.S. 10 2026-', (string) $case->case_unique_id);
-        $this->assertStringNotContainsString('/', (string) $case->case_unique_id);
-        $this->assertStringNotContainsString('\\', (string) $case->case_unique_id);
-        $this->assertStringNotContainsString('&', (string) $case->case_unique_id);
+        $this->assertMatchesRegularExpression('/^OS102026[A-Z0-9]{6}$/', (string) $case->case_unique_id);
+        $this->assertDoesNotMatchRegularExpression('/[^A-Za-z0-9]/', (string) $case->case_unique_id);
         $this->assertSame(62, CaseType::query()->count());
         $this->assertDatabaseCount('case_parties', 2);
         $this->assertSame(['Ramesh Kumar'], $case->fresh()->counsel);
@@ -259,12 +257,10 @@ class CasebookTest extends TestCase
             'parties_label' => 'A vs. B',
         ]);
 
-        $this->assertStringStartsWith('O.S. 12 2026-', (string) $case->case_unique_id);
+        $this->assertMatchesRegularExpression('/^OS122026[A-Z0-9]{6}$/', (string) $case->case_unique_id);
         $marked = Casebook::caseUniqueId('A & B / 12\\3', '2026');
-        $this->assertStringStartsWith('A B 123 2026-', $marked);
-        $this->assertStringNotContainsString('/', $marked);
-        $this->assertStringNotContainsString('\\', $marked);
-        $this->assertStringNotContainsString('&', $marked);
+        $this->assertMatchesRegularExpression('/^AB1232026[A-Z0-9]{6}$/', $marked);
+        $this->assertDoesNotMatchRegularExpression('/[^A-Za-z0-9]/', $marked);
 
         $this->post(route('cases.share', $case), [
             'email' => 'TestUser@Example.com',
@@ -276,7 +272,7 @@ class CasebookTest extends TestCase
 
         $case->refresh();
         $this->assertSame([
-            ['email' => 'testuser@example.com', 'approved' => false],
+            ['email' => 'testuser@example.com', 'approved' => true],
         ], $case->allowed_users);
         Mail::assertSent(ShareCase::class, function (ShareCase $mail) use ($case) {
             return $mail->hasTo('testuser@example.com')
@@ -287,14 +283,17 @@ class CasebookTest extends TestCase
             'email' => 'testuser@example.com',
         ])->assertRedirect();
         $this->assertCount(1, $case->fresh()->allowed_users);
+        $this->assertSame([
+            ['email' => 'testuser@example.com', 'approved' => true],
+        ], $case->fresh()->allowed_users);
 
         Sanctum::actingAs($this->user);
         $this->postJson('/api/cases/'.$case->id.'/share', [
             'email' => 'other@example.com',
         ])->assertOk();
         $this->assertSame([
-            ['email' => 'testuser@example.com', 'approved' => false],
-            ['email' => 'other@example.com', 'approved' => false],
+            ['email' => 'testuser@example.com', 'approved' => true],
+            ['email' => 'other@example.com', 'approved' => true],
         ], $case->fresh()->allowed_users);
 
         $page = $this->get(route('cases.index', ['filter' => 'All']))

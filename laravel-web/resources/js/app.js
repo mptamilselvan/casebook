@@ -409,3 +409,89 @@ window.casebookPage = function (config) {
 
 window.Alpine = Alpine;
 Alpine.start();
+
+window.casebookShowLoading = function () {
+    document.getElementById('casebook-loading')?.classList.add('is-on');
+};
+
+window.casebookHideLoading = function () {
+    document.getElementById('casebook-loading')?.classList.remove('is-on');
+};
+
+window.casebookMarkButton = function (button) {
+    if (!button || button.classList.contains('is-loading')) {
+        return;
+    }
+
+    button.classList.add('is-loading');
+    if ('disabled' in button) {
+        button.disabled = true;
+    }
+
+    if (!button.querySelector('.casebook-btn-label')) {
+        const label = document.createElement('span');
+        label.className = 'casebook-btn-label';
+        while (button.firstChild) {
+            label.appendChild(button.firstChild);
+        }
+        button.appendChild(label);
+    }
+
+    if (!button.querySelector('.casebook-btn-spin')) {
+        const spin = document.createElement('span');
+        spin.className = 'casebook-spinner casebook-btn-spin';
+        button.appendChild(spin);
+    }
+};
+
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) {
+        return;
+    }
+    if (form.dataset.casebookLoading === '1') {
+        event.preventDefault();
+        return;
+    }
+
+    const submitter = event.submitter instanceof HTMLElement
+        ? event.submitter
+        : form.querySelector('button[type="submit"], input[type="submit"]');
+
+    queueMicrotask(() => {
+        if (event.defaultPrevented) {
+            return;
+        }
+
+        form.dataset.casebookLoading = '1';
+        window.casebookMarkButton(submitter);
+        window.casebookShowLoading();
+    });
+}, true);
+
+document.addEventListener('click', (event) => {
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+    }
+    if (link.target === '_blank' || link.hasAttribute('download')) {
+        return;
+    }
+
+    const href = link.getAttribute('href') || '';
+    if (href === '' || href.startsWith('#') || href.startsWith('javascript:')) {
+        return;
+    }
+
+    try {
+        const url = new URL(link.href, window.location.origin);
+        if (url.origin !== window.location.origin) {
+            return;
+        }
+    } catch (error) {
+        return;
+    }
+
+    window.casebookMarkButton(link);
+    window.casebookShowLoading();
+}, true);

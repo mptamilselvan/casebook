@@ -32,20 +32,14 @@ class Casebook
 
     public static function caseUniqueId(?string $number, ?string $year): string
     {
-        $base = trim((string) $number);
-        $year = trim((string) $year);
-        if ($year !== '') {
-            $base = trim($base.' '.$year);
-        }
-        $base = str_replace(['\\', '/', '&'], '', $base);
-        $base = trim(preg_replace('/\s+/', ' ', $base) ?? '');
-        if (mb_strlen($base) > 140) {
-            $base = mb_substr($base, 0, 140);
+        $base = preg_replace('/[^A-Za-z0-9]/', '', trim((string) $number).trim((string) $year)) ?? '';
+        if (strlen($base) > 140) {
+            $base = substr($base, 0, 140);
         }
 
         do {
             $suffix = strtoupper(Str::random(6));
-            $id = $base !== '' ? $base.'-'.$suffix : 'CASE-'.$suffix;
+            $id = $base !== '' ? $base.$suffix : 'CASE'.$suffix;
         } while (CourtCase::withoutGlobalScopes()->where('case_unique_id', $id)->exists());
 
         return $id;

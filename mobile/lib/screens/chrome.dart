@@ -591,6 +591,103 @@ class PriorityLabel extends StatelessWidget {
   }
 }
 
+class CasebookSpinner extends StatelessWidget {
+  const CasebookSpinner({super.key, this.size = 28});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CircularProgressIndicator(
+        strokeWidth: size >= 28 ? 3 : 2.2,
+        color: casebookPurple,
+        backgroundColor: const Color(0xFFEDE7FF),
+      ),
+    );
+  }
+}
+
+class CasebookLoadingView extends StatelessWidget {
+  const CasebookLoadingView({super.key, this.message = 'Loading'});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: casebookLine),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: const CasebookSpinner(size: 32),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            message,
+            style: const TextStyle(
+              color: casebookMuted,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class CasebookSubmitButton extends StatelessWidget {
+  const CasebookSubmitButton({
+    super.key,
+    required this.label,
+    required this.busy,
+    required this.onPressed,
+    this.expanded = true,
+  });
+
+  final String label;
+  final bool busy;
+  final VoidCallback? onPressed;
+  final bool expanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = FilledButton(
+      onPressed: busy ? null : onPressed,
+      child: busy
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.2,
+                color: Colors.white,
+              ),
+            )
+          : Text(label),
+    );
+    if (!expanded) {
+      return child;
+    }
+    return SizedBox(width: double.infinity, child: child);
+  }
+}
+
 class PurpleButton extends StatelessWidget {
   const PurpleButton({
     super.key,

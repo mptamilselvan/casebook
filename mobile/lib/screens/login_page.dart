@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../app_state.dart';
 import '../theme.dart';
+import 'chrome.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({
@@ -151,9 +152,10 @@ class _LoginPageState extends State<LoginPage> {
                       onSubmitted: (_) => submit(),
                     ),
                     const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: busy ? null : submit,
-                      child: Text(busy ? 'Please wait' : 'Continue'),
+                    CasebookSubmitButton(
+                      label: 'Continue',
+                      busy: busy,
+                      onPressed: submit,
                     ),
                     if (pending != null) ...[
                       const SizedBox(height: 20),

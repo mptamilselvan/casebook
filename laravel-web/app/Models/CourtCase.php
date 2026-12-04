@@ -183,19 +183,18 @@ class CourtCase extends Model
         $email = Str::lower(trim($email));
         $rows = collect($this->allowed_users ?? [])
             ->filter(fn ($row) => is_array($row) && filled($row['email'] ?? null))
-            ->reject(fn ($row) => Str::lower((string) $row['email']) === $email)
             ->map(fn ($row) => [
                 'email' => Str::lower((string) $row['email']),
                 'approved' => (bool) ($row['approved'] ?? false),
             ])
-            ->values()
-            ->all();
-        $rows[] = [
+            ->keyBy('email');
+
+        $rows[$email] = [
             'email' => $email,
-            'approved' => false,
+            'approved' => true,
         ];
 
-        $this->allowed_users = $rows;
+        $this->allowed_users = $rows->values()->all();
         $this->save();
     }
 

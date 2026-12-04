@@ -85,3 +85,90 @@ a.bg-blue-600\/10:hover {
 .bg-blue-600\/20 {
     background-color: rgba(101, 35, 238, 0.12);
 }
+
+@keyframes casebook-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.casebook-spinner {
+    width: 1.15rem;
+    height: 1.15rem;
+    border: 2px solid rgba(101, 35, 238, 0.2);
+    border-top-color: #6523ee;
+    border-radius: 999px;
+    animation: casebook-spin 0.7s linear infinite;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.casebook-spinner-lg {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-width: 3px;
+}
+
+.casebook-loading-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(2px);
+}
+
+.casebook-loading-overlay.is-on {
+    display: flex;
+}
+
+.casebook-loading-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1.35rem 1.6rem;
+    border-radius: 1rem;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 12px 32px rgba(17, 24, 39, 0.08);
+}
+
+.casebook-loading-card span {
+    color: #6b7280;
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+button.is-loading,
+a.is-loading {
+    position: relative;
+    pointer-events: none;
+    opacity: 0.88;
+}
+
+button.is-loading .casebook-btn-label,
+a.is-loading .casebook-btn-label {
+    opacity: 0;
+}
+
+button.is-loading .casebook-btn-spin,
+a.is-loading .casebook-btn-spin {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    margin-left: -0.575rem;
+    margin-top: -0.575rem;
+    display: inline-block;
+}
+
+button.bg-blue-600.is-loading .casebook-btn-spin,
+button.bg-emerald-600.is-loading .casebook-btn-spin,
+button.bg-red-600.is-loading .casebook-btn-spin,
+button.bg-gray-900.is-loading .casebook-btn-spin,
+a.bg-blue-600.is-loading .casebook-btn-spin {
+    border-color: rgba(255, 255, 255, 0.35);
+    border-top-color: #fff;
+}

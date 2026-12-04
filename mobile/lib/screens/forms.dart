@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
+import 'chrome.dart';
 
 const supremeCourtName = 'Supreme Court of India';
 
@@ -512,7 +513,9 @@ class _NewCasePageState extends State<NewCasePage> {
             ],
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: () {
+              onPressed: busy
+                  ? null
+                  : () {
                 final supreme = courtType == 'supreme';
                 final high = courtType == 'high';
                 if (courtType == null ||
@@ -725,11 +728,10 @@ class _NewCasePageState extends State<NewCasePage> {
                 ],
               ),
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: busy ? null : create,
-              child: Text(
-                widget.caseFile == null ? 'Create Case' : 'Save Changes',
-              ),
+            CasebookSubmitButton(
+              label: widget.caseFile == null ? 'Create Case' : 'Save Changes',
+              busy: busy,
+              onPressed: create,
             ),
           ],
         ],
@@ -1597,9 +1599,10 @@ Widget formSheet({
           ),
           ...children,
           const SizedBox(height: 20),
-          FilledButton(
-            onPressed: busy ? null : onSave,
-            child: const Text('Save'),
+          CasebookSubmitButton(
+            label: 'Save',
+            busy: busy,
+            onPressed: onSave,
           ),
         ],
       ),
