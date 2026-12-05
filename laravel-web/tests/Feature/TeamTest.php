@@ -332,6 +332,7 @@ class TeamTest extends TestCase
         $this->actingAs($junior)->post(route('cases.store'), [])->assertForbidden();
         $this->actingAs($junior)->delete(route('cases.destroy', $shared))->assertForbidden();
         $this->actingAs($junior)->post(route('cases.pin', $shared))->assertForbidden();
+        $this->actingAs($junior)->post(route('cases.star', $shared))->assertForbidden();
         $this->actingAs($junior)->post(route('cases.hearing', $shared), [])->assertForbidden();
         $this->actingAs($junior)->post(route('events.store', $shared), [])->assertForbidden();
         $this->actingAs($junior)->post(route('documents.store', $shared), [])->assertForbidden();
@@ -351,6 +352,7 @@ class TeamTest extends TestCase
         $this->actingAs($junior, 'sanctum')->postJson('/api/cases', [])->assertForbidden();
         $this->actingAs($junior, 'sanctum')->deleteJson('/api/cases/'.$shared->id)->assertForbidden();
         $this->actingAs($junior, 'sanctum')->postJson('/api/cases/'.$shared->id.'/pin', [])->assertForbidden();
+        $this->actingAs($junior, 'sanctum')->postJson('/api/cases/'.$shared->id.'/star', [])->assertForbidden();
         $this->actingAs($junior, 'sanctum')->postJson('/api/cases/'.$shared->id.'/events', [])->assertForbidden();
         $this->actingAs($junior, 'sanctum')->postJson('/api/cases/'.$shared->id.'/documents', [])->assertForbidden();
 

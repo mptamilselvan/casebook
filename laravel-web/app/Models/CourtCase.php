@@ -42,6 +42,7 @@ class CourtCase extends Model
         'judge',
         'stage',
         'is_pinned',
+        'star',
         'tasks',
         'party1_role',
         'party2_role',
@@ -55,6 +56,7 @@ class CourtCase extends Model
         return [
             'next_hearing' => 'date',
             'is_pinned' => 'boolean',
+            'star' => 'boolean',
             'counsel' => 'array',
             'allowed_users' => 'array',
         ];

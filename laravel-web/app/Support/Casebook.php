@@ -149,18 +149,51 @@ class Casebook
         $today = today();
 
         return match ($filter) {
-            'Today' => $query->whereDate('next_hearing', $today),
-            'Tomorrow' => $query->whereDate('next_hearing', $today->copy()->addDay()),
-            'Upcoming' => $query->whereDate('next_hearing', '>', $today)->orderBy('next_hearing'),
-            'Starred' => $query->where('is_pinned', true)->orderByDesc('updated_at'),
-            'Unscheduled' => $query->where(function ($query) use ($today) {
-                $query->whereNull('next_hearing')->orWhereDate('next_hearing', '<', $today);
-            })->orderBy('next_hearing'),
-            'District court' => $query->where('court_type', 'district')->orderByDesc('updated_at'),
-            'High court' => $query->where('court_type', 'high')->orderByDesc('updated_at'),
-            'Supreme court' => $query->where('court_type', 'supreme')->orderByDesc('updated_at'),
-            default => $query->orderByDesc('is_pinned')->orderByDesc('updated_at'),
+            'Today' => self::orderByNextHearing(
+                $query->whereDate('next_hearing', $today)
+            ),
+            'Tomorrow' => self::orderByNextHearing(
+                $query->whereDate('next_hearing', $today->copy()->addDay())
+            ),
+            'Upcoming' => self::orderByNextHearing(
+                $query->whereDate('next_hearing', '>', $today)
+            ),
+            'Starred' => self::orderByNextHearing(
+                $query->where('star', true)
+            ),
+            'Unscheduled' => self::orderByNextHearing(
+                $query->where(function ($query) use ($today) {
+                    $query->whereNull('next_hearing')->orWhereDate('next_hearing', '<', $today);
+                })
+            ),
+            'District court' => self::orderByNextHearing(
+                $query->where('court_type', 'district')
+            ),
+            'High court' => self::orderByNextHearing(
+                $query->where('court_type', 'high')
+            ),
+            'Supreme court' => self::orderByNextHearing(
+                $query->where('court_type', 'supreme')
+            ),
+            default => self::orderByNextHearing($query),
         };
+    }
+
+    /**
+     * Pinned first, then today → tomorrow → later; past/null hearings last.
+     */
+    public static function orderByNextHearing($query)
+    {
+        $today = today()->toDateString();
+
+        return $query
+            ->orderByDesc('is_pinned')
+            ->orderByRaw(
+                'case when next_hearing is null or next_hearing < ? then 1 else 0 end',
+                [$today]
+            )
+            ->orderBy('next_hearing')
+            ->orderByDesc('id');
     }
 
     /**
@@ -176,7 +209,7 @@ class Casebook
             'Today' => CourtCase::query()->whereDate('next_hearing', $today)->count(),
             'Tomorrow' => CourtCase::query()->whereDate('next_hearing', $tomorrow)->count(),
             'Upcoming' => CourtCase::query()->whereDate('next_hearing', '>', $today)->count(),
-            'Starred' => CourtCase::query()->where('is_pinned', true)->count(),
+            'Starred' => CourtCase::query()->where('star', true)->count(),
             'Unscheduled' => CourtCase::query()->where(function ($query) use ($today) {
                 $query->whereNull('next_hearing')->orWhereDate('next_hearing', '<', $today);
             })->count(),

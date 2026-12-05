@@ -8,24 +8,44 @@
             </div>
             <div class="flex items-center gap-4">
                 @include('casebook.partials.notifications')
-                @if ($can['STAR_CASE']['edit'] || $can['PIN_CASE']['edit'])
-                <form method="POST" action="{{ route('cases.pin', $active) }}">
+                @if ($can['STAR_CASE']['edit'])
+                <form method="POST" action="{{ route('cases.star', $active) }}">
                     @csrf
                     @include('casebook.partials.return-fields')
-                    <button type="submit" class="p-1.5 rounded-md border {{ $active->is_pinned ? 'border-yellow-500/50 bg-yellow-500/10' : 'border-gray-200 dark:border-[#262833] hover:bg-gray-100 dark:hover:bg-[#20222B]' }}">
-                        <x-icon name="star" class="w-5 h-5 {{ $active->is_pinned ? 'text-yellow-500 fill-current' : 'text-gray-500 dark:text-gray-400' }}" />
+                    <button type="submit" class="p-1.5 rounded-md border {{ $active->star ? 'border-yellow-500/50 bg-yellow-500/10' : 'border-gray-200 dark:border-[#262833] hover:bg-gray-100 dark:hover:bg-[#20222B]' }}">
+                        <x-icon name="star" class="w-5 h-5 {{ $active->star ? 'text-yellow-500 fill-current' : 'text-gray-500 dark:text-gray-400' }}" />
                     </button>
                 </form>
                 @endif
-                    @if ($can['CASE']['edit'])
+                    @if ($can['CASE']['edit'] || $can['STAR_CASE']['edit'] || $can['PIN_CASE']['edit'])
                     <div class="relative">
                     <button type="button" @click.stop="centerMenuOpen = !centerMenuOpen; topMenuOpen = false; sidebarMenu = null; notificationsOpen = false; deleteCaseOpen = false" class="p-1.5 rounded-md border border-gray-200 dark:border-[#262833] hover:bg-gray-100 dark:hover:bg-[#20222B]">
                         <x-icon name="ellipsis" class="w-4 h-4 text-gray-500 dark:text-gray-400" />
                     </button>
                     <div x-show="centerMenuOpen" x-cloak @click.stop class="absolute right-0 top-10 w-44 {{ $menuClass }}">
+                        @if ($can['STAR_CASE']['edit'])
+                        <form method="POST" action="{{ route('cases.star', $active) }}">
+                            @csrf
+                            @include('casebook.partials.return-fields')
+                            <button type="submit" class="{{ $menuItemClass }} text-sm">
+                                <x-icon name="star" class="w-4 h-4 {{ $active->star ? 'text-yellow-500 fill-current' : '' }}" /> {{ $active->star ? 'Unstar case' : 'Star case' }}
+                            </button>
+                        </form>
+                        @endif
+                        @if ($can['PIN_CASE']['edit'])
+                        <form method="POST" action="{{ route('cases.pin', $active) }}">
+                            @csrf
+                            @include('casebook.partials.return-fields')
+                            <button type="submit" class="{{ $menuItemClass }} text-sm">
+                                <x-icon name="pin" class="w-4 h-4 {{ $active->is_pinned ? 'text-yellow-500' : '' }}" /> {{ $active->is_pinned ? 'Unpin case' : 'Pin case' }}
+                            </button>
+                        </form>
+                        @endif
+                        @if ($can['CASE']['edit'])
                         <button type="button" @click="openEdit(@js(['id' => $active->id, 'title' => $active->title, 'court' => $active->court, 'mode' => $active->mode]))" class="{{ $menuItemClass }} text-sm">
                             <x-icon name="square-pen" class="w-4 h-4" /> Edit Case Info
                         </button>
+                        @endif
                     </div>
                 </div>
                     @endif
@@ -89,7 +109,7 @@
                             <span class="rounded-full px-3 py-1 text-xs font-bold uppercase" style="background: {{ $statusBg }}; color: {{ $statusFg }}">{{ \App\Support\Casebook::STATUSES[$caseStatus] }}</span>
                             @endif
                         </div>
-                        @if ($can['CASE']['edit'] || $can['STAR_CASE']['edit'] || $can['PIN_CASE']['edit'] || ($active->is_pinned && ($can['STAR_CASE']['view'] || $can['PIN_CASE']['view'])))
+                        @if ($can['CASE']['edit'] || $can['STAR_CASE']['edit'] || $can['PIN_CASE']['edit'] || (($active->star || $active->is_pinned) && ($can['STAR_CASE']['view'] || $can['PIN_CASE']['view'])))
                         <div class="mt-4 flex flex-wrap items-center gap-2">
                             @if ($can['CASE']['edit'])
                             <div>
@@ -144,15 +164,15 @@
                                 </div>
                             </div>
                             @endif
-                            @if ($can['STAR_CASE']['edit'] || $can['PIN_CASE']['edit'])
-                            <form method="POST" action="{{ route('cases.pin', $active) }}" class="inline-flex">
+                            @if ($can['STAR_CASE']['edit'])
+                            <form method="POST" action="{{ route('cases.star', $active) }}" class="inline-flex">
                                 @csrf
                                 @include('casebook.partials.return-fields')
-                                <button type="submit" title="{{ $active->is_pinned ? 'Starred' : 'Star case' }}" aria-label="{{ $active->is_pinned ? 'Starred' : 'Star case' }}" class="inline-flex h-10 w-10 items-center justify-center rounded-full {{ $active->is_pinned ? 'bg-yellow-100 text-yellow-600' : 'bg-amber-50 text-amber-500 hover:bg-amber-100' }}">
-                                    <x-icon name="star" class="w-5 h-5 {{ $active->is_pinned ? 'fill-current' : '' }}" />
+                                <button type="submit" title="{{ $active->star ? 'Starred' : 'Star case' }}" aria-label="{{ $active->star ? 'Starred' : 'Star case' }}" class="inline-flex h-10 w-10 items-center justify-center rounded-full {{ $active->star ? 'bg-yellow-100 text-yellow-600' : 'bg-amber-50 text-amber-500 hover:bg-amber-100' }}">
+                                    <x-icon name="star" class="w-5 h-5 {{ $active->star ? 'fill-current' : '' }}" />
                                 </button>
                             </form>
-                            @elseif ($active->is_pinned && ($can['STAR_CASE']['view'] || $can['PIN_CASE']['view']))
+                            @elseif ($active->star && $can['STAR_CASE']['view'])
                             <span title="Starred" aria-label="Starred" class="inline-flex h-10 w-10 items-center justify-center rounded-full bg-yellow-100 text-yellow-600">
                                 <x-icon name="star" class="w-5 h-5 fill-current" />
                             </span>
@@ -504,8 +524,11 @@
                         <x-icon name="briefcase" class="w-5 h-5 text-blue-500 shrink-0" />
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-2">
+                                @if ($case->star)
+                                    <x-icon name="star" class="w-4 h-4 text-yellow-500 fill-current shrink-0" />
+                                @endif
                                 @if ($case->is_pinned)
-                                    <x-icon name="star" class="w-5 h-5 text-yellow-500 fill-current shrink-0" />
+                                    <x-icon name="pin" class="w-4 h-4 text-yellow-500 shrink-0" />
                                 @endif
                                 <span class="font-bold truncate">{{ $case->title }}</span>
                             </div>
@@ -526,19 +549,28 @@
                                 <button type="button" @click.stop="sidebarMenu = sidebarMenu === {{ $case->id }} ? null : {{ $case->id }}; topMenuOpen = false; centerMenuOpen = false; eventMenu = null; notificationsOpen = false" class="p-1 rounded hover:bg-gray-100 dark:hover:bg-[#20222B]">
                                     <x-icon name="ellipsis-vertical" class="w-4 h-4 text-gray-500 dark:text-gray-400" />
                                 </button>
-                                <div x-show="sidebarMenu === {{ $case->id }}" x-cloak @click.stop class="absolute right-0 top-8 w-36 {{ $menuClass }}">
-                                    @if ($can['STAR_CASE']['edit'] || $can['PIN_CASE']['edit'])
+                                <div x-show="sidebarMenu === {{ $case->id }}" x-cloak @click.stop class="absolute right-0 top-8 w-44 {{ $menuClass }}">
+                                    @if ($can['STAR_CASE']['edit'])
+                                    <form method="POST" action="{{ route('cases.star', $case) }}">
+                                        @csrf
+                                        @include('casebook.partials.return-fields')
+                                        <button type="submit" class="{{ $menuItemClass }} text-xs whitespace-nowrap">
+                                            <x-icon name="star" class="w-3 h-3 shrink-0 {{ $case->star ? 'text-yellow-500 fill-current' : '' }}" /> {{ $case->star ? 'Unstar case' : 'Star case' }}
+                                        </button>
+                                    </form>
+                                    @endif
+                                    @if ($can['PIN_CASE']['edit'])
                                     <form method="POST" action="{{ route('cases.pin', $case) }}">
                                         @csrf
                                         @include('casebook.partials.return-fields')
-                                        <button type="submit" class="{{ $menuItemClass }} text-xs">
-                                            <x-icon name="pin" class="w-3 h-3" /> {{ $case->is_pinned ? 'Unstar Case' : 'Star Case' }}
+                                        <button type="submit" class="{{ $menuItemClass }} text-xs whitespace-nowrap">
+                                            <x-icon name="pin" class="w-3 h-3 shrink-0 {{ $case->is_pinned ? 'text-yellow-500' : '' }}" /> {{ $case->is_pinned ? 'Unpin case' : 'Pin case' }}
                                         </button>
                                     </form>
                                     @endif
                                     @if ($can['CASE']['edit'])
-                                    <button type="button" @click="openEdit(@js(['id' => $case->id, 'title' => $case->title, 'court' => $case->court, 'mode' => $case->mode]))" class="{{ $menuItemClass }} text-xs">
-                                        <x-icon name="square-pen" class="w-3 h-3" /> Edit Case Info
+                                    <button type="button" @click="openEdit(@js(['id' => $case->id, 'title' => $case->title, 'court' => $case->court, 'mode' => $case->mode]))" class="{{ $menuItemClass }} text-xs whitespace-nowrap">
+                                        <x-icon name="square-pen" class="w-3 h-3 shrink-0" /> Edit Case Info
                                     </button>
                                     @endif
                                 </div>

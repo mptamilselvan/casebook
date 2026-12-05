@@ -32,18 +32,64 @@ class AppState extends ChangeNotifier {
   List<CaseSummary> get visibleCases {
     final query = search.trim().toLowerCase();
     final currentMode = mode == 'office' ? 'office' : 'personal';
-    final cases = (workspace?.cases ?? const <CaseSummary>[])
+    var cases = (workspace?.cases ?? const <CaseSummary>[])
         .where((item) => item.mode == currentMode)
         .toList();
-    if (query.isEmpty) {
-      return cases;
+    if (query.isNotEmpty) {
+      cases = cases.where((item) => item.haystack.contains(query)).toList();
     }
-    return cases.where((item) => item.haystack.contains(query)).toList();
+    cases.sort(_compareByNextHearing);
+    return cases;
   }
 
   List<CaseSummary> get visibleCalendarCases {
     final currentMode = mode == 'office' ? 'office' : 'personal';
-    return calendarCases.where((item) => item.mode == currentMode).toList();
+    final cases = calendarCases
+        .where((item) => item.mode == currentMode)
+        .toList()
+      ..sort(_compareByNextHearing);
+    return cases;
+  }
+
+  static int _compareByNextHearing(CaseSummary a, CaseSummary b) {
+    if (a.isPinned != b.isPinned) {
+      return a.isPinned ? -1 : 1;
+    }
+
+    final today = DateTime.now();
+    final todayKey = DateTime(today.year, today.month, today.day);
+
+    int rank(String? value) {
+      final parsed = DateTime.tryParse(value ?? '');
+      if (parsed == null) {
+        return 2;
+      }
+      final day = DateTime(parsed.year, parsed.month, parsed.day);
+      if (day.isBefore(todayKey)) {
+        return 1;
+      }
+      return 0;
+    }
+
+    final rankCompare = rank(a.nextHearing).compareTo(rank(b.nextHearing));
+    if (rankCompare != 0) {
+      return rankCompare;
+    }
+
+    final aDate = DateTime.tryParse(a.nextHearing ?? '');
+    final bDate = DateTime.tryParse(b.nextHearing ?? '');
+    if (aDate != null && bDate != null) {
+      final byDate = aDate.compareTo(bDate);
+      if (byDate != 0) {
+        return byDate;
+      }
+    } else if (aDate != null) {
+      return -1;
+    } else if (bDate != null) {
+      return 1;
+    }
+
+    return b.id.compareTo(a.id);
   }
 
   Future<bool> restore() async {
@@ -237,7 +283,12 @@ class AppState extends ChangeNotifier {
 
   Future<void> togglePin(int id) async {
     await api.postJson('cases/$id/pin', {});
-    await load(caseId: id);
+    await load();
+  }
+
+  Future<void> toggleStar(int id) async {
+    await api.postJson('cases/$id/star', {});
+    await load();
   }
 
   Future<void> updatePriority(int id, String priority) async {

@@ -4,21 +4,23 @@
 @include('casebook.partials.frame-open')
 <div class="bg-white text-gray-800">
     <div class="p-6 max-w-6xl">
-        <x-back-link :href="route('offices.index')" label="Offices" />
-        <div class="flex items-start justify-between gap-3 mt-2">
-            <div class="min-w-0">
-                <h1 class="text-2xl font-bold">{{ $office->name }}</h1>
-                @if (filled($office->office_unique_id))
-                    <p class="mt-2 text-sm font-semibold text-gray-500 break-all">{{ $office->office_unique_id }}</p>
-                @endif
-                @if (filled($office->city) || filled($office->address))
-                    <p class="mt-1 text-sm text-gray-500">{{ collect([$office->city, $office->address])->filter()->implode(', ') }}</p>
-                @endif
-            </div>
-            <div class="flex items-center gap-2">
+        <x-back-link :href="route('offices.index')" label="Back" />
+        <div class="mt-3 flex items-center justify-between gap-3">
+            <h1 class="min-w-0 text-2xl font-bold truncate">{{ $office->name }}</h1>
+            <div class="flex shrink-0 items-center gap-2">
+                <a href="{{ route('offices.index') }}" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90" style="background:#0F766E">
+                    <x-icon name="arrow-left" class="w-4 h-4" />
+                    Leave office
+                </a>
                 <a href="{{ route('offices.edit', $office) }}" class="text-sm font-semibold px-3 py-1.5 rounded-md hover:bg-gray-100" style="color:#0F766E">Edit</a>
             </div>
         </div>
+        @if (filled($office->office_unique_id))
+            <p class="mt-2 text-sm font-semibold text-gray-500 break-all">{{ $office->office_unique_id }}</p>
+        @endif
+        @if (filled($office->city) || filled($office->address))
+            <p class="mt-1 text-sm text-gray-500">{{ collect([$office->city, $office->address])->filter()->implode(', ') }}</p>
+        @endif
 
         @if (session('status'))
             <p class="mt-6 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm px-4 py-3">{{ session('status') }}</p>

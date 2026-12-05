@@ -44,6 +44,7 @@ Route::middleware(['auth:sanctum', EnsureEmailIsVerified::class, EnsureUserIsEna
     Route::put('/cases/{case}', [CaseController::class, 'update']);
     Route::delete('/cases/{case}', [CaseController::class, 'destroy']);
     Route::post('/cases/{case}/pin', [CaseController::class, 'togglePin']);
+    Route::post('/cases/{case}/star', [CaseController::class, 'toggleStar']);
     Route::put('/cases/{case}/hearing', [CaseController::class, 'updateHearing']);
     Route::put('/cases/{case}/priority', [CaseController::class, 'updatePriority']);
     Route::put('/cases/{case}/status', [CaseController::class, 'updateStatus']);

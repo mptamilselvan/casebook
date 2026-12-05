@@ -122,6 +122,7 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, EnsureUserIsEnabled::cl
     Route::put('/cases/{case}', [CaseController::class, 'update'])->name('cases.update');
     Route::delete('/cases/{case}', [CaseController::class, 'destroy'])->name('cases.destroy');
     Route::post('/cases/{case}/pin', [CaseController::class, 'togglePin'])->name('cases.pin');
+    Route::post('/cases/{case}/star', [CaseController::class, 'toggleStar'])->name('cases.star');
     Route::post('/cases/{case}/hearing', [CaseController::class, 'updateHearing'])->name('cases.hearing');
     Route::post('/cases/{case}/priority', [CaseController::class, 'updatePriority'])->name('cases.priority');
     Route::post('/cases/{case}/status', [CaseController::class, 'updateStatus'])->name('cases.status');

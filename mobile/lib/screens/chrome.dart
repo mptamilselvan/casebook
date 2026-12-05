@@ -55,6 +55,8 @@ class CasebookTopBar extends StatelessWidget {
     this.subtitle,
     this.menuIcon = Icons.menu,
     this.menuLabel,
+    this.menuColor,
+    this.menuButtonStyle = false,
     this.actions = const [],
   });
 
@@ -62,6 +64,8 @@ class CasebookTopBar extends StatelessWidget {
   final VoidCallback onMenu;
   final IconData menuIcon;
   final String? menuLabel;
+  final Color? menuColor;
+  final bool menuButtonStyle;
   final List<Widget> actions;
   final VoidCallback? onAvatar;
   final String avatarLetter;
@@ -146,30 +150,65 @@ class CasebookTopBar extends StatelessWidget {
           children: [
             Row(
               children: [
-                TextButton(
-                  onPressed: onMenu,
-                  style: TextButton.styleFrom(
-                    foregroundColor: casebookBlue,
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(menuIcon, size: 22, color: casebookBlue),
-                      const SizedBox(width: 2),
-                      Text(
-                        menuLabel!,
-                        style: const TextStyle(
-                          color: casebookBlue,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
+                if (menuButtonStyle)
+                  Material(
+                    color: menuColor ?? casebookBlue,
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      onTap: onMenu,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(menuIcon, size: 18, color: Colors.white),
+                            const SizedBox(width: 4),
+                            Text(
+                              menuLabel!,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
+                  )
+                else
+                  TextButton(
+                    onPressed: onMenu,
+                    style: TextButton.styleFrom(
+                      foregroundColor: menuColor ?? casebookBlue,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          menuIcon,
+                          size: 22,
+                          color: menuColor ?? casebookBlue,
+                        ),
+                        const SizedBox(width: 2),
+                        Text(
+                          menuLabel!,
+                          style: TextStyle(
+                            color: menuColor ?? casebookBlue,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
                 if (searching && searchController != null)
                   Expanded(child: _searchField())
                 else

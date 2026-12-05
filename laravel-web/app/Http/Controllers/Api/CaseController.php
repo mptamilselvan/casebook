@@ -157,6 +157,7 @@ class CaseController extends Controller
             'judge' => 'Unassigned',
             'stage' => 'Drafting Phase',
             'is_pinned' => false,
+            'star' => false,
             'tasks' => '',
             'party1_role' => $data['party1_role'],
             'party2_role' => $data['party2_role'],
@@ -290,14 +291,20 @@ class CaseController extends Controller
 
     public function togglePin(Request $request, CourtCase $case): JsonResponse
     {
-        RoleAccess::authorizeAny($request->user(), [
-            ['STAR_CASE', 'edit'],
-            ['PIN_CASE', 'edit'],
-        ]);
+        RoleAccess::authorize($request->user(), 'PIN_CASE', 'edit');
 
         $case->update(['is_pinned' => ! $case->is_pinned]);
 
-        return response()->json(CasebookData::caseDetail($case));
+        return response()->json(CasebookData::caseDetail($case->fresh()));
+    }
+
+    public function toggleStar(Request $request, CourtCase $case): JsonResponse
+    {
+        RoleAccess::authorize($request->user(), 'STAR_CASE', 'edit');
+
+        $case->update(['star' => ! $case->star]);
+
+        return response()->json(CasebookData::caseDetail($case->fresh()));
     }
 
     public function updatePriority(Request $request, CourtCase $case): JsonResponse

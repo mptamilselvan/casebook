@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
@@ -29,6 +30,8 @@ class CasebookPage extends StatefulWidget {
 class _CasebookPageState extends State<CasebookPage> {
   final search = TextEditingController();
   final scaffoldKey = GlobalKey<ScaffoldState>();
+  final officesKey = GlobalKey<_OfficesScreenState>();
+  final casePageKey = GlobalKey<CasePageState>();
   _Screen screen = _Screen.list;
 
   @override
@@ -79,6 +82,37 @@ class _CasebookPageState extends State<CasebookPage> {
 
   void _openOffices() => setState(() => screen = _Screen.offices);
 
+  void _goToCasesList() => setState(() => screen = _Screen.list);
+
+  void _onSystemBack() {
+    if (scaffoldKey.currentState?.isDrawerOpen ?? false) {
+      _closeMenu();
+      return;
+    }
+
+    switch (screen) {
+      case _Screen.caseView:
+        if (casePageKey.currentState?.handleSystemBack() ?? false) {
+          return;
+        }
+        _leaveCase();
+        return;
+      case _Screen.templates:
+      case _Screen.calendar:
+        _goToCasesList();
+        return;
+      case _Screen.offices:
+        if (officesKey.currentState?.handleSystemBack() ?? false) {
+          return;
+        }
+        _goToCasesList();
+        return;
+      case _Screen.list:
+        SystemNavigator.pop();
+        return;
+    }
+  }
+
   Future<void> _openCreatedCase() async {
     final created = await openNewCase(context, widget.state);
     if (!mounted || created == null) {
@@ -93,12 +127,12 @@ class _CasebookPageState extends State<CasebookPage> {
     final workspace = state.workspace;
 
     return PopScope(
-      canPop: screen != _Screen.caseView,
+      canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop || screen != _Screen.caseView) {
+        if (didPop) {
           return;
         }
-        _leaveCase();
+        _onSystemBack();
       },
       child: Scaffold(
       key: scaffoldKey,
@@ -175,13 +209,14 @@ class _CasebookPageState extends State<CasebookPage> {
                   onAccount: _account,
                   onFilter: (filter) => _run(state.setFilter(filter)),
                   onPage: (page) => _run(state.setPage(page)),
+                  onChanged: _rebuild,
                   onOpenCase: (item) {
                     setState(() => screen = _Screen.caseView);
                     _run(state.load(caseId: item.id));
                   },
                 ),
                 _Screen.caseView => CasePage(
-                  key: ValueKey(workspace.active?.id ?? 0),
+                  key: casePageKey,
                   state: state,
                   onChanged: _rebuild,
                   onMenu: _openMenu,
@@ -195,6 +230,7 @@ class _CasebookPageState extends State<CasebookPage> {
                   onRun: _run,
                 ),
                 _Screen.offices => _OfficesScreen(
+                  key: officesKey,
                   state: state,
                   onMenu: _openMenu,
                   onAccount: _account,
@@ -378,6 +414,7 @@ class _CaseListScreen extends StatelessWidget {
     required this.onFilter,
     required this.onPage,
     required this.onOpenCase,
+    required this.onChanged,
   });
 
   final AppState state;
@@ -387,6 +424,7 @@ class _CaseListScreen extends StatelessWidget {
   final ValueChanged<String> onFilter;
   final ValueChanged<int> onPage;
   final ValueChanged<CaseSummary> onOpenCase;
+  final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -460,6 +498,18 @@ class _CaseListScreen extends StatelessWidget {
                             item: item,
                             selected: false,
                             onTap: () => onOpenCase(item),
+                            onStar: state.allows('STAR_CASE', 'edit')
+                                ? () async {
+                                    await state.toggleStar(item.id);
+                                    onChanged();
+                                  }
+                                : null,
+                            onPin: state.allows('PIN_CASE', 'edit')
+                                ? () async {
+                                    await state.togglePin(item.id);
+                                    onChanged();
+                                  }
+                                : null,
                           ),
                       ],
                     ),
@@ -931,11 +981,15 @@ class _CaseTile extends StatelessWidget {
     required this.item,
     required this.selected,
     required this.onTap,
+    this.onStar,
+    this.onPin,
   });
 
   final CaseSummary item;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback? onStar;
+  final VoidCallback? onPin;
 
   @override
   Widget build(BuildContext context) {
@@ -966,10 +1020,18 @@ class _CaseTile extends StatelessWidget {
                     children: [
                       Row(
                         children: [
+                          if (item.star) ...[
+                            const Icon(
+                              Icons.star,
+                              size: 18,
+                              color: Color(0xFFEAB308),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
                           if (item.isPinned) ...[
                             const Icon(
-                              Icons.star_rounded,
-                              size: 20,
+                              Icons.push_pin,
+                              size: 18,
                               color: Color(0xFFEAB308),
                             ),
                             const SizedBox(width: 6),
@@ -1012,6 +1074,56 @@ class _CaseTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 _HearingBadge(nextHearing: item.nextHearing),
+                if (onStar != null || onPin != null)
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, color: casebookMuted),
+                    color: Colors.white,
+                    onSelected: (value) {
+                      if (value == 'star') {
+                        onStar?.call();
+                      } else if (value == 'pin') {
+                        onPin?.call();
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      if (onStar != null)
+                        PopupMenuItem(
+                          value: 'star',
+                          child: Row(
+                            children: [
+                              Icon(
+                                item.star ? Icons.star : Icons.star_border,
+                                size: 18,
+                                color: item.star
+                                    ? const Color(0xFFEAB308)
+                                    : casebookMuted,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(item.star ? 'Unstar case' : 'Star case'),
+                            ],
+                          ),
+                        ),
+                      if (onPin != null)
+                        PopupMenuItem(
+                          value: 'pin',
+                          child: Row(
+                            children: [
+                              Icon(
+                                item.isPinned
+                                    ? Icons.push_pin
+                                    : Icons.push_pin_outlined,
+                                size: 18,
+                                color: item.isPinned
+                                    ? const Color(0xFFEAB308)
+                                    : casebookMuted,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(item.isPinned ? 'Unpin case' : 'Pin case'),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -1142,6 +1254,7 @@ class _ListChip extends StatelessWidget {
 
 class _OfficesScreen extends StatefulWidget {
   const _OfficesScreen({
+    super.key,
     required this.state,
     required this.onMenu,
     required this.onAccount,
@@ -1246,6 +1359,15 @@ class _OfficesScreenState extends State<_OfficesScreen> {
         setState(() => detailLoading = false);
       }
     }
+  }
+
+  /// Returns true when an inner offices screen was closed.
+  bool handleSystemBack() {
+    if (_atList) {
+      return false;
+    }
+    _back();
+    return true;
   }
 
   void _back() {
@@ -1777,15 +1899,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
     final formOpen = creating || editing;
     final onOffice = office != null && !formOpen && panel == null;
 
-    return PopScope(
-      canPop: _atList,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop || _atList) {
-          return;
-        }
-        _back();
-      },
-      child: ColoredBox(
+    return ColoredBox(
         color: Colors.white,
         child: Column(
           children: [
@@ -1793,13 +1907,45 @@ class _OfficesScreenState extends State<_OfficesScreen> {
               title: _screenTitle(office, formOpen),
               onMenu: _atList ? widget.onMenu : _back,
               menuIcon: _atList ? Icons.menu : Icons.arrow_back,
+              menuLabel: onOffice ? 'Back' : null,
+              menuColor: onOffice ? casebookBlue : null,
+              menuButtonStyle: false,
               onAvatar: widget.onAccount,
               avatarLetter: avatarLetter(widget.state),
               notifications: widget.state.workspace?.notifications ?? const [],
               onApproveShare: widget.state.approveShare,
               onApproveOfficeJoin: widget.state.approveOfficeJoin,
               actions: [
-                if (onOffice)
+                if (onOffice) ...[
+                  Material(
+                    color: const Color(0xFF0F766E),
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      onTap: _back,
+                      borderRadius: BorderRadius.circular(10),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.arrow_back, size: 18, color: Colors.white),
+                            SizedBox(width: 4),
+                            Text(
+                              'Leave office',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                   PopupMenuButton<String>(
                     icon: const Icon(Icons.more_vert, color: casebookText),
                     onSelected: (value) {
@@ -1811,6 +1957,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                       PopupMenuItem(value: 'edit', child: Text('Edit office')),
                     ],
                   ),
+                ],
               ],
             ),
             if (_atList)
@@ -1896,7 +2043,6 @@ class _OfficesScreenState extends State<_OfficesScreen> {
             ),
           ],
         ),
-      ),
     );
   }
 }

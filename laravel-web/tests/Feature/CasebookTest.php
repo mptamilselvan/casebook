@@ -637,11 +637,22 @@ class CasebookTest extends TestCase
             'user_id' => $this->user->id,
             'title' => 'Starred hearing',
             'court' => 'Madras High Court',
-            'is_pinned' => true,
+            'star' => true,
             'next_hearing' => today()->subDays(3)->toDateString(),
         ]);
 
-        $this->post(route('cases.pin', $past), ['case' => $past->id])->assertRedirect();
+        $this->post(route('cases.pin', $past), ['filter' => 'All'])->assertRedirect(route('cases.index', [
+            'filter' => 'All',
+            'tab' => 'Timeline',
+        ]));
+        $this->assertTrue($past->fresh()->is_pinned);
+        $this->assertFalse($past->fresh()->star);
+
+        $this->post(route('cases.star', $past), ['filter' => 'All'])->assertRedirect(route('cases.index', [
+            'filter' => 'All',
+            'tab' => 'Timeline',
+        ]));
+        $this->assertTrue($past->fresh()->star);
         $this->assertTrue($past->fresh()->is_pinned);
 
         $this->get(route('cases.index', ['filter' => 'Starred', 'case' => $future->id]))
@@ -685,7 +696,8 @@ class CasebookTest extends TestCase
             ->assertDontSee('Future hearing')
             ->assertDontSee('Tomorrow hearing');
 
-        $this->assertTrue($starred->fresh()->is_pinned);
+        $this->assertTrue($starred->fresh()->star);
+        $this->assertFalse($starred->fresh()->is_pinned);
     }
 
     public function test_personal_and_office_modes_keep_their_own_cases(): void
@@ -910,6 +922,8 @@ class CasebookTest extends TestCase
         $this->get(route('offices.show', $office))
             ->assertOk()
             ->assertDontSee('Join office')
+            ->assertSee('Back')
+            ->assertSee('Leave office')
             ->assertSee($office->office_unique_id)
             ->assertSee('Total cases')
             ->assertSee('Total members')
@@ -1191,8 +1205,8 @@ class CasebookTest extends TestCase
             ->withSession(['case_mode' => CaseMode::Personal->value])
             ->get(route('cases.index', ['filter' => 'All']))
             ->assertOk()
-            ->assertSee('Link vs. Owner')
-            ->assertDontSee('Skip vs. Owner');
+            ->assertSee('CSV Linked Case')
+            ->assertDontSee('Unrelated Case');
 
         $this->get(route('offices.cases', $ownerOffice))
             ->assertOk()

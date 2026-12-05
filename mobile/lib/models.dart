@@ -64,6 +64,7 @@ class CaseSummary {
     required this.partiesLabel,
     required this.court,
     required this.isPinned,
+    this.star = false,
     this.nextHearing,
     this.state,
     this.district,
@@ -91,6 +92,7 @@ class CaseSummary {
   final String partiesLabel;
   final String court;
   final bool isPinned;
+  final bool star;
   final String? nextHearing;
   final String? state;
   final String? district;
@@ -148,6 +150,7 @@ class CaseSummary {
       isPinned: json['is_pinned'] == true ||
           json['is_pinned'] == 1 ||
           json['is_pinned'] == '1',
+      star: json['star'] == true || json['star'] == 1 || json['star'] == '1',
       nextHearing: json['next_hearing'] as String?,
       state: json['state'] as String?,
       district: json['district'] as String?,
@@ -277,6 +280,7 @@ class CaseDetail extends CaseSummary {
     required super.partiesLabel,
     required super.court,
     required super.isPinned,
+    super.star,
     super.nextHearing,
     super.state,
     super.district,
@@ -323,6 +327,7 @@ class CaseDetail extends CaseSummary {
       partiesLabel: summary.partiesLabel,
       court: summary.court,
       isPinned: summary.isPinned,
+      star: summary.star,
       nextHearing: summary.nextHearing,
       state: summary.state,
       district: summary.district,

@@ -61,6 +61,7 @@ class CasebookData
             'judge' => $case->judge,
             'stage' => $case->stage,
             'is_pinned' => (bool) $case->is_pinned,
+            'star' => (bool) $case->star,
             'party1_role' => $case->party1_role,
             'party2_role' => $case->party2_role,
             'mode' => $case->mode ?: 'personal',

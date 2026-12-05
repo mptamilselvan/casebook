@@ -25,10 +25,10 @@ class CasePage extends StatefulWidget {
   final VoidCallback? onBack;
 
   @override
-  State<CasePage> createState() => _CasePageState();
+  State<CasePage> createState() => CasePageState();
 }
 
-class _CasePageState extends State<CasePage> {
+class CasePageState extends State<CasePage> {
   final page = PageController();
   final searchBox = TextEditingController();
   int tab = 0;
@@ -36,6 +36,19 @@ class _CasePageState extends State<CasePage> {
   String query = '';
 
   CaseDetail? get active => widget.state.workspace?.active;
+
+  /// Returns true when an inner case view state was closed (e.g. search).
+  bool handleSystemBack() {
+    if (!searching) {
+      return false;
+    }
+    setState(() {
+      searching = false;
+      query = '';
+      searchBox.clear();
+    });
+    return true;
+  }
 
   List<String> get visibleTabs {
     bool allow(String group, String action) =>
@@ -379,9 +392,10 @@ class _CasePageState extends State<CasePage> {
                       widget.onChanged();
                     }
                   : null,
-              onToggleStar:
-                  widget.state.allows('STAR_CASE', 'edit') ||
-                      widget.state.allows('PIN_CASE', 'edit')
+              onToggleStar: widget.state.allows('STAR_CASE', 'edit')
+                  ? () => _run(widget.state.toggleStar(item.id))
+                  : null,
+              onTogglePin: widget.state.allows('PIN_CASE', 'edit')
                   ? () => _run(widget.state.togglePin(item.id))
                   : null,
               onShare: widget.state.allows('CASE', 'edit')
@@ -412,6 +426,7 @@ class _CaseHeader extends StatelessWidget {
     required this.onStatus,
     required this.onEdit,
     required this.onToggleStar,
+    required this.onTogglePin,
     required this.onShare,
   });
 
@@ -420,6 +435,7 @@ class _CaseHeader extends StatelessWidget {
   final ValueChanged<String>? onStatus;
   final VoidCallback? onEdit;
   final VoidCallback? onToggleStar;
+  final VoidCallback? onTogglePin;
   final VoidCallback? onShare;
 
   @override
@@ -621,7 +637,9 @@ class _CaseHeader extends StatelessWidget {
                           ),
                           child: const Text('Set Hearing date'),
                         ),
-                      if (onEdit != null)
+                      if (onEdit != null ||
+                          onToggleStar != null ||
+                          onTogglePin != null)
                         PopupMenuButton<String>(
                           color: Colors.white,
                           icon: const Icon(
@@ -630,14 +648,57 @@ class _CaseHeader extends StatelessWidget {
                           ),
                           onSelected: (value) {
                             if (value == 'edit') {
-                              onEdit!();
+                              onEdit?.call();
+                            } else if (value == 'star') {
+                              onToggleStar?.call();
+                            } else if (value == 'pin') {
+                              onTogglePin?.call();
                             }
                           },
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: Text('Edit Case'),
-                            ),
+                          itemBuilder: (_) => [
+                            if (onToggleStar != null)
+                              PopupMenuItem(
+                                value: 'star',
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      item.star
+                                          ? Icons.star
+                                          : Icons.star_border,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      item.star
+                                          ? 'Unstar case'
+                                          : 'Star case',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (onTogglePin != null)
+                              PopupMenuItem(
+                                value: 'pin',
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.push_pin_outlined,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      item.isPinned
+                                          ? 'Unpin case'
+                                          : 'Pin case',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (onEdit != null)
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Edit Case'),
+                              ),
                           ],
                         ),
                     ],
@@ -706,7 +767,7 @@ class _CaseHeader extends StatelessWidget {
               ],
             ),
           ),
-          if (onShare != null || onToggleStar != null || item.isPinned)
+          if (onShare != null || onToggleStar != null || item.star)
             Padding(
               padding: const EdgeInsets.only(top: 12, right: 12),
               child: Wrap(
@@ -714,9 +775,9 @@ class _CaseHeader extends StatelessWidget {
                 runSpacing: 10,
                 children: [
                   if (onShare != null) _ShareButton(onPressed: onShare!),
-                  if (onToggleStar != null || item.isPinned)
+                  if (onToggleStar != null || item.star)
                     _StarButton(
-                      starred: item.isPinned,
+                      starred: item.star,
                       onPressed: onToggleStar,
                     ),
                 ],
