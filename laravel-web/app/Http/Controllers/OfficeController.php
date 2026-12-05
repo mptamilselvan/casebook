@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Mail\InviteToOffice;
 use App\Models\CourtCase;
 use App\Models\Office;
+use App\Models\OfficeJoinInvite;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\CasebookData;
 use App\Support\TeamDirectory;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class OfficeController extends Controller
@@ -167,6 +170,107 @@ class OfficeController extends Controller
         }
 
         return redirect()->route('offices.show', $office)->with('status', 'Invitation sent.');
+    }
+
+    public function requestJoin(Request $request): JsonResponse|RedirectResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'email' => ['required', 'email', 'max:255'],
+            'office_unique_id' => ['required', 'string', 'max:32'],
+        ]);
+
+        if ($validator->fails()) {
+            if (! $request->expectsJson()) {
+                return redirect()->route('offices.index')
+                    ->withErrors($validator)
+                    ->withInput()
+                    ->with('join_office_open', true);
+            }
+
+            throw new ValidationException($validator);
+        }
+
+        $data = $validator->validated();
+        $email = Str::lower(trim($data['email']));
+        $user = $request->user();
+        if (Str::lower((string) $user->email) !== $email) {
+            $validator->errors()->add('email', 'Email must match your signed-in account.');
+            if (! $request->expectsJson()) {
+                return redirect()->route('offices.index')
+                    ->withErrors($validator)
+                    ->withInput()
+                    ->with('join_office_open', true);
+            }
+
+            throw new ValidationException($validator);
+        }
+
+        $office = Office::findByUniqueId($data['office_unique_id']);
+        if ($office === null) {
+            $validator->errors()->add('office_unique_id', 'Office unique id is not available.');
+            if (! $request->expectsJson()) {
+                return redirect()->route('offices.index')
+                    ->withErrors($validator)
+                    ->withInput()
+                    ->with('join_office_open', true);
+            }
+
+            throw new ValidationException($validator);
+        }
+
+        if ($office->belongsToAccount($user) || $office->hasMember($user)) {
+            $message = 'You already belong to this office.';
+            if ($request->expectsJson()) {
+                return response()->json(['status' => $message]);
+            }
+
+            return redirect()->route('offices.index')->with('status', $message);
+        }
+
+        $office->addMember((int) $user->id, false);
+        OfficeJoinInvite::notifyAdmins($office, $user);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'Join request sent.',
+                'notifications' => CasebookData::notifications(),
+            ]);
+        }
+
+        return redirect()->route('offices.index')->with('status', 'Join request sent.');
+    }
+
+    public function approveJoin(Request $request, Office $office, User $user): View|JsonResponse|RedirectResponse
+    {
+        $admin = $request->user();
+        $email = Str::lower(trim((string) $request->query('email', $admin->email)));
+        if ($request->isMethod('get') && ($email === '' || Str::lower((string) $admin->email) !== $email)) {
+            return view('casebook.offices.approve-join', [
+                'office' => $office,
+                'requester' => $user,
+                'email' => $email,
+            ]);
+        }
+
+        abort_unless($office->isAdmin($admin), 403);
+
+        $membership = $office->memberships()->firstWhere('user_id', (int) $user->id);
+        abort_unless($membership !== null, 404);
+
+        if (! ($membership['approved'] ?? false)) {
+            OfficeJoinInvite::approveFor($office, $user);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'approved',
+                'office_id' => $office->id,
+                'notifications' => CasebookData::notifications(),
+            ]);
+        }
+
+        return redirect()->route('offices.members', $office)
+            ->with('status', $user->name.' was approved for '.$office->name.'.');
     }
 
     public function accept(Request $request, Office $office): View|RedirectResponse

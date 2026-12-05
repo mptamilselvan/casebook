@@ -262,13 +262,49 @@ class AppState extends ChangeNotifier {
   Future<void> shareCase(
     int caseId,
     String email, {
+    String mode = 'personal',
     String officeUniqueId = '',
   }) async {
+    final shareMode = mode == 'office' ? 'office' : 'personal';
     await api.postJson('cases/$caseId/share', {
       'email': email,
-      'office_id': officeUniqueId.trim().isEmpty ? null : officeUniqueId.trim(),
+      'mode': shareMode,
+      'office_id': shareMode == 'office' && officeUniqueId.trim().isNotEmpty
+          ? officeUniqueId.trim()
+          : null,
     });
     await load(caseId: caseId);
+  }
+
+  Future<String> requestJoinOffice(String officeUniqueId) async {
+    final email = user?.email ?? '';
+    final result = await api.postJson('offices/join-request', {
+      'email': email,
+      'office_unique_id': officeUniqueId.trim(),
+    });
+    await load(caseId: workspace?.active?.id);
+    if (result is Map && result['status'] is String) {
+      return result['status'] as String;
+    }
+    return 'Join request sent.';
+  }
+
+  Future<void> approveOfficeJoin(int officeId, int requesterId) async {
+    final body = await api.postJson(
+      'offices/$officeId/approve-join/$requesterId',
+      {},
+    );
+    final current = workspace;
+    if (body is Map<String, dynamic> && current != null) {
+      final rows = (body['notifications'] as List? ?? [])
+          .whereType<Map>()
+          .map((item) => AppNotification.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+      workspace = current.withNotifications(rows);
+      notifyListeners();
+      return;
+    }
+    await load(caseId: workspace?.active?.id);
   }
 
   Future<void> approveShare(int caseId) async {

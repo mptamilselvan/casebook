@@ -58,13 +58,8 @@ class _CasePageState extends State<CasePage> {
 
   Future<void> _share(CaseDetail item) async {
     final email = TextEditingController();
-    final officeId = TextEditingController(
-      text: item.offices
-          .map((office) => office.officeUniqueId)
-          .whereType<String>()
-          .where((id) => id.isNotEmpty)
-          .join(','),
-    );
+    final officeId = TextEditingController();
+    var shareMode = 'personal';
     var error = '';
     var busy = false;
     try {
@@ -91,14 +86,44 @@ class _CasePageState extends State<CasePage> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      TextField(
-                        controller: officeId,
-                        keyboardType: TextInputType.text,
-                        decoration: casebookField(
-                          'Office unique id',
-                          hint: 'e.g. AB12CD34EF',
+                      InputDecorator(
+                        decoration: casebookField('Mode'),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: shareMode,
+                            isExpanded: true,
+                            items: const [
+                              DropdownMenuItem(
+                                value: 'personal',
+                                child: Text('Personal'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'office',
+                                child: Text('Office'),
+                              ),
+                            ],
+                            onChanged: busy
+                                ? null
+                                : (value) {
+                                    if (value == null) {
+                                      return;
+                                    }
+                                    setLocal(() => shareMode = value);
+                                  },
+                          ),
                         ),
                       ),
+                      if (shareMode == 'office') ...[
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: officeId,
+                          keyboardType: TextInputType.text,
+                          decoration: casebookField(
+                            'Office unique id',
+                            hint: 'e.g. AB12CD34EF',
+                          ),
+                        ),
+                      ],
                       if (error.isNotEmpty) ...[
                         const SizedBox(height: 10),
                         Text(
@@ -125,6 +150,13 @@ class _CasePageState extends State<CasePage> {
                               setLocal(() => error = 'Enter an email.');
                               return;
                             }
+                            if (shareMode == 'office' &&
+                                officeId.text.trim().isEmpty) {
+                              setLocal(
+                                () => error = 'Enter an office unique id.',
+                              );
+                              return;
+                            }
                             setLocal(() {
                               busy = true;
                               error = '';
@@ -133,7 +165,10 @@ class _CasePageState extends State<CasePage> {
                               await widget.state.shareCase(
                                 item.id,
                                 address,
-                                officeUniqueId: officeId.text.trim(),
+                                mode: shareMode,
+                                officeUniqueId: shareMode == 'office'
+                                    ? officeId.text.trim()
+                                    : '',
                               );
                               if (dialogContext.mounted) {
                                 Navigator.pop(dialogContext);
@@ -298,6 +333,7 @@ class _CasePageState extends State<CasePage> {
             avatarLetter: avatarLetter(widget.state),
             notifications: widget.state.workspace?.notifications ?? const [],
             onApproveShare: widget.state.approveShare,
+            onApproveOfficeJoin: widget.state.approveOfficeJoin,
             searching: searching,
             searchController: searchBox,
             searchHint: current.isEmpty ? 'Search' : 'Search in $current...',

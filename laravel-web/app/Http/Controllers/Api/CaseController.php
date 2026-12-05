@@ -360,10 +360,23 @@ class CaseController extends Controller
 
         $data = $request->validate([
             'email' => ['required', 'email', 'max:255'],
-            'office_id' => ['nullable'],
+            'mode' => ['required', Rule::in([CaseMode::Personal->value, CaseMode::Office->value])],
+            'office_id' => [
+                'nullable',
+                Rule::requiredIf(fn () => $request->input('mode') === CaseMode::Office->value),
+            ],
         ]);
 
-        $officeIds = Office::resolveShareOfficeIds($data['office_id'] ?? null);
+        $officeIds = [];
+        if ($data['mode'] === CaseMode::Office->value) {
+            $officeIds = Office::resolveShareOfficeIds($data['office_id'] ?? null);
+            if ($officeIds === []) {
+                throw ValidationException::withMessages([
+                    'office_id' => 'Enter a valid office unique id.',
+                ]);
+            }
+        }
+
         $email = strtolower($data['email']);
         $case->allowEmail($email);
         Mail::to($email)->send(new ShareCase($case, $email));

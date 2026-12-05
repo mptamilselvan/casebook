@@ -342,7 +342,13 @@ class CaseController extends Controller
 
         $validator = Validator::make($request->all(), [
             'email' => ['required', 'email', 'max:255'],
-            'office_id' => ['nullable', 'string', 'max:500'],
+            'mode' => ['required', Rule::in([CaseMode::Personal->value, CaseMode::Office->value])],
+            'office_id' => [
+                'nullable',
+                'string',
+                'max:500',
+                Rule::requiredIf(fn () => $request->input('mode') === CaseMode::Office->value),
+            ],
         ]);
 
         if ($validator->fails()) {
@@ -352,16 +358,25 @@ class CaseController extends Controller
                 ->with('share_case', true);
         }
 
-        try {
-            $officeIds = Office::resolveShareOfficeIds($request->input('office_id'));
-        } catch (ValidationException $exception) {
-            return $this->redirectToCase($request, $case)
-                ->withErrors($exception->errors())
-                ->withInput()
-                ->with('share_case', true);
+        $data = $validator->validated();
+        $officeIds = [];
+        if ($data['mode'] === CaseMode::Office->value) {
+            try {
+                $officeIds = Office::resolveShareOfficeIds($data['office_id'] ?? null);
+            } catch (ValidationException $exception) {
+                return $this->redirectToCase($request, $case)
+                    ->withErrors($exception->errors())
+                    ->withInput()
+                    ->with('share_case', true);
+            }
+            if ($officeIds === []) {
+                return $this->redirectToCase($request, $case)
+                    ->withErrors(['office_id' => 'Enter a valid office unique id.'])
+                    ->withInput()
+                    ->with('share_case', true);
+            }
         }
 
-        $data = $validator->validated();
         $email = strtolower($data['email']);
         $case->allowEmail($email);
         Mail::to($email)->send(new ShareCase($case, $email));

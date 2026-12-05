@@ -475,6 +475,8 @@ class AppNotification {
     required this.date,
     this.type = 'hearing_reminder',
     this.caseId,
+    this.officeId,
+    this.requesterId,
     this.action,
   });
 
@@ -483,9 +485,14 @@ class AppNotification {
   final String date;
   final String type;
   final int? caseId;
+  final int? officeId;
+  final int? requesterId;
   final String? action;
 
   bool get canApproveShare => action == 'approve_share' && caseId != null;
+
+  bool get canApproveOfficeJoin =>
+      action == 'approve_office_join' && officeId != null && requesterId != null;
 
   factory AppNotification.fromJson(Map<String, dynamic> json) {
     return AppNotification(
@@ -494,6 +501,8 @@ class AppNotification {
       date: json['date'] as String? ?? '',
       type: json['type'] as String? ?? 'hearing_reminder',
       caseId: (json['case_id'] as num?)?.toInt(),
+      officeId: (json['office_id'] as num?)?.toInt(),
+      requesterId: (json['requester_id'] as num?)?.toInt(),
       action: json['action'] as String?,
     );
   }

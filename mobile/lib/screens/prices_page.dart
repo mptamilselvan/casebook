@@ -4,6 +4,7 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 import '../api.dart';
 import '../models.dart';
 import '../theme.dart';
+import 'chrome.dart';
 
 enum BillingInterval { monthly, yearly }
 
@@ -119,10 +120,20 @@ class PlanOffer {
 }
 
 class PricesPage extends StatefulWidget {
-  const PricesPage({super.key, required this.api, this.onUser});
+  const PricesPage({
+    super.key,
+    required this.api,
+    this.onUser,
+    this.notifications = const [],
+    this.onApproveShare,
+    this.onApproveOfficeJoin,
+  });
 
   final ApiClient api;
   final ValueChanged<UserAccount>? onUser;
+  final List<AppNotification> notifications;
+  final Future<void> Function(int caseId)? onApproveShare;
+  final Future<void> Function(int officeId, int requesterId)? onApproveOfficeJoin;
 
   @override
   State<PricesPage> createState() => _PricesPageState();
@@ -343,7 +354,16 @@ class _PricesPageState extends State<PricesPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text('Prices')),
+      appBar: AppBar(
+        title: const Text('Prices'),
+        actions: [
+          CasebookNotificationButton(
+            items: widget.notifications,
+            onApproveShare: widget.onApproveShare,
+            onApproveOfficeJoin: widget.onApproveOfficeJoin,
+          ),
+        ],
+      ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : plans.isEmpty && error != null

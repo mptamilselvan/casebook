@@ -283,6 +283,7 @@ class CasebookTest extends TestCase
         $this->assertMatchesRegularExpression('/^[A-Z0-9]{10}$/', (string) $shareOffice->office_unique_id);
         $this->post(route('cases.share', $case), [
             'email' => 'TestUser@Example.com',
+            'mode' => CaseMode::Office->value,
             'office_id' => $shareOffice->office_unique_id,
         ])->assertRedirect(route('cases.index', [
             'filter' => 'All',
@@ -326,8 +327,10 @@ class CasebookTest extends TestCase
 
         $this->actingAs($this->user)->post(route('cases.share', $case), [
             'email' => 'testuser@example.com',
+            'mode' => CaseMode::Personal->value,
         ])->assertRedirect();
         $this->assertCount(1, $case->fresh()->allowed_users);
+        $this->assertSame((string) $shareOffice->id, $case->fresh()->office_id);
         $this->assertSame([
             ['email' => 'testuser@example.com', 'approved' => false],
         ], $case->fresh()->allowed_users);
@@ -348,6 +351,7 @@ class CasebookTest extends TestCase
         Sanctum::actingAs($this->user);
         $this->postJson('/api/cases/'.$case->id.'/share', [
             'email' => 'other@example.com',
+            'mode' => CaseMode::Personal->value,
         ])->assertOk();
         $this->assertSame([
             ['email' => 'testuser@example.com', 'approved' => true],
@@ -358,6 +362,7 @@ class CasebookTest extends TestCase
         $other = User::factory()->create(['email' => 'other@example.com']);
         $this->postJson('/api/cases/'.$case->id.'/share', [
             'email' => 'other@example.com',
+            'mode' => CaseMode::Personal->value,
         ])->assertOk();
         Sanctum::actingAs($other);
         $this->getJson('/api/casebook')
@@ -880,7 +885,9 @@ class CasebookTest extends TestCase
             ->assertOk()
             ->assertSee('Chennai Desk')
             ->assertSee($office->office_unique_id)
-            ->assertSee('Create office');
+            ->assertSee('Create office')
+            ->assertSee('Join office')
+            ->assertSee('aria-label="Notifications"', false);
 
         $this->get(route('offices.show', $office))
             ->assertOk()
@@ -1053,6 +1060,71 @@ class CasebookTest extends TestCase
             ->assertOk()
             ->assertJsonFragment(['name' => 'Madurai Desk'])
             ->assertJsonFragment(['name' => 'API Desk']);
+    }
+
+    public function test_a_user_can_request_to_join_an_office_by_unique_id(): void
+    {
+        Mail::fake();
+        Http::fake([
+            'https://api.onesignal.com/*' => Http::response(['id' => 'notification-1'], 200),
+        ]);
+        config([
+            'services.onesignal.app_id' => 'app-id',
+            'services.onesignal.rest_api_key' => 'rest-key',
+        ]);
+
+        $admin = $this->user;
+        $admin->forceFill(['role' => User::ROLE_ADMIN])->save();
+        $office = Office::query()->create([
+            'owner_id' => $admin->id,
+            'name' => 'Join Desk',
+            'city' => 'Chennai',
+            'address' => '',
+            'members' => [],
+            'join_requests' => [],
+        ]);
+        $joiner = User::factory()->create(['name' => 'Joiner Person']);
+
+        $this->actingAs($joiner)
+            ->from(route('offices.index'))
+            ->post(route('offices.requestJoin'), [
+                'email' => $joiner->email,
+                'office_unique_id' => 'NOTREALID1',
+            ])
+            ->assertRedirect(route('offices.index'))
+            ->assertSessionHasErrors('office_unique_id');
+
+        $this->actingAs($joiner)
+            ->post(route('offices.requestJoin'), [
+                'email' => $joiner->email,
+                'office_unique_id' => $office->office_unique_id,
+            ])
+            ->assertRedirect(route('offices.index'))
+            ->assertSessionHas('status', 'Join request sent.');
+
+        $this->assertSame([
+            ['user_id' => $joiner->id, 'approved' => false],
+        ], $office->fresh()->members);
+
+        Mail::assertSent(\App\Mail\OfficeJoinRequestMail::class, function ($mail) use ($admin, $office, $joiner) {
+            return $mail->hasTo($admin->email)
+                && $mail->office->is($office)
+                && $mail->requester->is($joiner);
+        });
+
+        $this->actingAs($admin)
+            ->get(route('cases.index'))
+            ->assertOk()
+            ->assertSee('Join Desk · Joiner Person', false)
+            ->assertSee('>Approve<', false);
+
+        $this->actingAs($admin)
+            ->post(route('offices.approveJoinPost', [$office, $joiner]))
+            ->assertRedirect(route('offices.members', $office));
+
+        $this->assertSame([
+            ['user_id' => $joiner->id, 'approved' => true],
+        ], $office->fresh()->members);
     }
 
     public function test_cases_linked_by_csv_office_id_appear_in_lists(): void

@@ -20,6 +20,12 @@
                         <button type="submit" class="inline-flex items-center rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3 py-1.5">Approve</button>
                     </form>
                 @endif
+                @if (($notification['action'] ?? null) === 'approve_office_join' && filled($notification['office_id'] ?? null) && filled($notification['requester_id'] ?? null))
+                    <form method="POST" action="{{ route('offices.approveJoinPost', [$notification['office_id'], $notification['requester_id']]) }}" class="mt-2">
+                        @csrf
+                        <button type="submit" class="inline-flex items-center rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3 py-1.5">Approve</button>
+                    </form>
+                @endif
             </div>
         @empty
             <p class="px-4 py-3 text-sm text-gray-500">No notifications</p>

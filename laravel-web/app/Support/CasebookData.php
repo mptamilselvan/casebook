@@ -8,6 +8,7 @@ use App\Models\CaseShareInvite;
 use App\Models\CourtCase;
 use App\Models\Document;
 use App\Models\HearingReminder;
+use App\Models\OfficeJoinInvite;
 use App\Models\Template;
 use App\Models\User;
 
@@ -182,6 +183,8 @@ class CasebookData
                 'title' => $reminder->title(),
                 'date' => $reminder->sent_at?->format('d M Y') ?? '',
                 'case_id' => $reminder->case_id,
+                'office_id' => null,
+                'requester_id' => null,
                 'action' => null,
                 'sent_at' => $reminder->sent_at,
             ]);
@@ -200,12 +203,35 @@ class CasebookData
                     'title' => $invite->title,
                     'date' => $invite->sent_at?->format('d M Y') ?? '',
                     'case_id' => $invite->case_id,
+                    'office_id' => null,
+                    'requester_id' => null,
                     'action' => 'approve_share',
+                    'sent_at' => $invite->sent_at,
+                ]);
+
+        $officeJoins = $user === null
+            ? collect()
+            : OfficeJoinInvite::query()
+                ->where('admin_id', $user->id)
+                ->whereNull('approved_at')
+                ->orderByDesc('sent_at')
+                ->orderByDesc('id')
+                ->get()
+                ->map(fn (OfficeJoinInvite $invite) => [
+                    'id' => $invite->id,
+                    'type' => 'office_join',
+                    'title' => $invite->title,
+                    'date' => $invite->sent_at?->format('d M Y') ?? '',
+                    'case_id' => null,
+                    'office_id' => $invite->office_id,
+                    'requester_id' => $invite->requester_id,
+                    'action' => 'approve_office_join',
                     'sent_at' => $invite->sent_at,
                 ]);
 
         return $hearings
             ->concat($shares)
+            ->concat($officeJoins)
             ->sortByDesc(fn (array $row) => [$row['sent_at']?->timestamp ?? 0, $row['id']])
             ->values()
             ->map(function (array $row) {

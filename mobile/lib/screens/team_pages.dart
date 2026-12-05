@@ -1,12 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../models.dart';
 import '../theme.dart';
+import 'chrome.dart';
 
 class PeoplePage extends StatefulWidget {
-  const PeoplePage({super.key, required this.api});
+  const PeoplePage({
+    super.key,
+    required this.api,
+    this.notifications = const [],
+    this.onApproveShare,
+    this.onApproveOfficeJoin,
+  });
 
   final ApiClient api;
+  final List<AppNotification> notifications;
+  final Future<void> Function(int caseId)? onApproveShare;
+  final Future<void> Function(int officeId, int requesterId)? onApproveOfficeJoin;
 
   @override
   State<PeoplePage> createState() => _PeoplePageState();
@@ -138,7 +149,16 @@ class _PeoplePageState extends State<PeoplePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text('People Management')),
+      appBar: AppBar(
+        title: const Text('People Management'),
+        actions: [
+          CasebookNotificationButton(
+            items: widget.notifications,
+            onApproveShare: widget.onApproveShare,
+            onApproveOfficeJoin: widget.onApproveOfficeJoin,
+          ),
+        ],
+      ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -309,9 +329,18 @@ class _PersonEditorState extends State<_PersonEditor> {
 }
 
 class RolesPermissionsPage extends StatefulWidget {
-  const RolesPermissionsPage({super.key, required this.api});
+  const RolesPermissionsPage({
+    super.key,
+    required this.api,
+    this.notifications = const [],
+    this.onApproveShare,
+    this.onApproveOfficeJoin,
+  });
 
   final ApiClient api;
+  final List<AppNotification> notifications;
+  final Future<void> Function(int caseId)? onApproveShare;
+  final Future<void> Function(int officeId, int requesterId)? onApproveOfficeJoin;
 
   @override
   State<RolesPermissionsPage> createState() => _RolesPermissionsPageState();
@@ -406,7 +435,16 @@ class _RolesPermissionsPageState extends State<RolesPermissionsPage> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text('Roles & Permissions')),
+      appBar: AppBar(
+        title: const Text('Roles & Permissions'),
+        actions: [
+          CasebookNotificationButton(
+            items: widget.notifications,
+            onApproveShare: widget.onApproveShare,
+            onApproveOfficeJoin: widget.onApproveOfficeJoin,
+          ),
+        ],
+      ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(

@@ -161,6 +161,46 @@ class Office extends Model
         return $this->belongsToAccount($user) || $this->hasMember($user);
     }
 
+    public function isAdmin(User $user): bool
+    {
+        if ((int) $user->id === (int) $this->owner_id) {
+            return true;
+        }
+
+        if ((int) ($user->owner_id ?: 0) !== (int) $this->owner_id) {
+            return false;
+        }
+
+        return in_array($user->role, [User::ROLE_ADMIN, User::ROLE_SUPERADMIN, User::ROLE_CO_ADMIN], true);
+    }
+
+    /**
+     * @return Collection<int, User>
+     */
+    public function adminUsers(): Collection
+    {
+        $accountId = (int) $this->owner_id;
+
+        return User::query()
+            ->where(function ($query) use ($accountId) {
+                $query->where('id', $accountId)
+                    ->orWhere('owner_id', $accountId);
+            })
+            ->whereIn('role', [User::ROLE_ADMIN, User::ROLE_SUPERADMIN, User::ROLE_CO_ADMIN])
+            ->orderBy('id')
+            ->get();
+    }
+
+    public static function findByUniqueId(?string $uniqueId): ?self
+    {
+        $uniqueId = strtoupper(trim((string) $uniqueId));
+        if ($uniqueId === '' || preg_match('/^[A-Z0-9]+$/', $uniqueId) !== 1) {
+            return null;
+        }
+
+        return static::query()->where('office_unique_id', $uniqueId)->first();
+    }
+
     /**
      * @return array<int, mixed>
      */

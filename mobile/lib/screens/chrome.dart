@@ -51,6 +51,7 @@ class CasebookTopBar extends StatelessWidget {
     this.onSearchChanged,
     this.notifications = const [],
     this.onApproveShare,
+    this.onApproveOfficeJoin,
     this.subtitle,
     this.menuIcon = Icons.menu,
     this.menuLabel,
@@ -72,6 +73,7 @@ class CasebookTopBar extends StatelessWidget {
   final ValueChanged<String>? onSearchChanged;
   final List<AppNotification> notifications;
   final Future<void> Function(int caseId)? onApproveShare;
+  final Future<void> Function(int officeId, int requesterId)? onApproveOfficeJoin;
   final Widget? subtitle;
 
   Widget _searchField() {
@@ -135,7 +137,9 @@ class CasebookTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (menuLabel != null) {
-      return Padding(
+      return Material(
+        color: Colors.white,
+        child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,9 +183,10 @@ class CasebookTopBar extends StatelessWidget {
                       color: casebookText,
                     ),
                   ),
-                _NotificationButton(
+                CasebookNotificationButton(
                   items: notifications,
                   onApproveShare: onApproveShare,
+                  onApproveOfficeJoin: onApproveOfficeJoin,
                 ),
                 if (onAvatar != null) _avatar(),
                 ...actions,
@@ -207,10 +212,13 @@ class CasebookTopBar extends StatelessWidget {
               ),
           ],
         ),
+        ),
       );
     }
 
-    return Padding(
+    return Material(
+      color: Colors.white,
+      child: Padding(
       padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
       child: Row(
         crossAxisAlignment: subtitle == null
@@ -318,9 +326,10 @@ class CasebookTopBar extends StatelessWidget {
                 icon: const Icon(Icons.search, size: 22, color: casebookText),
               ),
           ],
-          _NotificationButton(
+          CasebookNotificationButton(
             items: notifications,
             onApproveShare: onApproveShare,
+            onApproveOfficeJoin: onApproveOfficeJoin,
           ),
           if (onAvatar != null)
             Padding(
@@ -344,15 +353,22 @@ class CasebookTopBar extends StatelessWidget {
           ...actions,
         ],
       ),
+      ),
     );
   }
 }
 
-class _NotificationButton extends StatelessWidget {
-  const _NotificationButton({required this.items, this.onApproveShare});
+class CasebookNotificationButton extends StatelessWidget {
+  const CasebookNotificationButton({
+    super.key,
+    required this.items,
+    this.onApproveShare,
+    this.onApproveOfficeJoin,
+  });
 
   final List<AppNotification> items;
   final Future<void> Function(int caseId)? onApproveShare;
+  final Future<void> Function(int officeId, int requesterId)? onApproveOfficeJoin;
 
   @override
   Widget build(BuildContext context) {
@@ -370,6 +386,7 @@ class _NotificationButton extends StatelessWidget {
           builder: (context) => _NotificationSheet(
             items: items,
             onApproveShare: onApproveShare,
+            onApproveOfficeJoin: onApproveOfficeJoin,
           ),
         );
       },
@@ -406,10 +423,15 @@ class _NotificationButton extends StatelessWidget {
 }
 
 class _NotificationSheet extends StatefulWidget {
-  const _NotificationSheet({required this.items, this.onApproveShare});
+  const _NotificationSheet({
+    required this.items,
+    this.onApproveShare,
+    this.onApproveOfficeJoin,
+  });
 
   final List<AppNotification> items;
   final Future<void> Function(int caseId)? onApproveShare;
+  final Future<void> Function(int officeId, int requesterId)? onApproveOfficeJoin;
 
   @override
   State<_NotificationSheet> createState() => _NotificationSheetState();
@@ -417,31 +439,68 @@ class _NotificationSheet extends StatefulWidget {
 
 class _NotificationSheetState extends State<_NotificationSheet> {
   late List<AppNotification> items = List.of(widget.items);
-  int? approvingCaseId;
+  String? approvingKey;
 
   Future<void> _approve(AppNotification item) async {
-    final caseId = item.caseId;
-    final onApprove = widget.onApproveShare;
-    if (caseId == null || onApprove == null || approvingCaseId != null) {
+    if (approvingKey != null) {
       return;
     }
-    setState(() => approvingCaseId = caseId);
-    try {
-      await onApprove(caseId);
-      if (!mounted) {
+    if (item.canApproveShare) {
+      final caseId = item.caseId;
+      final onApprove = widget.onApproveShare;
+      if (caseId == null || onApprove == null) {
         return;
       }
-      setState(() {
-        items = items
-            .where((row) => !(row.canApproveShare && row.caseId == caseId))
-            .toList();
-        approvingCaseId = null;
-      });
-    } catch (_) {
-      if (mounted) {
-        setState(() => approvingCaseId = null);
+      setState(() => approvingKey = 'case-$caseId');
+      try {
+        await onApprove(caseId);
+        if (!mounted) {
+          return;
+        }
+        setState(() {
+          items = items
+              .where((row) => !(row.canApproveShare && row.caseId == caseId))
+              .toList();
+          approvingKey = null;
+        });
+      } catch (_) {
+        if (mounted) {
+          setState(() => approvingKey = null);
+        }
+        rethrow;
       }
-      rethrow;
+      return;
+    }
+
+    if (item.canApproveOfficeJoin) {
+      final officeId = item.officeId;
+      final requesterId = item.requesterId;
+      final onApprove = widget.onApproveOfficeJoin;
+      if (officeId == null || requesterId == null || onApprove == null) {
+        return;
+      }
+      setState(() => approvingKey = 'office-$officeId-$requesterId');
+      try {
+        await onApprove(officeId, requesterId);
+        if (!mounted) {
+          return;
+        }
+        setState(() {
+          items = items
+              .where(
+                (row) => !(row.canApproveOfficeJoin &&
+                    row.officeId == officeId &&
+                    row.requesterId == requesterId),
+              )
+              .toList();
+          approvingKey = null;
+        });
+      } catch (_) {
+        if (mounted) {
+          setState(() => approvingKey = null);
+        }
+        rethrow;
+      }
     }
   }
 
@@ -480,7 +539,14 @@ class _NotificationSheetState extends State<_NotificationSheet> {
                     const Divider(height: 1, color: casebookLine),
                 itemBuilder: (context, index) {
                   final item = items[index];
-                  final approving = approvingCaseId == item.caseId;
+                  final key = item.canApproveShare
+                      ? 'case-${item.caseId}'
+                      : item.canApproveOfficeJoin
+                          ? 'office-${item.officeId}-${item.requesterId}'
+                          : null;
+                  final approving = key != null && approvingKey == key;
+                  final canApprove =
+                      item.canApproveShare || item.canApproveOfficeJoin;
                   return ListTile(
                     title: Text(
                       item.title,
@@ -493,11 +559,9 @@ class _NotificationSheetState extends State<_NotificationSheet> {
                       item.date,
                       style: const TextStyle(color: casebookMuted),
                     ),
-                    trailing: item.canApproveShare
+                    trailing: canApprove
                         ? TextButton(
-                            onPressed: approving || widget.onApproveShare == null
-                                ? null
-                                : () => _approve(item),
+                            onPressed: approving ? null : () => _approve(item),
                             child: Text(approving ? '…' : 'Approve'),
                           )
                         : null,

@@ -127,6 +127,10 @@ class _CasebookPageState extends State<CasebookPage> {
                       MaterialPageRoute(
                         builder: (_) => PricesPage(
                           api: state.api,
+                          notifications:
+                              state.workspace?.notifications ?? const [],
+                          onApproveShare: state.approveShare,
+                          onApproveOfficeJoin: state.approveOfficeJoin,
                           onUser: (user) {
                             state.user = user;
                             state.notifyListeners();
@@ -400,6 +404,7 @@ class _CaseListScreen extends StatelessWidget {
             avatarLetter: avatarLetter(state),
             notifications: state.workspace?.notifications ?? const [],
             onApproveShare: state.approveShare,
+            onApproveOfficeJoin: state.approveOfficeJoin,
             subtitle: _AccountSubtitle(user: user),
           ),
           Padding(
@@ -1191,6 +1196,106 @@ class _OfficesScreenState extends State<_OfficesScreen> {
     }
   }
 
+  Future<void> _openJoinByUniqueId() async {
+    final uniqueId = TextEditingController();
+    final signedInEmail = widget.state.user?.email ?? '';
+    var localError = '';
+    var localBusy = false;
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (_, setLocal) {
+              return AlertDialog(
+                backgroundColor: Colors.white,
+                title: const Text('Join office'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: TextEditingController(text: signedInEmail),
+                      readOnly: true,
+                      decoration: casebookField('Email'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: uniqueId,
+                      decoration: casebookField(
+                        'Office unique id',
+                        hint: 'e.g. AB12CD34EF',
+                      ),
+                    ),
+                    if (localError.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        localError,
+                        style: const TextStyle(color: Color(0xFFDC2626)),
+                      ),
+                    ],
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed:
+                        localBusy ? null : () => Navigator.pop(dialogContext),
+                    child: const Text('Cancel'),
+                  ),
+                  TextButton(
+                    onPressed: localBusy
+                        ? null
+                        : () async {
+                            if (uniqueId.text.trim().isEmpty) {
+                              setLocal(
+                                () => localError = 'Enter an office unique id.',
+                              );
+                              return;
+                            }
+                            setLocal(() {
+                              localBusy = true;
+                              localError = '';
+                            });
+                            try {
+                              final message = await widget.state
+                                  .requestJoinOffice(uniqueId.text);
+                              if (dialogContext.mounted) {
+                                Navigator.pop(dialogContext);
+                              }
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(message)),
+                                );
+                              }
+                            } catch (failure) {
+                              setLocal(() {
+                                localBusy = false;
+                                localError = '$failure';
+                              });
+                            }
+                          },
+                    child: localBusy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: casebookPurple,
+                            ),
+                          )
+                        : const Text('Send'),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      uniqueId.dispose();
+    }
+  }
+
   Future<void> _openJoin(OfficeRecord office) async {
     email.clear();
     await showDialog<void>(
@@ -1586,29 +1691,44 @@ class _OfficesScreenState extends State<_OfficesScreen> {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: casebookLine),
             ),
-            child: Column(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  item.name,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-                if (item.officeUniqueId != null &&
-                    item.officeUniqueId!.trim().isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    item.officeUniqueId!,
-                    style: const TextStyle(
-                      color: casebookMuted,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                    ),
+                const Icon(Icons.domain, size: 22, color: casebookBlue),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (item.officeUniqueId != null &&
+                          item.officeUniqueId!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          item.officeUniqueId!,
+                          style: const TextStyle(
+                            color: casebookMuted,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                      if (place != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          place,
+                          style: const TextStyle(color: casebookMuted),
+                        ),
+                      ],
+                    ],
                   ),
-                ],
-                if (place != null) ...[
-                  const SizedBox(height: 4),
-                  Text(place, style: const TextStyle(color: casebookMuted)),
-                ],
+                ),
               ],
             ),
           ),
@@ -1678,6 +1798,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
               avatarLetter: avatarLetter(widget.state),
               notifications: widget.state.workspace?.notifications ?? const [],
               onApproveShare: widget.state.approveShare,
+              onApproveOfficeJoin: widget.state.approveOfficeJoin,
               actions: [
                 if (onOffice)
                   PopupMenuButton<String>(
@@ -1694,17 +1815,25 @@ class _OfficesScreenState extends State<_OfficesScreen> {
               ],
             ),
             if (_atList)
-              Align(
-                alignment: Alignment.centerRight,
-            child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                  child: FilledButton.icon(
-                    onPressed: busy ? null : _showCreate,
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Create office'),
-                  ),
-            ),
-          ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: busy ? null : _openJoinByUniqueId,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Join office'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: busy ? null : _showCreate,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Create office'),
+                    ),
+                  ],
+                ),
+              ),
           Expanded(
               child: formOpen || office == null
                   ? ListView(
@@ -1897,6 +2026,7 @@ class _TemplatesScreen extends StatelessWidget {
             avatarLetter: avatarLetter(state),
             notifications: state.workspace?.notifications ?? const [],
             onApproveShare: state.approveShare,
+            onApproveOfficeJoin: state.approveOfficeJoin,
           ),
           Expanded(
             child: ListView(
@@ -2191,6 +2321,7 @@ class _CalendarScreenState extends State<_CalendarScreen> {
             avatarLetter: avatarLetter(widget.state),
             notifications: widget.state.workspace?.notifications ?? const [],
             onApproveShare: widget.state.approveShare,
+            onApproveOfficeJoin: widget.state.approveOfficeJoin,
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),

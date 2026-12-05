@@ -1,6 +1,6 @@
 <div :class="draftFullscreen ? 'absolute inset-0 z-50' : 'flex-1'" class="flex flex-col min-w-0 bg-white relative">
     @if ($active)
-        <header x-show="!draftFullscreen" class="h-16 border-b border-gray-200 dark:border-[#262833] flex items-center justify-between px-6 gap-4">
+        <header x-show="!draftFullscreen" class="h-16 shrink-0 sticky top-0 z-30 bg-white border-b border-gray-200 dark:border-[#262833] flex items-center justify-between px-6 gap-4">
             <x-back-link :href="route('cases.index', ['filter' => $filter])" label="Cases" class="shrink-0" />
             <div class="flex-1 max-w-xl relative">
                 <x-icon name="search" class="w-4 h-4 absolute left-3 top-2.5 text-gray-500 dark:text-gray-400" />
@@ -115,28 +115,36 @@
                                     <x-icon name="share" class="w-5 h-5" />
                                 </button>
                                 <div x-show="shareOpen" x-cloak @click.self="shareOpen = false" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                                    <form method="POST" action="{{ route('cases.share', $active) }}" @click.stop class="w-full max-w-md rounded-3xl bg-white shadow-2xl overflow-hidden">
+                                    @php
+                                        $shareModeValue = session('share_case') ? old('mode', 'personal') : 'personal';
+                                        $shareOfficeValue = session('share_case') ? old('office_id') : '';
+                                    @endphp
+                                    <form method="POST" action="{{ route('cases.share', $active) }}" @click.stop x-data="{ shareMode: @js($shareModeValue) }" class="w-full max-w-md rounded-3xl bg-white shadow-2xl overflow-hidden">
                                         @csrf
                                         @include('casebook.partials.return-fields')
                                         <div class="px-7 pt-7 pb-5">
                                             <h2 class="text-center text-xl font-bold text-gray-900">Share case</h2>
                                             <label for="share-email" class="mt-4 block text-sm font-semibold text-gray-800 break-all">{{ $active->case_unique_id }}</label>
                                             <input id="share-email" type="email" name="email" value="{{ session('share_case') ? old('email') : '' }}" required placeholder="name@example.com" class="mt-2 w-full bg-white border border-gray-300 rounded-lg p-3 text-sm outline-none focus:border-blue-500">
-                                            <label for="share-office-id" class="mt-4 block text-sm font-semibold text-gray-800">Office unique id</label>
-                                            @php
-                                                $shareOfficeValue = session('share_case')
-                                                    ? old('office_id')
-                                                    : $active->offices()->pluck('office_unique_id')->filter()->implode(',');
-                                            @endphp
-                                            <input id="share-office-id" type="text" name="office_id" value="{{ $shareOfficeValue }}" placeholder="e.g. AB12CD34EF" class="mt-2 w-full bg-white border border-gray-300 rounded-lg p-3 text-sm outline-none focus:border-blue-500">
+                                            <label for="share-mode" class="mt-4 block text-sm font-semibold text-gray-800">Mode</label>
+                                            <select id="share-mode" name="mode" x-model="shareMode" class="mt-2 w-full bg-white border border-gray-300 rounded-lg p-3 text-sm outline-none focus:border-blue-500">
+                                                <option value="personal">Personal</option>
+                                                <option value="office">Office</option>
+                                            </select>
+                                            <template x-if="shareMode === 'office'">
+                                                <div>
+                                                    <label for="share-office-id" class="mt-4 block text-sm font-semibold text-gray-800">Office unique id</label>
+                                                    <input id="share-office-id" type="text" name="office_id" value="{{ $shareOfficeValue }}" placeholder="e.g. AB12CD34EF" class="mt-2 w-full bg-white border border-gray-300 rounded-lg p-3 text-sm outline-none focus:border-blue-500">
+                                                </div>
+                                            </template>
                                             @if (session('share_case'))
                                                 @error('email')
                                                     <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                                                 @enderror
-                                                @error('office_id')
+                                                @error('mode')
                                                     <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                                                 @enderror
-                                                @error('office_id.*')
+                                                @error('office_id')
                                                     <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                                                 @enderror
                                             @endif
@@ -467,7 +475,7 @@
             </div>
         </div>
     @else
-        <header class="h-16 border-b border-gray-200 dark:border-[#262833] flex items-center justify-between px-6">
+        <header class="h-16 shrink-0 sticky top-0 z-30 bg-white border-b border-gray-200 dark:border-[#262833] flex items-center justify-between px-6">
             <div>
                 <h2 class="text-lg font-bold">Cases</h2>
                 <p class="text-xs text-gray-500">{{ \App\Enums\CaseMode::current()?->label() }} mode</p>

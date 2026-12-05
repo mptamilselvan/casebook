@@ -29,12 +29,17 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
-        View::composer('casebook.partials.sidebar', CasebookSidebarComposer::class);
+        View::composer([
+            'casebook.partials.sidebar',
+            'casebook.partials.frame-open',
+            'casebook.partials.notifications',
+        ], CasebookSidebarComposer::class);
         View::composer([
             'casebook.index',
             'casebook.partials.sidebar',
             'casebook.partials.main',
             'casebook.partials.modals',
+            'casebook.partials.frame-open',
         ], function ($view) {
             $view->with('can', RoleAccess::map(auth()->user()));
         });
