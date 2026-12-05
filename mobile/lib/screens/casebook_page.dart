@@ -1056,7 +1056,6 @@ class _OfficesScreenState extends State<_OfficesScreen> {
   final name = TextEditingController();
   final city = TextEditingController();
   final address = TextEditingController();
-  final email = TextEditingController();
   OfficeRecord? selected;
   OfficeDetail? detail;
   bool creating = false;
@@ -1078,7 +1077,6 @@ class _OfficesScreenState extends State<_OfficesScreen> {
     name.dispose();
     city.dispose();
     address.dispose();
-    email.dispose();
     super.dispose();
   }
 
@@ -1123,7 +1121,6 @@ class _OfficesScreenState extends State<_OfficesScreen> {
       editing = false;
       panel = null;
       error = null;
-      email.clear();
     });
     _loadDetail(office.id);
   }
@@ -1296,95 +1293,6 @@ class _OfficesScreenState extends State<_OfficesScreen> {
     }
   }
 
-  Future<void> _openJoin(OfficeRecord office) async {
-    email.clear();
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        var localError = '';
-        var localBusy = false;
-        return StatefulBuilder(
-          builder: (_, setLocal) {
-            return AlertDialog(
-              backgroundColor: Colors.white,
-              title: const Text('Join office'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    controller: email,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: casebookField('Email'),
-                  ),
-                  if (localError.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      localError,
-                      style: const TextStyle(color: Color(0xFFDC2626)),
-                    ),
-                  ],
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: localBusy ? null : () => Navigator.pop(dialogContext),
-                  child: const Text('Cancel'),
-                ),
-                TextButton(
-                  onPressed: localBusy
-                      ? null
-                      : () async {
-                          setLocal(() {
-                            localBusy = true;
-                            localError = '';
-                          });
-                          try {
-                            final message = await widget.state.joinOffice(
-                              office.id,
-                              email.text,
-                            );
-                            if (dialogContext.mounted) {
-                              Navigator.pop(dialogContext);
-                            }
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(message)),
-                              );
-                              setState(() {
-                                selected = offices
-                                        .where((item) => item.id == office.id)
-                                        .firstOrNull ??
-                                    office;
-                              });
-                              await _loadDetail(office.id);
-                            }
-                          } catch (failure) {
-                            setLocal(() {
-                              localBusy = false;
-                              localError = '$failure';
-                            });
-                          }
-                        },
-                  child: localBusy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.2,
-                            color: casebookPurple,
-                          ),
-                        )
-                      : const Text('Join'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
   bool get _atList => selected == null && !creating;
 
   String? _place(OfficeRecord office) {
@@ -1425,20 +1333,6 @@ class _OfficesScreenState extends State<_OfficesScreen> {
               const SizedBox(width: 12),
               Expanded(child: _countBox('Total members', memberCount)),
             ],
-          ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: busy ? null : () => _openJoin(office),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: casebookPurple,
-                side: const BorderSide(color: casebookPurple),
-                shape: const StadiumBorder(),
-              ),
-              icon: const Icon(Icons.group_outlined),
-              label: const Text('Join office'),
-            ),
           ),
           const Spacer(),
           _sectionLink(
@@ -1820,8 +1714,12 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    OutlinedButton.icon(
+                    FilledButton.icon(
                       onPressed: busy ? null : _openJoinByUniqueId,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF0F766E),
+                        foregroundColor: Colors.white,
+                      ),
                       icon: const Icon(Icons.add, size: 18),
                       label: const Text('Join office'),
                     ),

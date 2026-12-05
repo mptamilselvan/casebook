@@ -10,7 +10,7 @@
                 <h1 class="text-2xl font-bold">Offices</h1>
             </div>
             <div class="flex items-center gap-2">
-                <button type="button" @click="joinOfficeOpen = true" class="flex items-center gap-1 px-2 py-1.5 rounded-md border border-gray-300 text-sm font-semibold">
+                <button type="button" @click="joinOfficeOpen = true" class="flex items-center gap-1 px-2 py-1.5 rounded-md text-white text-sm font-semibold hover:opacity-90" style="background:#0F766E">
                     <x-icon name="plus" class="w-4 h-4" />
                     Join office
                 </button>

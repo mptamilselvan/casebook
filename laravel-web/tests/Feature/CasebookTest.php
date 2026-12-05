@@ -891,7 +891,7 @@ class CasebookTest extends TestCase
 
         $this->get(route('offices.show', $office))
             ->assertOk()
-            ->assertSee('Join office')
+            ->assertDontSee('Join office')
             ->assertSee($office->office_unique_id)
             ->assertSee('Total cases')
             ->assertSee('Total members')
@@ -899,8 +899,8 @@ class CasebookTest extends TestCase
             ->assertSee('Office cases')
             ->assertSee('Roles')
             ->assertSee('Joining requests')
-            ->assertSee('id="office-join-popup"', false)
-            ->assertSee('id="office-join-email"', false);
+            ->assertDontSee('id="office-join-popup"', false)
+            ->assertDontSee('id="office-join-email"', false);
 
         $joiner = User::factory()->create();
         $invitation = null;
