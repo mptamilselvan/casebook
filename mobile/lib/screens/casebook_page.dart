@@ -966,6 +966,14 @@ class _CaseTile extends StatelessWidget {
                     children: [
                       Row(
                         children: [
+                          if (item.isPinned) ...[
+                            const Icon(
+                              Icons.star_rounded,
+                              size: 20,
+                              color: Color(0xFFEAB308),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
                           Expanded(
                             child: Text(
                               item.title,
@@ -978,21 +986,13 @@ class _CaseTile extends StatelessWidget {
                               ),
                             ),
                           ),
-                          if (item.isPinned) ...[
-                            const SizedBox(width: 6),
-                            const Icon(
-                              Icons.star,
-                              size: 18,
-                              color: Color(0xFFEAB308),
-                            ),
-                          ],
                         ],
                       ),
-                      if (item.partiesLabel.isNotEmpty)
+                      if (item.court.trim().isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
-                            item.partiesLabel,
+                            item.court,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -1002,34 +1002,16 @@ class _CaseTile extends StatelessWidget {
                           ),
                         ),
                       const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          _ListChip(
-                            label: PriorityColors.label(item.priority),
-                            background: PriorityColors.background(item.priority),
-                            foreground: PriorityColors.foreground(item.priority),
-                          ),
-                          _ListChip(
-                            label: CaseStatus.label(item.status),
-                            background: CaseStatus.background(item.status),
-                            foreground: CaseStatus.foreground(item.status),
-                          ),
-                          _ListChip(
-                            label: _hearingLabel(item.nextHearing),
-                            background: _hearingIsToday(item.nextHearing)
-                                ? const Color(0xFFFEE2E2)
-                                : const Color(0xFFF3F4F6),
-                            foreground: _hearingIsToday(item.nextHearing)
-                                ? const Color(0xFFB91C1C)
-                                : const Color(0xFF4B5563),
-                          ),
-                        ],
+                      _ListChip(
+                        label: CaseStatus.label(item.status),
+                        background: CaseStatus.background(item.status),
+                        foreground: CaseStatus.foreground(item.status),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 10),
+                _HearingBadge(nextHearing: item.nextHearing),
               ],
             ),
           ),
@@ -1055,7 +1037,76 @@ bool _hearingIsToday(String? value) {
     return false;
   }
   final now = DateTime.now();
-  return date.year == now.year && date.month == now.month && date.day == now.day;
+  return date.year == now.year &&
+      date.month == now.month &&
+      date.day == now.day;
+}
+
+class _HearingBadge extends StatelessWidget {
+  const _HearingBadge({required this.nextHearing});
+
+  final String? nextHearing;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = _hearingIsToday(nextHearing);
+    final hasDate = nextHearing != null && nextHearing!.trim().isNotEmpty;
+    final color = today
+        ? const Color(0xFFB91C1C)
+        : hasDate
+        ? const Color(0xFF1D4ED8)
+        : const Color(0xFF6B7280);
+    final background = today
+        ? const Color(0xFFFEF2F2)
+        : hasDate
+        ? const Color(0xFFEFF6FF)
+        : const Color(0xFFF9FAFB);
+    final border = today
+        ? const Color(0xFFFECACA)
+        : hasDate
+        ? const Color(0xFFBFDBFE)
+        : const Color(0xFFE5E7EB);
+
+    return Container(
+      constraints: const BoxConstraints(minWidth: 96),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            'NEXT HEARING',
+            style: TextStyle(
+              color: color.withValues(alpha: 0.8),
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.4,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.calendar_today_outlined, size: 12, color: color),
+              const SizedBox(width: 4),
+              Text(
+                _hearingLabel(nextHearing),
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ListChip extends StatelessWidget {
@@ -2236,8 +2287,8 @@ class _CalendarScreenState extends State<_CalendarScreen> {
   @override
   Widget build(BuildContext context) {
     final cases = widget.state.calendarCases.isNotEmpty
-        ? widget.state.calendarCases
-        : (widget.state.workspace?.cases ?? []);
+        ? widget.state.visibleCalendarCases
+        : widget.state.visibleCases;
     final firstWeekday = DateTime(month.year, month.month).weekday % 7;
     final days = DateTime(month.year, month.month + 1, 0).day;
     final cells = <int?>[

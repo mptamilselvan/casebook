@@ -357,7 +357,7 @@ class CasebookTest extends TestCase
         $this->actingAs($invitee)
             ->get(route('cases.index', ['filter' => 'All']))
             ->assertOk()
-            ->assertSee('A vs. B', false);
+            ->assertSee('O.S. 12/2026', false);
 
         $this->actingAs($this->user);
         Sanctum::actingAs($this->user);

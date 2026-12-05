@@ -471,17 +471,6 @@ class _CaseHeader extends StatelessWidget {
                             ),
                           ),
                         ),
-                      if (item.partiesLabel.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            item.partiesLabel,
-                            style: const TextStyle(
-                              color: casebookMuted,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
                         child: Wrap(

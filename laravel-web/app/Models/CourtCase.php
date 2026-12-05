@@ -89,20 +89,12 @@ class CourtCase extends Model
 
         static::addGlobalScope('mode', function (Builder $builder) {
             $mode = CaseMode::current();
-            $user = auth()->user() ?? request()->user();
             if ($mode === null) {
                 return;
             }
 
-            $builder->where(function (Builder $query) use ($builder, $mode, $user) {
-                $query->where($builder->qualifyColumn('mode'), $mode->value);
-                if ($user === null) {
-                    return;
-                }
-
-                self::orWhereSharedOffice($query, $builder, $user);
-                self::orWhereApprovedShare($query, $builder, $user);
-            });
+            // Cases list/detail follow the logged-in workspace mode only.
+            $builder->where($builder->qualifyColumn('mode'), $mode->value);
         });
 
         static::creating(function (CourtCase $case) {

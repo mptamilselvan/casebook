@@ -52,7 +52,6 @@
                                 </span>
                             @endforeach
                         </div>
-                        <p class="text-lg mb-3">{{ $active->parties_label }}</p>
                         <div class="mb-3">
                             <p class="text-xs font-semibold text-gray-500 mb-1">Counsel</p>
                             <div class="flex flex-wrap gap-2">
@@ -492,11 +491,12 @@
                 @forelse ($cases as $case)
                     @php
                         $haystack = strtolower($case->title.' '.$case->parties_label.' '.$case->court.' '.$case->case_unique_id);
-                        $priorityTone = match ($case->priority ?? 'medium') {
-                            'high' => 'bg-red-100 text-red-700',
-                            'low' => 'bg-emerald-100 text-emerald-800',
-                            default => 'bg-amber-100 text-amber-800',
-                        };
+                        $caseStatus = \App\Support\Casebook::status($case->status);
+                        [$statusBg, $statusFg] = \App\Support\Casebook::statusColor($caseStatus);
+                        $hearingToday = $case->next_hearing?->isToday() ?? false;
+                        $hearingLabel = $case->next_hearing
+                            ? ($hearingToday ? 'Today' : $case->next_hearing->format('d M Y'))
+                            : 'No hearing';
                     @endphp
                     <div data-case-row data-hay="{{ $haystack }}" x-show="matches($el.dataset.hay)"
                         @click="window.location = caseUrl(@js(route('cases.index', ['filter' => $filter, 'case' => $case->id])))"
@@ -504,28 +504,22 @@
                         <x-icon name="briefcase" class="w-5 h-5 text-blue-500 shrink-0" />
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-2">
-                                <span class="font-bold truncate">{{ $case->title }}</span>
                                 @if ($case->is_pinned)
-                                    <x-icon name="star" class="w-4 h-4 text-yellow-500 fill-current shrink-0" />
+                                    <x-icon name="star" class="w-5 h-5 text-yellow-500 fill-current shrink-0" />
                                 @endif
+                                <span class="font-bold truncate">{{ $case->title }}</span>
                             </div>
-                            @if ($case->parties_label)
-                                <p class="mt-1 text-sm text-gray-500 truncate">{{ $case->parties_label }}</p>
-                            @endif
                             <p class="mt-1 text-xs text-gray-500 truncate">{{ $case->court }}</p>
-                            @php
-                                $caseStatus = \App\Support\Casebook::status($case->status);
-                                [$statusBg, $statusFg] = \App\Support\Casebook::statusColor($caseStatus);
-                                $hearingLabel = $case->next_hearing
-                                    ? ($case->next_hearing->isToday() ? 'Today' : $case->next_hearing->toDateString())
-                                    : 'No hearing';
-                                $hearingTone = $case->next_hearing?->isToday() ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600';
-                            @endphp
                             <div class="mt-2 flex flex-wrap items-center gap-2">
-                                <span class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase {{ $priorityTone }}">{{ ucfirst($case->priority ?? 'medium') }}</span>
                                 <span class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase" style="background: {{ $statusBg }}; color: {{ $statusFg }}">{{ \App\Support\Casebook::STATUSES[$caseStatus] }}</span>
-                                <span class="rounded px-1.5 py-0.5 text-[10px] font-bold {{ $hearingTone }}">{{ $hearingLabel }}</span>
                             </div>
+                        </div>
+                        <div class="shrink-0 text-right" style="{{ $hearingToday ? 'background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C' : ($case->next_hearing ? 'background:#EFF6FF;border:1px solid #BFDBFE;color:#1D4ED8' : 'background:#F9FAFB;border:1px solid #E5E7EB;color:#6B7280') }};border-radius:0.75rem;padding:0.55rem 0.75rem;min-width:7.5rem">
+                            <p class="text-[10px] font-bold uppercase tracking-wide opacity-80">Next hearing</p>
+                            <p class="mt-0.5 inline-flex items-center justify-end gap-1 text-sm font-bold">
+                                <x-icon name="calendar-days" class="w-3.5 h-3.5" />
+                                {{ $hearingLabel }}
+                            </p>
                         </div>
                         <div class="relative shrink-0" @click.stop>
                             @if ($can['CASE']['edit'] || $can['STAR_CASE']['edit'] || $can['PIN_CASE']['edit'])

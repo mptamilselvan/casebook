@@ -31,11 +31,19 @@ class AppState extends ChangeNotifier {
 
   List<CaseSummary> get visibleCases {
     final query = search.trim().toLowerCase();
-    final cases = workspace?.cases ?? [];
+    final currentMode = mode == 'office' ? 'office' : 'personal';
+    final cases = (workspace?.cases ?? const <CaseSummary>[])
+        .where((item) => item.mode == currentMode)
+        .toList();
     if (query.isEmpty) {
       return cases;
     }
     return cases.where((item) => item.haystack.contains(query)).toList();
+  }
+
+  List<CaseSummary> get visibleCalendarCases {
+    final currentMode = mode == 'office' ? 'office' : 'personal';
+    return calendarCases.where((item) => item.mode == currentMode).toList();
   }
 
   Future<bool> restore() async {

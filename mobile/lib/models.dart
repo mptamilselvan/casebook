@@ -145,7 +145,9 @@ class CaseSummary {
       title: json['title'] as String? ?? 'Untitled Case',
       partiesLabel: json['parties_label'] as String? ?? '',
       court: json['court'] as String? ?? '',
-      isPinned: json['is_pinned'] == true,
+      isPinned: json['is_pinned'] == true ||
+          json['is_pinned'] == 1 ||
+          json['is_pinned'] == '1',
       nextHearing: json['next_hearing'] as String?,
       state: json['state'] as String?,
       district: json['district'] as String?,

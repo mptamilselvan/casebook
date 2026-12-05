@@ -37,7 +37,7 @@ class ApprovedShareVisibilityTest extends TestCase
 
         $this->get(route('cases.index', ['filter' => 'All']))
             ->assertOk()
-            ->assertSee('Share vs. Owner', false);
+            ->assertSee('Shared Title', false);
     }
 
     public function test_unapproved_allowed_user_does_not_see_shared_case(): void
@@ -62,6 +62,6 @@ class ApprovedShareVisibilityTest extends TestCase
             ->withSession(['case_mode' => CaseMode::Personal->value])
             ->get(route('cases.index', ['filter' => 'All']))
             ->assertOk()
-            ->assertDontSee('Hidden vs. Owner', false);
+            ->assertDontSee('Hidden Title', false);
     }
 }
