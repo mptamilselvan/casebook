@@ -359,7 +359,12 @@ class CaseController extends Controller
         RoleAccess::authorize($request->user(), 'CASE', 'edit');
 
         $data = $request->validate([
-            'email' => ['required', 'email', 'max:255'],
+            'email' => [
+                'nullable',
+                'email',
+                'max:255',
+                Rule::requiredIf(fn () => $request->input('mode') === CaseMode::Personal->value),
+            ],
             'mode' => ['required', Rule::in([CaseMode::Personal->value, CaseMode::Office->value])],
             'office_id' => [
                 'nullable',
@@ -367,7 +372,6 @@ class CaseController extends Controller
             ],
         ]);
 
-        $officeIds = [];
         if ($data['mode'] === CaseMode::Office->value) {
             $officeIds = Office::resolveShareOfficeIds($data['office_id'] ?? null);
             if ($officeIds === []) {
@@ -375,15 +379,19 @@ class CaseController extends Controller
                     'office_id' => 'Enter a valid office unique id.',
                 ]);
             }
+            $case->mergeOfficeIds($officeIds);
+
+            return response()->json([
+                'status' => 'shared',
+                'office_id' => $case->fresh()->office_id,
+                'office_ids' => $case->fresh()->officeIds(),
+            ]);
         }
 
-        $email = strtolower($data['email']);
+        $email = strtolower((string) $data['email']);
         $case->allowEmail($email);
         Mail::to($email)->send(new ShareCase($case, $email));
         CaseShareInvite::notifyShare($case, $email);
-        if ($officeIds !== []) {
-            $case->mergeOfficeIds($officeIds);
-        }
 
         return response()->json([
             'status' => 'sent',

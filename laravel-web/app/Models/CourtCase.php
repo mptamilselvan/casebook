@@ -83,6 +83,7 @@ class CourtCase extends Model
                 }
 
                 self::orWhereSharedOffice($query, $builder, $user);
+                self::orWhereApprovedShare($query, $builder, $user);
             });
         });
 
@@ -100,6 +101,7 @@ class CourtCase extends Model
                 }
 
                 self::orWhereSharedOffice($query, $builder, $user);
+                self::orWhereApprovedShare($query, $builder, $user);
             });
         });
 
@@ -257,6 +259,28 @@ class CourtCase extends Model
                         $inner->whereRaw("FIND_IN_SET(offices.id, {$column})");
                     }
                 });
+        });
+    }
+
+    protected static function orWhereApprovedShare(Builder $query, Builder $builder, User $user): void
+    {
+        $email = Str::lower(trim((string) $user->email));
+        if ($email === '') {
+            return;
+        }
+
+        // Match approved share entries by email; office_id is not required.
+        // MySQL JSON columns re-serialize with spaces; SQLite/Eloquent text stays compact.
+        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $email);
+        $column = $builder->qualifyColumn('allowed_users');
+        $query->orWhere(function (Builder $shared) use ($column, $escaped) {
+            $shared->whereRaw(
+                $column." like ? escape '!'",
+                ['%"email":"'.$escaped.'","approved":true%']
+            )->orWhereRaw(
+                $column." like ? escape '!'",
+                ['%"email": "'.$escaped.'", "approved": true%']
+            );
         });
     }
 

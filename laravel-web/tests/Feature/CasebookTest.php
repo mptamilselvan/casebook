@@ -282,7 +282,6 @@ class CasebookTest extends TestCase
         ]);
         $this->assertMatchesRegularExpression('/^[A-Z0-9]{10}$/', (string) $shareOffice->office_unique_id);
         $this->post(route('cases.share', $case), [
-            'email' => 'TestUser@Example.com',
             'mode' => CaseMode::Office->value,
             'office_id' => $shareOffice->office_unique_id,
         ])->assertRedirect(route('cases.index', [
@@ -293,9 +292,18 @@ class CasebookTest extends TestCase
 
         $case->refresh();
         $this->assertSame((string) $shareOffice->id, $case->office_id);
+        $this->assertSame([], $case->allowed_users ?? []);
+        Mail::assertNothingSent();
+        $this->assertSame(0, CaseShareInvite::query()->count());
+
+        $this->actingAs($this->user)->post(route('cases.share', $case), [
+            'email' => 'TestUser@Example.com',
+            'mode' => CaseMode::Personal->value,
+        ])->assertRedirect();
+        $this->assertSame((string) $shareOffice->id, $case->fresh()->office_id);
         $this->assertSame([
             ['email' => 'testuser@example.com', 'approved' => false],
-        ], $case->allowed_users);
+        ], $case->fresh()->allowed_users);
         $approveUrl = null;
         Mail::assertSent(ShareCase::class, function (ShareCase $mail) use ($case, &$approveUrl) {
             $approveUrl = $mail->approveUrl();
@@ -346,6 +354,10 @@ class CasebookTest extends TestCase
             ['email' => 'testuser@example.com', 'approved' => true],
         ], $case->fresh()->allowed_users);
         $this->assertNotNull($invite->fresh()->approved_at);
+        $this->actingAs($invitee)
+            ->get(route('cases.index', ['filter' => 'All']))
+            ->assertOk()
+            ->assertSee('A vs. B', false);
 
         $this->actingAs($this->user);
         Sanctum::actingAs($this->user);
@@ -691,12 +703,18 @@ class CasebookTest extends TestCase
             'mode' => CaseMode::Office->value,
         ]);
 
+        $this->get(route('cases.index'))
+            ->assertOk()
+            ->assertSee('Personal mode')
+            ->assertSee('Home dispute')
+            ->assertDontSee('Firm dispute')
+            ->assertDontSee('id="case-mode"', false);
+
         $this->get(route('cases.index', ['case' => $personal->id]))
             ->assertOk()
             ->assertSee('Home dispute')
             ->assertSee('Personal mode')
-            ->assertSee('id="case-mode"', false)
-            ->assertSee('value="personal" selected', false)
+            ->assertDontSee('id="case-mode"', false)
             ->assertDontSee('Firm dispute');
 
         $this->post(route('cases.mode', $personal), [

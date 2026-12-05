@@ -398,14 +398,22 @@ class _CaseListScreen extends StatelessWidget {
       child: Column(
         children: [
           CasebookTopBar(
-            title: state.mode == 'office' ? 'Office cases' : 'Personal cases',
+            title: 'Cases',
             onMenu: onMenu,
             onAvatar: onAccount,
             avatarLetter: avatarLetter(state),
             notifications: state.workspace?.notifications ?? const [],
             onApproveShare: state.approveShare,
             onApproveOfficeJoin: state.approveOfficeJoin,
-            subtitle: _AccountSubtitle(user: user),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 6),
+                _ModeBadge(office: state.mode == 'office'),
+                const SizedBox(height: 4),
+                _AccountSubtitle(user: user),
+              ],
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -455,6 +463,52 @@ class _CaseListScreen extends StatelessWidget {
                           ),
                       ],
                     ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModeBadge extends StatelessWidget {
+  const _ModeBadge({required this.office});
+
+  final bool office;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = office ? const Color(0xFF0F766E) : casebookPurple;
+    final background = office
+        ? const Color(0xFFECFDF5)
+        : const Color(0xFFF4F0FC);
+    final border = office
+        ? const Color(0xFF5EEAD4)
+        : const Color(0xFFDDD0FB);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            office ? Icons.apartment : Icons.person_outline,
+            size: 14,
+            color: color,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            office ? 'OFFICE MODE' : 'PERSONAL MODE',
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.4,
             ),
           ),
         ],

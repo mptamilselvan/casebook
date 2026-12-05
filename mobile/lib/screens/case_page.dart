@@ -77,15 +77,6 @@ class _CasePageState extends State<CasePage> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      TextField(
-                        controller: email,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: casebookField(
-                          'Email',
-                          hint: 'name@example.com',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
                       InputDecorator(
                         decoration: casebookField('Mode'),
                         child: DropdownButtonHideUnderline(
@@ -113,6 +104,17 @@ class _CasePageState extends State<CasePage> {
                           ),
                         ),
                       ),
+                      if (shareMode == 'personal') ...[
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: email,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: casebookField(
+                            'Email',
+                            hint: 'name@example.com',
+                          ),
+                        ),
+                      ],
                       if (shareMode == 'office') ...[
                         const SizedBox(height: 12),
                         TextField(
@@ -146,7 +148,7 @@ class _CasePageState extends State<CasePage> {
                         ? null
                         : () async {
                             final address = email.text.trim();
-                            if (address.isEmpty) {
+                            if (shareMode == 'personal' && address.isEmpty) {
                               setLocal(() => error = 'Enter an email.');
                               return;
                             }
@@ -175,7 +177,13 @@ class _CasePageState extends State<CasePage> {
                               }
                               if (mounted) {
                                 ScaffoldMessenger.of(this.context).showSnackBar(
-                                  const SnackBar(content: Text('Case id sent.')),
+                                  SnackBar(
+                                    content: Text(
+                                      shareMode == 'office'
+                                          ? 'Case shared with office.'
+                                          : 'Case id sent.',
+                                    ),
+                                  ),
                                 );
                               }
                             } catch (failure) {
@@ -365,30 +373,6 @@ class _CasePageState extends State<CasePage> {
               onStatus: widget.state.allows('CASE', 'edit')
                   ? (value) => _run(widget.state.updateStatus(item.id, value))
                   : null,
-              onMode: widget.state.allows('CASE', 'edit')
-                  ? (value) async {
-                      try {
-                        final stays = await widget.state.updateMode(
-                          item.id,
-                          value,
-                        );
-                        if (!mounted) {
-                          return;
-                        }
-                        widget.onChanged();
-                        if (!stays) {
-                          widget.onBack?.call();
-                        }
-                      } on Exception catch (error) {
-                        if (!context.mounted) {
-                          return;
-                        }
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(error.toString())),
-                        );
-                      }
-                    }
-                  : null,
               onEdit: widget.state.allows('CASE', 'edit')
                   ? () async {
                       await editCase(context, widget.state, item);
@@ -426,7 +410,6 @@ class _CaseHeader extends StatelessWidget {
     required this.item,
     required this.onSetHearing,
     required this.onStatus,
-    required this.onMode,
     required this.onEdit,
     required this.onToggleStar,
     required this.onShare,
@@ -435,7 +418,6 @@ class _CaseHeader extends StatelessWidget {
   final CaseDetail item;
   final VoidCallback? onSetHearing;
   final ValueChanged<String>? onStatus;
-  final ValueChanged<String>? onMode;
   final VoidCallback? onEdit;
   final VoidCallback? onToggleStar;
   final VoidCallback? onShare;
@@ -500,6 +482,77 @@ class _CaseHeader extends StatelessWidget {
                             ),
                           ),
                         ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 14,
+                                  color: _isHearingToday(item.nextHearing)
+                                      ? const Color(0xFFEF4444)
+                                      : casebookBlue,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  item.nextHearing == null ||
+                                          item.nextHearing!.isEmpty
+                                      ? 'Hearing: Not set'
+                                      : 'Hearing: ${formatDay(item.nextHearing)}',
+                                  style: TextStyle(
+                                    color: _isHearingToday(item.nextHearing)
+                                        ? const Color(0xFFEF4444)
+                                        : casebookBlue,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            for (final office in item.offices)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFECFDF5),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: const Color(0xFF99F6E4),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.apartment,
+                                      size: 14,
+                                      color: Color(0xFF0F766E),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      office.city == null
+                                          ? office.name
+                                          : '${office.name} · ${office.city}',
+                                      style: const TextStyle(
+                                        color: Color(0xFF0F766E),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
                         child: Column(
@@ -600,18 +653,6 @@ class _CaseHeader extends StatelessWidget {
                         ),
                     ],
                   ),
-                  if (item.nextHearing != null)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 12, bottom: 4),
-                      child: Text(
-                        formatDay(item.nextHearing),
-                        style: const TextStyle(
-                          color: casebookBlue,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ],
@@ -636,15 +677,6 @@ class _CaseHeader extends StatelessWidget {
                   foreground: casebookText,
                   expand: true,
                 ),
-                for (final office in item.offices)
-                  _Tag(
-                    icon: Icons.apartment,
-                    label: office.city == null
-                        ? office.name
-                        : '${office.name} (${office.city})',
-                    background: const Color(0xFFF3F4F6),
-                    foreground: casebookText,
-                  ),
                 if ((item.clientPhone ?? '').trim().isNotEmpty)
                   _Tag(
                     icon: Icons.phone,
@@ -681,27 +713,6 @@ class _CaseHeader extends StatelessWidget {
                     label: CaseStatus.label(item.status),
                     background: CaseStatus.background(item.status),
                     foreground: CaseStatus.foreground(item.status),
-                  ),
-                if (onMode != null)
-                  PopupMenuButton<String>(
-                    onSelected: onMode,
-                    color: Colors.white,
-                    padding: EdgeInsets.zero,
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'personal', child: Text('Personal')),
-                      PopupMenuItem(value: 'office', child: Text('Office')),
-                    ],
-                    child: _Tag(
-                      label: item.mode == 'office' ? 'Office' : 'Personal',
-                      background: const Color(0xFFF3F4F6),
-                      foreground: const Color(0xFF4B5563),
-                    ),
-                  )
-                else
-                  _Tag(
-                    label: item.mode == 'office' ? 'Office' : 'Personal',
-                    background: const Color(0xFFF3F4F6),
-                    foreground: const Color(0xFF4B5563),
                   ),
               ],
             ),
@@ -1691,6 +1702,17 @@ class _TasksState extends State<_Tasks> {
       ),
     );
   }
+}
+
+bool _isHearingToday(String? value) {
+  final date = DateTime.tryParse(value ?? '');
+  if (date == null) {
+    return false;
+  }
+  final now = DateTime.now();
+  return date.year == now.year &&
+      date.month == now.month &&
+      date.day == now.day;
 }
 
 void showSavedFile(BuildContext context, File file) {

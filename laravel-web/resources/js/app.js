@@ -260,6 +260,22 @@ window.casebookPage = function (config) {
             }
             return this.courtValue().trim() !== '';
         },
+        goToCaseStep(step) {
+            if (step === 2 && !this.stepReady()) {
+                return;
+            }
+
+            this.modalStep = step;
+            this.$nextTick(() => {
+                const body = this.$refs.newCaseBody;
+                if (body) {
+                    body.scrollTop = 0;
+                }
+                if (step === 2) {
+                    document.getElementById('new-case-number')?.focus({ preventScroll: true });
+                }
+            });
+        },
         applyCourtType() {
             if (this.courtType === 'supreme') {
                 this.state = '';

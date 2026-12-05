@@ -341,7 +341,12 @@ class CaseController extends Controller
         RoleAccess::authorize($request->user(), 'CASE', 'edit');
 
         $validator = Validator::make($request->all(), [
-            'email' => ['required', 'email', 'max:255'],
+            'email' => [
+                'nullable',
+                'email',
+                'max:255',
+                Rule::requiredIf(fn () => $request->input('mode') === CaseMode::Personal->value),
+            ],
             'mode' => ['required', Rule::in([CaseMode::Personal->value, CaseMode::Office->value])],
             'office_id' => [
                 'nullable',
@@ -375,15 +380,15 @@ class CaseController extends Controller
                     ->withInput()
                     ->with('share_case', true);
             }
+            $case->mergeOfficeIds($officeIds);
+
+            return $this->redirectToCase($request, $case)->with('status', 'Case shared with office.');
         }
 
-        $email = strtolower($data['email']);
+        $email = strtolower((string) $data['email']);
         $case->allowEmail($email);
         Mail::to($email)->send(new ShareCase($case, $email));
         CaseShareInvite::notifyShare($case, $email);
-        if ($officeIds !== []) {
-            $case->mergeOfficeIds($officeIds);
-        }
 
         return $this->redirectToCase($request, $case)->with('status', 'Case id sent.');
     }

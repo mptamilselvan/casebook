@@ -40,11 +40,17 @@
                         @if (filled($active->case_unique_id))
                             <p class="text-sm font-semibold text-gray-500 mb-2">{{ $active->case_unique_id }}</p>
                         @endif
-                        <div class="flex items-center gap-2 text-sm font-semibold mb-3">
-                            <x-icon name="calendar-days" class="w-4 h-4 {{ $active->next_hearing?->isToday() ? 'text-red-500' : 'text-blue-500' }}" />
-                            <span class="{{ $active->next_hearing?->isToday() ? 'text-red-500' : 'text-blue-500' }}">
+                        <div class="flex flex-wrap items-center gap-2 mb-3">
+                            <span class="inline-flex items-center gap-1.5 text-sm font-semibold {{ $active->next_hearing?->isToday() ? 'text-red-500' : 'text-blue-500' }}">
+                                <x-icon name="calendar-days" class="w-4 h-4" />
                                 Hearing: {{ $active->next_hearing ? ($active->next_hearing->isToday() ? 'Today' : $active->next_hearing->toDateString()) : 'Not set' }}
                             </span>
+                            @foreach ($active->offices() as $caseOffice)
+                                <span class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold" style="background:#ECFDF5;color:#0F766E;border:1px solid #99F6E4">
+                                    <x-icon name="building" class="w-3.5 h-3.5" />
+                                    {{ $caseOffice->name }}@if (filled($caseOffice->city)) · {{ $caseOffice->city }}@endif
+                                </span>
+                            @endforeach
                         </div>
                         <p class="text-lg mb-3">{{ $active->parties_label }}</p>
                         <div class="mb-3">
@@ -62,12 +68,6 @@
                                 <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full">{{ $active->caseType->label() }}</span>
                             @endif
                             <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full">{{ $active->court }}</span>
-                            @foreach ($active->offices() as $caseOffice)
-                                <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full inline-flex items-center gap-1.5">
-                                    <x-icon name="building" class="w-3 h-3 text-blue-500" />
-                                    {{ $caseOffice->name }}@if (filled($caseOffice->city)) ({{ $caseOffice->city }})@endif
-                                </span>
-                            @endforeach
                             @if (filled($active->client_phone))
                                 <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full">{{ $active->client_phone }}</span>
                             @endif
@@ -89,23 +89,6 @@
                             @else
                             <span class="rounded-full px-3 py-1 text-xs font-bold uppercase" style="background: {{ $statusBg }}; color: {{ $statusFg }}">{{ \App\Support\Casebook::STATUSES[$caseStatus] }}</span>
                             @endif
-                            @php
-                                $caseMode = \App\Enums\CaseMode::tryFrom((string) $active->mode) ?? \App\Enums\CaseMode::Personal;
-                            @endphp
-                            @if ($can['CASE']['edit'])
-                            <form method="POST" action="{{ route('cases.mode', $active) }}" class="inline-flex items-center gap-2">
-                                @csrf
-                                @include('casebook.partials.return-fields')
-                                <label for="case-mode" class="text-xs font-semibold text-gray-500">Mode</label>
-                                <select id="case-mode" name="mode" onchange="this.form.submit()" class="rounded-full border-0 px-3 py-1 text-xs font-bold uppercase outline-none bg-gray-100 text-gray-600">
-                                    @foreach (\App\Enums\CaseMode::cases() as $mode)
-                                        <option value="{{ $mode->value }}" @selected($caseMode === $mode)>{{ $mode->label() }}</option>
-                                    @endforeach
-                                </select>
-                            </form>
-                            @else
-                            <span class="rounded-full px-3 py-1 text-xs font-bold uppercase bg-gray-100 text-gray-600">{{ $caseMode->label() }}</span>
-                            @endif
                         </div>
                         @if ($can['CASE']['edit'] || $can['STAR_CASE']['edit'] || $can['PIN_CASE']['edit'] || ($active->is_pinned && ($can['STAR_CASE']['view'] || $can['PIN_CASE']['view'])))
                         <div class="mt-4 flex flex-wrap items-center gap-2">
@@ -124,13 +107,18 @@
                                         @include('casebook.partials.return-fields')
                                         <div class="px-7 pt-7 pb-5">
                                             <h2 class="text-center text-xl font-bold text-gray-900">Share case</h2>
-                                            <label for="share-email" class="mt-4 block text-sm font-semibold text-gray-800 break-all">{{ $active->case_unique_id }}</label>
-                                            <input id="share-email" type="email" name="email" value="{{ session('share_case') ? old('email') : '' }}" required placeholder="name@example.com" class="mt-2 w-full bg-white border border-gray-300 rounded-lg p-3 text-sm outline-none focus:border-blue-500">
+                                            <p class="mt-4 text-sm font-semibold text-gray-800 break-all">{{ $active->case_unique_id }}</p>
                                             <label for="share-mode" class="mt-4 block text-sm font-semibold text-gray-800">Mode</label>
                                             <select id="share-mode" name="mode" x-model="shareMode" class="mt-2 w-full bg-white border border-gray-300 rounded-lg p-3 text-sm outline-none focus:border-blue-500">
                                                 <option value="personal">Personal</option>
                                                 <option value="office">Office</option>
                                             </select>
+                                            <template x-if="shareMode === 'personal'">
+                                                <div>
+                                                    <label for="share-email" class="mt-4 block text-sm font-semibold text-gray-800">Email</label>
+                                                    <input id="share-email" type="email" name="email" value="{{ session('share_case') ? old('email') : '' }}" :required="shareMode === 'personal'" placeholder="name@example.com" class="mt-2 w-full bg-white border border-gray-300 rounded-lg p-3 text-sm outline-none focus:border-blue-500">
+                                                </div>
+                                            </template>
                                             <template x-if="shareMode === 'office'">
                                                 <div>
                                                     <label for="share-office-id" class="mt-4 block text-sm font-semibold text-gray-800">Office unique id</label>
@@ -476,9 +464,16 @@
         </div>
     @else
         <header class="h-16 shrink-0 sticky top-0 z-30 bg-white border-b border-gray-200 dark:border-[#262833] flex items-center justify-between px-6">
-            <div>
-                <h2 class="text-lg font-bold">Cases</h2>
-                <p class="text-xs text-gray-500">{{ \App\Enums\CaseMode::current()?->label() }} mode</p>
+            <div class="min-w-0 flex items-center gap-3">
+                @php
+                    $listMode = \App\Enums\CaseMode::current() ?? \App\Enums\CaseMode::Personal;
+                    $isOfficeMode = $listMode === \App\Enums\CaseMode::Office;
+                @endphp
+                <span class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wide" style="{{ $isOfficeMode ? 'background:#ECFDF5;color:#0F766E;border:1px solid #5EEAD4' : 'background:#F4F0FC;color:#6523EE;border:1px solid #DDD0FB' }}">
+                    <x-icon :name="$isOfficeMode ? 'building' : 'user'" class="w-3.5 h-3.5" />
+                    {{ $listMode->label() }} mode
+                </span>
+                <h2 class="text-lg font-bold leading-tight">Cases</h2>
             </div>
             @include('casebook.partials.notifications')
         </header>

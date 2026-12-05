@@ -267,7 +267,7 @@ class AppState extends ChangeNotifier {
   }) async {
     final shareMode = mode == 'office' ? 'office' : 'personal';
     await api.postJson('cases/$caseId/share', {
-      'email': email,
+      if (shareMode == 'personal') 'email': email.trim(),
       'mode': shareMode,
       'office_id': shareMode == 'office' && officeUniqueId.trim().isNotEmpty
           ? officeUniqueId.trim()

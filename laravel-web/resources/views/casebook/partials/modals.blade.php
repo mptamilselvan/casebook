@@ -91,7 +91,7 @@
 
 @if ($can['CASE']['create'])
 <div x-show="newCaseOpen" x-cloak class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <form method="POST" action="{{ route('cases.store') }}" class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh] overflow-hidden" @click.stop @submit="if (modalStep === 1) { $event.preventDefault(); if (stepReady()) modalStep = 2 }">
+    <form method="POST" action="{{ route('cases.store') }}" class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh] overflow-hidden" @click.stop @submit="if (modalStep === 1) { $event.preventDefault(); goToCaseStep(2) }">
         @csrf
         @include('casebook.partials.return-fields')
         <div class="flex items-center justify-between p-5 border-b border-gray-200 dark:border-[#262833]">
@@ -101,7 +101,7 @@
             </div>
             <button type="button" @click="newCaseOpen = false" class="text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-[#16181D] p-1.5 rounded-md"><x-icon name="x" class="w-5 h-5" /></button>
         </div>
-        <div class="p-6 overflow-y-auto" style="min-height:0;flex:1 1 auto">
+        <div x-ref="newCaseBody" class="p-6 overflow-y-auto" style="min-height:0;flex:1 1 auto">
             @if (session('modal') === 'new-case' && $errors->any())
                 <p class="text-sm text-red-500 mb-4">{{ $errors->first() }}</p>
             @endif
@@ -222,7 +222,7 @@
                 </div>
             </div>
             <div x-show="modalStep === 1" class="pt-5">
-                <button type="button" @click="if (stepReady()) modalStep = 2" :disabled="!stepReady()" class="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold disabled:opacity-50">Next Details <x-icon name="chevron-right" class="w-4 h-4 inline" /></button>
+                <button type="button" @click="goToCaseStep(2)" :disabled="!stepReady()" class="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold disabled:opacity-50">Next Details <x-icon name="chevron-right" class="w-4 h-4 inline" /></button>
             </div>
             <div x-show="modalStep === 2" x-cloak class="space-y-5">
                 <div class="flex items-end gap-2">
