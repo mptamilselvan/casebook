@@ -85,14 +85,23 @@ class OfficeJoinInvite extends Model
                 continue;
             }
 
-            Mail::to($admin->email)->send(new OfficeJoinRequestMail($office, $requester, $admin));
-            app(OneSignal::class)->notifyUser($admin->id, $office->name, $message, [
-                'type' => 'office_join',
-                'action' => 'approve_office_join',
-                'office_id' => $office->id,
-                'requester_id' => $requester->id,
-                'invite_id' => $invite->id,
-            ]);
+            try {
+                Mail::to($admin->email)->send(new OfficeJoinRequestMail($office, $requester, $admin));
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+
+            try {
+                app(OneSignal::class)->notifyUser($admin->id, $office->name, $message, [
+                    'type' => 'office_join',
+                    'action' => 'approve_office_join',
+                    'office_id' => $office->id,
+                    'requester_id' => $requester->id,
+                    'invite_id' => $invite->id,
+                ]);
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
         }
     }
 

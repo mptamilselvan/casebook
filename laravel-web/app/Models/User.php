@@ -43,6 +43,20 @@ class User extends Authenticatable implements MustVerifyEmail
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, MustVerifyEmailTrait, Notifiable;
 
+    protected $attributes = [
+        'role' => self::ROLE_ADMIN,
+        'is_enabled' => true,
+    ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            if (! filled($user->role)) {
+                $user->role = self::ROLE_ADMIN;
+            }
+        });
+    }
+
     public function isSuperAdmin(): bool
     {
         return $this->role === self::ROLE_SUPERADMIN;

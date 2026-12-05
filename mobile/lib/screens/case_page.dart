@@ -478,14 +478,7 @@ class _CaseHeader extends StatelessWidget {
                       if ((item.caseUniqueId ?? '').trim().isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            item.caseUniqueId!,
-                            style: const TextStyle(
-                              color: casebookMuted,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                          child: CopyableId(value: item.caseUniqueId!),
                         ),
                       Padding(
                         padding: const EdgeInsets.only(top: 8),

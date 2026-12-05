@@ -40,10 +40,6 @@ class OneSignal
                 'data' => $data,
             ]);
 
-        if ($response->serverError()) {
-            $response->throw();
-        }
-
         if ($response->failed()) {
             Log::warning('OneSignal push was not delivered.', [
                 'user_id' => $userId,

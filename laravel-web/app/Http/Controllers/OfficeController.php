@@ -227,8 +227,24 @@ class OfficeController extends Controller
             return redirect()->route('offices.index')->with('status', $message);
         }
 
+        $alreadyRequested = $office->memberships()->contains(
+            fn (array $row) => (int) $row['user_id'] === (int) $user->id
+        );
+
         $office->addMember((int) $user->id, false);
         OfficeJoinInvite::notifyAdmins($office, $user);
+
+        if ($alreadyRequested) {
+            $message = 'Join request already sent.';
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => $message,
+                    'notifications' => CasebookData::notifications(),
+                ]);
+            }
+
+            return redirect()->route('offices.index')->with('status', $message);
+        }
 
         if ($request->expectsJson()) {
             return response()->json([

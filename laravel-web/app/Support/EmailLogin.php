@@ -53,7 +53,7 @@ class EmailLogin
             $user->markEmailAsVerified();
         }
 
-        if ($user->owner_id === null && $user->role === User::ROLE_MEMBER) {
+        if ($user->owner_id === null && ! $user->isSuperAdmin() && $user->role !== User::ROLE_ADMIN) {
             $user->forceFill(['role' => User::ROLE_ADMIN])->save();
         }
 

@@ -335,13 +335,32 @@ class AppState extends ChangeNotifier {
     await load(caseId: caseId);
   }
 
-  Future<String> requestJoinOffice(String officeUniqueId) async {
-    final email = user?.email ?? '';
+  Future<String> requestJoinOffice(
+    String officeUniqueId, {
+    bool refresh = true,
+  }) async {
+    final email = (user?.email ?? '').trim();
+    if (email.isEmpty) {
+      throw ApiException('Sign in again, then retry the join request.');
+    }
+    final uniqueId = officeUniqueId.trim().toUpperCase().replaceAll(
+      RegExp(r'[^A-Z0-9]'),
+      '',
+    );
+    if (uniqueId.isEmpty) {
+      throw ApiException('Enter a valid office unique id.');
+    }
     final result = await api.postJson('offices/join-request', {
       'email': email,
-      'office_unique_id': officeUniqueId.trim(),
+      'office_unique_id': uniqueId,
     });
-    await load(caseId: workspace?.active?.id);
+    if (refresh) {
+      try {
+        await load(caseId: workspace?.active?.id);
+      } catch (_) {
+        // Join already succeeded; list refresh is best-effort.
+      }
+    }
     if (result is Map && result['status'] is String) {
       return result['status'] as String;
     }

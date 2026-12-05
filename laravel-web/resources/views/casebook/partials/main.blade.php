@@ -58,7 +58,9 @@
                     <div class="min-w-0">
                         <h2 class="text-2xl font-bold mb-1">{{ $active->title }}</h2>
                         @if (filled($active->case_unique_id))
-                            <p class="text-sm font-semibold text-gray-500 mb-2">{{ $active->case_unique_id }}</p>
+                            <div class="mb-2">
+                                <x-copyable :value="$active->case_unique_id" />
+                            </div>
                         @endif
                         <div class="flex flex-wrap items-center gap-2 mb-3">
                             <span class="inline-flex items-center gap-1.5 text-sm font-semibold {{ $active->next_hearing?->isToday() ? 'text-red-500' : 'text-blue-500' }}">

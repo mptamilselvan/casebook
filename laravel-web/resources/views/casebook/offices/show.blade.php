@@ -16,7 +16,9 @@
             </div>
         </div>
         @if (filled($office->office_unique_id))
-            <p class="mt-2 text-sm font-semibold text-gray-500 break-all">{{ $office->office_unique_id }}</p>
+            <div class="mt-2">
+                <x-copyable :value="$office->office_unique_id" />
+            </div>
         @endif
         @if (filled($office->city) || filled($office->address))
             <p class="mt-1 text-sm text-gray-500">{{ collect([$office->city, $office->address])->filter()->implode(', ') }}</p>

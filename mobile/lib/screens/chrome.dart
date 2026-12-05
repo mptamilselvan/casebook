@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
@@ -58,6 +59,7 @@ class CasebookTopBar extends StatelessWidget {
     this.menuColor,
     this.menuButtonStyle = false,
     this.actions = const [],
+    this.titleTrailing,
   });
 
   final String title;
@@ -67,6 +69,7 @@ class CasebookTopBar extends StatelessWidget {
   final Color? menuColor;
   final bool menuButtonStyle;
   final List<Widget> actions;
+  final Widget? titleTrailing;
   final VoidCallback? onAvatar;
   final String avatarLetter;
   final bool searching;
@@ -233,17 +236,30 @@ class CasebookTopBar extends StatelessWidget {
             ),
             if (!searching)
               Padding(
-                padding: const EdgeInsets.only(left: 4, top: 4),
+                padding: const EdgeInsets.only(left: 4, top: 4, right: 4),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: casebookText,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: casebookText,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (titleTrailing != null) ...[
+                          const SizedBox(width: 8),
+                          titleTrailing!,
+                        ],
+                      ],
                     ),
                     ?subtitle,
                   ],
@@ -918,6 +934,47 @@ class SectionLabel extends StatelessWidget {
           fontWeight: FontWeight.w700,
         ),
       ),
+    );
+  }
+}
+
+class CopyableId extends StatelessWidget {
+  const CopyableId({super.key, required this.value, this.fontSize = 13});
+
+  final String value;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Flexible(
+          child: Text(
+            value,
+            style: TextStyle(
+              color: casebookMuted,
+              fontSize: fontSize,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        IconButton(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: value));
+            if (!context.mounted) {
+              return;
+            }
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Copied')),
+            );
+          },
+          tooltip: 'Copy',
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          icon: const Icon(Icons.copy, size: 16, color: casebookMuted),
+        ),
+      ],
     );
   }
 }

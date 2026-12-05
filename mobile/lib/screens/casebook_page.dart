@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../api.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -1252,6 +1253,128 @@ class _ListChip extends StatelessWidget {
   }
 }
 
+class _JoinOfficeDialog extends StatefulWidget {
+  const _JoinOfficeDialog({
+    required this.email,
+    required this.onSubmit,
+  });
+
+  final String email;
+  final Future<String> Function(String uniqueId) onSubmit;
+
+  @override
+  State<_JoinOfficeDialog> createState() => _JoinOfficeDialogState();
+}
+
+class _JoinOfficeDialogState extends State<_JoinOfficeDialog> {
+  late final TextEditingController email;
+  late final TextEditingController uniqueId;
+  var busy = false;
+  var error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    email = TextEditingController(text: widget.email);
+    uniqueId = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    email.dispose();
+    uniqueId.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (busy) {
+      return;
+    }
+    if (uniqueId.text.trim().isEmpty) {
+      setState(() => error = 'Enter an office unique id.');
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = '';
+    });
+    try {
+      final message = await widget.onSubmit(uniqueId.text);
+      if (!mounted) {
+        return;
+      }
+      Navigator.pop(context, message);
+    } catch (failure) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        busy = false;
+        error = failure is ApiException ? failure.message : failure.toString();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: Colors.white,
+      title: const Text('Join office'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: email,
+              readOnly: true,
+              decoration: casebookField('Email'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: uniqueId,
+              enabled: !busy,
+              textCapitalization: TextCapitalization.characters,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _submit(),
+              decoration: casebookField(
+                'Office unique id',
+                hint: 'e.g. AB12CD34EF',
+              ),
+            ),
+            if (error.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                error,
+                style: const TextStyle(color: Color(0xFFDC2626)),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: busy ? null : _submit,
+          child: busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: casebookPurple,
+                  ),
+                )
+              : const Text('Send'),
+        ),
+      ],
+    );
+  }
+}
+
 class _OfficesScreen extends StatefulWidget {
   const _OfficesScreen({
     super.key,
@@ -1421,103 +1544,30 @@ class _OfficesScreenState extends State<_OfficesScreen> {
   }
 
   Future<void> _openJoinByUniqueId() async {
-    final uniqueId = TextEditingController();
-    final signedInEmail = widget.state.user?.email ?? '';
-    var localError = '';
-    var localBusy = false;
-    try {
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) {
-          return StatefulBuilder(
-            builder: (_, setLocal) {
-              return AlertDialog(
-                backgroundColor: Colors.white,
-                title: const Text('Join office'),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextField(
-                      controller: TextEditingController(text: signedInEmail),
-                      readOnly: true,
-                      decoration: casebookField('Email'),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: uniqueId,
-                      decoration: casebookField(
-                        'Office unique id',
-                        hint: 'e.g. AB12CD34EF',
-                      ),
-                    ),
-                    if (localError.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        localError,
-                        style: const TextStyle(color: Color(0xFFDC2626)),
-                      ),
-                    ],
-                  ],
-                ),
-                actions: [
-                  TextButton(
-                    onPressed:
-                        localBusy ? null : () => Navigator.pop(dialogContext),
-                    child: const Text('Cancel'),
-                  ),
-                  TextButton(
-                    onPressed: localBusy
-                        ? null
-                        : () async {
-                            if (uniqueId.text.trim().isEmpty) {
-                              setLocal(
-                                () => localError = 'Enter an office unique id.',
-                              );
-                              return;
-                            }
-                            setLocal(() {
-                              localBusy = true;
-                              localError = '';
-                            });
-                            try {
-                              final message = await widget.state
-                                  .requestJoinOffice(uniqueId.text);
-                              if (dialogContext.mounted) {
-                                Navigator.pop(dialogContext);
-                              }
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(message)),
-                                );
-                              }
-                            } catch (failure) {
-                              setLocal(() {
-                                localBusy = false;
-                                localError = '$failure';
-                              });
-                            }
-                          },
-                    child: localBusy
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              color: casebookPurple,
-                            ),
-                          )
-                        : const Text('Send'),
-                  ),
-                ],
-              );
-            },
-          );
-        },
-      );
-    } finally {
-      uniqueId.dispose();
+    final message = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => _JoinOfficeDialog(
+        email: widget.state.user?.email ?? '',
+        onSubmit: (uniqueId) => widget.state.requestJoinOffice(
+          uniqueId,
+          refresh: false,
+        ),
+      ),
+    );
+    if (!mounted || message == null) {
+      return;
     }
+    try {
+      await widget.state.load(caseId: widget.state.workspace?.active?.id);
+    } catch (_) {
+      // Join already succeeded.
+    }
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   bool get _atList => selected == null && !creating;
@@ -1541,13 +1591,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (uniqueId != null && uniqueId.isNotEmpty)
-            Text(
-              uniqueId,
-              style: const TextStyle(
-                color: casebookMuted,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            CopyableId(value: uniqueId, fontSize: 14),
           if (_place(office) != null) ...[
             if (uniqueId != null && uniqueId.isNotEmpty)
               const SizedBox(height: 4),
@@ -1915,50 +1959,63 @@ class _OfficesScreenState extends State<_OfficesScreen> {
               notifications: widget.state.workspace?.notifications ?? const [],
               onApproveShare: widget.state.approveShare,
               onApproveOfficeJoin: widget.state.approveOfficeJoin,
-              actions: [
-                if (onOffice) ...[
-                  Material(
-                    color: const Color(0xFF0F766E),
-                    borderRadius: BorderRadius.circular(10),
-                    child: InkWell(
-                      onTap: _back,
-                      borderRadius: BorderRadius.circular(10),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.arrow_back, size: 18, color: Colors.white),
-                            SizedBox(width: 4),
-                            Text(
-                              'Leave office',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
+              titleTrailing: onOffice
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Material(
+                          color: const Color(0xFF0F766E),
+                          borderRadius: BorderRadius.circular(10),
+                          child: InkWell(
+                            onTap: _back,
+                            borderRadius: BorderRadius.circular(10),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
                               ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.arrow_back,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'Leave office',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        PopupMenuButton<String>(
+                          icon: const Icon(
+                            Icons.more_vert,
+                            color: casebookText,
+                          ),
+                          onSelected: (value) {
+                            if (value == 'edit') {
+                              _showEdit(office);
+                            }
+                          },
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: Text('Edit office'),
                             ),
                           ],
                         ),
-                      ),
-                    ),
-                  ),
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert, color: casebookText),
-                    onSelected: (value) {
-                      if (value == 'edit') {
-                        _showEdit(office);
-                      }
-                    },
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(value: 'edit', child: Text('Edit office')),
-                    ],
-                  ),
-                ],
-              ],
+                      ],
+                    )
+                  : null,
             ),
             if (_atList)
               Padding(
