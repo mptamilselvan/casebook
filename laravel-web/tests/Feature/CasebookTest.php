@@ -106,19 +106,25 @@ class CasebookTest extends TestCase
             ->assertSee('Share')
             ->assertSee($case->case_unique_id)
             ->assertDontSee('>People</p>', false)
+            ->assertSee('Ramesh Kumar vs. State of TN')
+            ->assertSee('9876543210')
+            ->assertSee('O.S. 10/2026')
+            ->assertSee('(W.P. - Writ Petition)')
+            ->assertSee('Madras High Court')
             ->assertSee('Ramesh Kumar')
-            ->assertSee('W.P. - Writ Petition')
             ->assertDontSee('Not a party');
 
         $this->get(route('cases.index', ['filter' => 'All']))
             ->assertOk()
             ->assertSee('District court')
             ->assertSee('High court')
-            ->assertSee('Supreme court');
+            ->assertSee('Supreme court')
+            ->assertSee('Madras High Court');
 
         $this->get(route('cases.index', ['filter' => 'High court']))
             ->assertOk()
-            ->assertSee('O.S. 10/2026');
+            ->assertSee('O.S. 10/2026')
+            ->assertSee('Madras High Court');
 
         $this->get(route('cases.index', ['filter' => 'District court']))
             ->assertOk()
@@ -923,7 +929,9 @@ class CasebookTest extends TestCase
             ->assertOk()
             ->assertDontSee('Join office')
             ->assertSee('Back')
-            ->assertSee('Leave office')
+            ->assertDontSee('Leave office')
+            ->assertSee('Edit')
+            ->assertSee('Delete office')
             ->assertSee($office->office_unique_id)
             ->assertSee('Total cases')
             ->assertSee('Total members')
@@ -934,7 +942,7 @@ class CasebookTest extends TestCase
             ->assertDontSee('id="office-join-popup"', false)
             ->assertDontSee('id="office-join-email"', false);
 
-        $joiner = User::factory()->create();
+        $joiner = User::factory()->create(['role' => User::ROLE_MEMBER]);
         $invitation = null;
         $this->post(route('offices.join', $office), [
             'email' => $joiner->email,
@@ -1157,6 +1165,90 @@ class CasebookTest extends TestCase
         $this->assertSame([
             ['user_id' => $joiner->id, 'approved' => true],
         ], $office->fresh()->members);
+
+        $this->actingAs($joiner)
+            ->get(route('offices.show', $office))
+            ->assertOk()
+            ->assertSee('Leave office')
+            ->assertDontSee('Delete office')
+            ->assertDontSee('offices/'.$office->id.'/edit', false);
+
+        $this->actingAs($joiner)
+            ->post(route('offices.leave', $office))
+            ->assertRedirect(route('offices.index'));
+
+        $this->assertSame([], $office->fresh()->members);
+        $this->actingAs($joiner)->get(route('offices.show', $office))->assertForbidden();
+    }
+
+    public function test_office_owner_can_soft_delete_office_and_its_cases(): void
+    {
+        $office = Office::query()->create([
+            'owner_id' => $this->user->id,
+            'name' => 'Delete Desk',
+            'city' => 'Chennai',
+            'address' => '',
+            'members' => [],
+            'join_requests' => [],
+        ]);
+        $otherUser = User::factory()->create();
+        $sharedOffice = Office::query()->create([
+            'owner_id' => $otherUser->id,
+            'name' => 'Shared Desk',
+            'city' => 'Madurai',
+            'address' => '',
+            'members' => [],
+            'join_requests' => [],
+        ]);
+
+        $officeCase = CourtCase::query()->create([
+            'title' => 'Office Case',
+            'case_number' => 'DEL 1',
+            'case_year' => '2026',
+            'court' => 'Madras High Court',
+            'parties_label' => 'Owner vs. Delete',
+            'mode' => CaseMode::Office->value,
+            'office_id' => (string) $office->id,
+            'user_id' => $this->user->id,
+        ]);
+        $csvCase = CourtCase::query()->create([
+            'title' => 'CSV Office Case',
+            'case_number' => 'DEL 2',
+            'case_year' => '2026',
+            'court' => 'Madras High Court',
+            'parties_label' => 'Other vs. Delete',
+            'mode' => CaseMode::Personal->value,
+            'office_id' => $sharedOffice->id.','.$office->id,
+            'user_id' => $otherUser->id,
+        ]);
+        $unrelated = CourtCase::query()->create([
+            'title' => 'Keep Case',
+            'case_number' => 'DEL 3',
+            'case_year' => '2026',
+            'court' => 'Madras High Court',
+            'parties_label' => 'Keep vs. Delete',
+            'mode' => CaseMode::Personal->value,
+            'office_id' => (string) $sharedOffice->id,
+            'user_id' => $otherUser->id,
+        ]);
+
+        $this->actingAs($otherUser)
+            ->delete(route('offices.destroy', $office))
+            ->assertForbidden();
+
+        $this->actingAs($this->user)
+            ->delete(route('offices.destroy', $office))
+            ->assertRedirect(route('offices.index'))
+            ->assertSessionHas('status', 'Delete Desk was deleted.');
+
+        $this->assertSoftDeleted($office);
+        $this->assertSoftDeleted($officeCase);
+        $this->assertSoftDeleted($csvCase);
+        $this->assertNull($unrelated->fresh()->deleted_at);
+        $this->assertNull($sharedOffice->fresh()->deleted_at);
+
+        $this->get(route('offices.show', $office))->assertNotFound();
+        $this->getJson('/api/offices/'.$office->id)->assertNotFound();
     }
 
     public function test_cases_linked_by_csv_office_id_appear_in_lists(): void

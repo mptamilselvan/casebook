@@ -691,6 +691,9 @@ class OfficeDetail {
     required this.cases,
     this.roles = const [],
     this.joinRequests = const [],
+    this.canLeave = false,
+    this.canEdit = false,
+    this.canDelete = false,
   });
 
   final int caseCount;
@@ -699,11 +702,23 @@ class OfficeDetail {
   final List<OfficeCaseRow> cases;
   final List<OfficeRole> roles;
   final List<OfficeJoinRequest> joinRequests;
+  final bool canLeave;
+  final bool canEdit;
+  final bool canDelete;
 
   factory OfficeDetail.fromJson(Map<String, dynamic> json) {
     return OfficeDetail(
       caseCount: (json['case_count'] as num?)?.toInt() ?? 0,
       memberCount: (json['member_count'] as num?)?.toInt() ?? 0,
+      canLeave: json['can_leave'] == true ||
+          json['can_leave'] == 1 ||
+          json['can_leave'] == '1',
+      canEdit: json['can_edit'] == true ||
+          json['can_edit'] == 1 ||
+          json['can_edit'] == '1',
+      canDelete: json['can_delete'] == true ||
+          json['can_delete'] == 1 ||
+          json['can_delete'] == '1',
       members: [
         for (final item in json['members'] as List? ?? const [])
           if (item is Map) OfficeMember.fromJson(Map<String, dynamic>.from(item)),

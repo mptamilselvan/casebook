@@ -467,14 +467,45 @@ class _CaseHeader extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        item.title,
-                        style: const TextStyle(
-                          color: casebookText,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                      Text.rich(
+                        TextSpan(
+                          text: item.title,
+                          style: const TextStyle(
+                            color: casebookText,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          children: [
+                            if ((item.caseTypeLabel ?? '').trim().isNotEmpty)
+                              TextSpan(
+                                text: ' (${item.caseTypeLabel})',
+                                style: const TextStyle(
+                                  color: casebookMuted,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
+                      if (item.partiesLabel.trim().isNotEmpty ||
+                          (item.clientPhone ?? '').trim().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            [
+                              if (item.partiesLabel.trim().isNotEmpty)
+                                item.partiesLabel.trim(),
+                              if ((item.clientPhone ?? '').trim().isNotEmpty)
+                                item.clientPhone!.trim(),
+                            ].join(' · '),
+                            style: const TextStyle(
+                              color: casebookText,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
                       if ((item.caseUniqueId ?? '').trim().isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
@@ -707,25 +738,13 @@ class _CaseHeader extends StatelessWidget {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (item.caseTypeLabel != null)
+                if (item.court.trim().isNotEmpty)
                   _Tag(
-                    label: item.caseTypeLabel!,
+                    icon: Icons.account_balance,
+                    label: item.court,
                     background: const Color(0xFFF3F4F6),
                     foreground: casebookText,
-                  ),
-                _Tag(
-                  icon: Icons.account_balance,
-                  label: item.court,
-                  background: const Color(0xFFF3F4F6),
-                  foreground: casebookText,
-                  expand: true,
-                ),
-                if ((item.clientPhone ?? '').trim().isNotEmpty)
-                  _Tag(
-                    icon: Icons.phone,
-                    label: item.clientPhone!,
-                    background: const Color(0xFFF3F4F6),
-                    foreground: casebookText,
+                    expand: true,
                   ),
                 if (onStatus != null)
                   PopupMenuButton<String>(

@@ -8,11 +8,28 @@
         <div class="mt-3 flex items-center justify-between gap-3">
             <h1 class="min-w-0 text-2xl font-bold truncate">{{ $office->name }}</h1>
             <div class="flex shrink-0 items-center gap-2">
-                <a href="{{ route('offices.index') }}" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90" style="background:#0F766E">
-                    <x-icon name="arrow-left" class="w-4 h-4" />
-                    Leave office
-                </a>
-                <a href="{{ route('offices.edit', $office) }}" class="text-sm font-semibold px-3 py-1.5 rounded-md hover:bg-gray-100" style="color:#0F766E">Edit</a>
+                @if ($canLeave)
+                    <form method="POST" action="{{ route('offices.leave', $office) }}">
+                        @csrf
+                        <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90" style="background:#0F766E">
+                            <x-icon name="arrow-left" class="w-4 h-4" />
+                            Leave office
+                        </button>
+                    </form>
+                @endif
+                @if ($canEdit)
+                    <a href="{{ route('offices.edit', $office) }}" class="text-sm font-semibold px-3 py-1.5 rounded-md hover:bg-gray-100" style="color:#0F766E">Edit</a>
+                @endif
+                @if ($canDelete)
+                    <form method="POST" action="{{ route('offices.destroy', $office) }}" onsubmit="return confirm('Delete this office and its cases?')">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90" style="background:#DC2626">
+                            <x-icon name="trash" class="w-4 h-4" />
+                            Delete office
+                        </button>
+                    </form>
+                @endif
             </div>
         </div>
         @if (filled($office->office_unique_id))

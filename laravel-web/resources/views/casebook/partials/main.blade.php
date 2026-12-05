@@ -56,7 +56,22 @@
             <div :class="draftFullscreen ? 'p-0 h-full' : 'p-6 max-w-6xl'">
                 <div x-show="!draftFullscreen" class="flex items-start justify-between mb-6 gap-6">
                     <div class="min-w-0">
-                        <h2 class="text-2xl font-bold mb-1">{{ $active->title }}</h2>
+                        <h2 class="text-2xl font-bold mb-1">
+                            {{ $active->title }}@if ($active->caseType) <span class="font-semibold text-gray-500">({{ $active->caseType->label() }})</span>@endif
+                        </h2>
+                        @if (filled($active->parties_label) || filled($active->client_phone))
+                            <p class="mb-2 text-sm text-gray-700">
+                                @if (filled($active->parties_label))
+                                    <span>{{ $active->parties_label }}</span>
+                                @endif
+                                @if (filled($active->client_phone))
+                                    @if (filled($active->parties_label))
+                                        <span class="text-gray-400"> · </span>
+                                    @endif
+                                    <span class="text-gray-600">{{ $active->client_phone }}</span>
+                                @endif
+                            </p>
+                        @endif
                         @if (filled($active->case_unique_id))
                             <div class="mb-2">
                                 <x-copyable :value="$active->case_unique_id" />
@@ -85,12 +100,8 @@
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            @if ($active->caseType)
-                                <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full">{{ $active->caseType->label() }}</span>
-                            @endif
-                            <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full">{{ $active->court }}</span>
-                            @if (filled($active->client_phone))
-                                <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full">{{ $active->client_phone }}</span>
+                            @if (filled($active->court))
+                                <span class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] text-xs px-2.5 py-1 rounded-full">{{ $active->court }}</span>
                             @endif
                             @php
                                 $caseStatus = \App\Support\Casebook::status($active->status);
@@ -527,14 +538,16 @@
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-2">
                                 @if ($case->star)
-                                    <x-icon name="star" class="w-4 h-4 text-yellow-500 fill-current shrink-0" />
+                                    <x-icon name="star" class="w-5 h-5 text-yellow-500 fill-current shrink-0" />
                                 @endif
                                 @if ($case->is_pinned)
-                                    <x-icon name="pin" class="w-4 h-4 text-yellow-500 shrink-0" />
+                                    <x-icon name="pin" class="w-5 h-5 text-yellow-500 shrink-0" />
                                 @endif
                                 <span class="font-bold truncate">{{ $case->title }}</span>
                             </div>
-                            <p class="mt-1 text-xs text-gray-500 truncate">{{ $case->court }}</p>
+                            @if (filled($case->court))
+                                <p class="mt-1 text-xs text-gray-500 truncate">{{ $case->court }}</p>
+                            @endif
                             <div class="mt-2 flex flex-wrap items-center gap-2">
                                 <span class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase" style="background: {{ $statusBg }}; color: {{ $statusFg }}">{{ \App\Support\Casebook::STATUSES[$caseStatus] }}</span>
                             </div>

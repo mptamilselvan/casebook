@@ -115,8 +115,10 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, EnsureUserIsEnabled::cl
     Route::get('/offices/{office}/requests', [OfficeController::class, 'requests'])->name('offices.requests');
     Route::get('/offices/{office}/edit', [OfficeController::class, 'edit'])->name('offices.edit');
     Route::put('/offices/{office}', [OfficeController::class, 'update'])->name('offices.update');
+    Route::delete('/offices/{office}', [OfficeController::class, 'destroy'])->name('offices.destroy');
     Route::post('/offices/join-request', [OfficeController::class, 'requestJoin'])->name('offices.requestJoin');
     Route::post('/offices/{office}/join', [OfficeController::class, 'join'])->name('offices.join');
+    Route::post('/offices/{office}/leave', [OfficeController::class, 'leave'])->name('offices.leave');
     Route::post('/offices/{office}/approve-join/{user}', [OfficeController::class, 'approveJoin'])->name('offices.approveJoinPost');
     Route::post('/cases', [CaseController::class, 'store'])->name('cases.store');
     Route::put('/cases/{case}', [CaseController::class, 'update'])->name('cases.update');

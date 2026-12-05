@@ -65,11 +65,44 @@ class OfficeController extends Controller
             return response()->json($overview);
         }
 
+        $canManage = $office->belongsToAccount($request->user());
+
         return view('casebook.offices.show', [
             'office' => $office,
             'caseCount' => $overview['case_count'],
             'memberCount' => $overview['member_count'],
+            'canLeave' => $office->isListedMember($request->user()),
+            'canEdit' => $canManage,
+            'canDelete' => $canManage,
         ]);
+    }
+
+    public function leave(Request $request, Office $office): JsonResponse|RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($office->isListedMember($user), 403);
+
+        $office->removeMember((int) $user->id);
+        OfficeJoinInvite::query()
+            ->where('office_id', $office->id)
+            ->where('requester_id', $user->id)
+            ->delete();
+
+        $email = strtolower(trim((string) $user->email));
+        if ($email !== '') {
+            $office->join_requests = collect($office->join_requests ?? [])
+                ->map(fn ($item) => strtolower(trim((string) $item)))
+                ->reject(fn ($item) => $item === $email)
+                ->values()
+                ->all();
+            $office->save();
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['status' => 'left']);
+        }
+
+        return redirect()->route('offices.index')->with('status', 'You left '.$office->name.'.');
     }
 
     public function members(Request $request, Office $office): View
@@ -130,6 +163,30 @@ class OfficeController extends Controller
         }
 
         return redirect()->route('offices.show', $office)->with('status', 'Office updated.');
+    }
+
+    public function destroy(Request $request, Office $office): JsonResponse|RedirectResponse
+    {
+        abort_unless($office->belongsToAccount($request->user()), 403);
+
+        $name = $office->name;
+
+        DB::transaction(function () use ($office) {
+            CourtCase::query()
+                ->withoutGlobalScope('mode')
+                ->withoutGlobalScope('owner')
+                ->tap(fn ($query) => CourtCase::whereHasOfficeId($query, (int) $office->id))
+                ->get()
+                ->each(fn (CourtCase $case) => $case->delete());
+
+            $office->delete();
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json(['status' => 'deleted']);
+        }
+
+        return redirect()->route('offices.index')->with('status', $name.' was deleted.');
     }
 
     public function join(Request $request, Office $office): JsonResponse|RedirectResponse
@@ -321,9 +378,14 @@ class OfficeController extends Controller
             ->latest('id')
             ->get();
 
+        $viewer = request()->user();
+
         return [
             'case_count' => $cases->count(),
             'member_count' => $people->count(),
+            'can_leave' => $viewer ? $office->isListedMember($viewer) : false,
+            'can_edit' => $viewer ? $office->belongsToAccount($viewer) : false,
+            'can_delete' => $viewer ? $office->belongsToAccount($viewer) : false,
             'members' => $people->map(fn (User $user) => [
                 'id' => $user->id,
                 'name' => $user->name,

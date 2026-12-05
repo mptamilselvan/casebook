@@ -1024,7 +1024,7 @@ class _CaseTile extends StatelessWidget {
                           if (item.star) ...[
                             const Icon(
                               Icons.star,
-                              size: 18,
+                              size: 22,
                               color: Color(0xFFEAB308),
                             ),
                             const SizedBox(width: 6),
@@ -1032,7 +1032,7 @@ class _CaseTile extends StatelessWidget {
                           if (item.isPinned) ...[
                             const Icon(
                               Icons.push_pin,
-                              size: 18,
+                              size: 22,
                               color: Color(0xFFEAB308),
                             ),
                             const SizedBox(width: 6),
@@ -1060,7 +1060,7 @@ class _CaseTile extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: casebookMuted,
-                              fontSize: 12,
+                              fontSize: 13,
                             ),
                           ),
                         ),
@@ -1510,6 +1510,99 @@ class _OfficesScreenState extends State<_OfficesScreen> {
     });
   }
 
+  Future<void> _leaveOffice(OfficeRecord office) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: const Text('Leave office'),
+        content: Text('Leave ${office.name}? You will be removed from this office.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await widget.state.leaveOffice(office.id);
+      if (!mounted) {
+        return;
+      }
+      _back();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('You left ${office.name}.')),
+      );
+    } catch (failure) {
+      if (mounted) {
+        setState(() => error = '$failure');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+      }
+    }
+  }
+
+  Future<void> _deleteOffice(OfficeRecord office) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: const Text('Delete office'),
+        content: Text('Delete ${office.name} and its cases?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFFDC2626)),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await widget.state.deleteOffice(office.id);
+      if (!mounted) {
+        return;
+      }
+      _back();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${office.name} was deleted.')),
+      );
+    } catch (failure) {
+      if (mounted) {
+        setState(() => error = '$failure');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+      }
+    }
+  }
+
   Future<void> _save() async {
     final savedId = editing ? selected?.id : null;
     setState(() {
@@ -1942,6 +2035,12 @@ class _OfficesScreenState extends State<_OfficesScreen> {
     final office = selected;
     final formOpen = creating || editing;
     final onOffice = office != null && !formOpen && panel == null;
+    final userId = widget.state.user?.id;
+    final canLeave = onOffice &&
+        (detail?.canLeave == true ||
+            (userId != null && office.members.contains(userId)));
+    final canEdit = onOffice && (detail?.canEdit ?? false);
+    final canDelete = onOffice && (detail?.canDelete ?? false);
 
     return ColoredBox(
         color: Colors.white,
@@ -1959,60 +2058,73 @@ class _OfficesScreenState extends State<_OfficesScreen> {
               notifications: widget.state.workspace?.notifications ?? const [],
               onApproveShare: widget.state.approveShare,
               onApproveOfficeJoin: widget.state.approveOfficeJoin,
-              titleTrailing: onOffice
+              titleTrailing: onOffice && (canLeave || canEdit || canDelete)
                   ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Material(
-                          color: const Color(0xFF0F766E),
-                          borderRadius: BorderRadius.circular(10),
-                          child: InkWell(
-                            onTap: _back,
+                        if (canLeave)
+                          Material(
+                            color: const Color(0xFF0F766E),
                             borderRadius: BorderRadius.circular(10),
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.arrow_back,
-                                    size: 18,
-                                    color: Colors.white,
-                                  ),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    'Leave office',
-                                    style: TextStyle(
+                            child: InkWell(
+                              onTap: busy ? null : () => _leaveOffice(office),
+                              borderRadius: BorderRadius.circular(10),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.arrow_back,
+                                      size: 18,
                                       color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14,
                                     ),
-                                  ),
-                                ],
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Leave office',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        PopupMenuButton<String>(
-                          icon: const Icon(
-                            Icons.more_vert,
-                            color: casebookText,
-                          ),
-                          onSelected: (value) {
-                            if (value == 'edit') {
-                              _showEdit(office);
-                            }
-                          },
-                          itemBuilder: (context) => const [
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: Text('Edit office'),
+                        if (canEdit || canDelete)
+                          PopupMenuButton<String>(
+                            icon: const Icon(
+                              Icons.more_vert,
+                              color: casebookText,
                             ),
-                          ],
-                        ),
+                            onSelected: (value) {
+                              if (value == 'edit') {
+                                _showEdit(office);
+                              } else if (value == 'delete') {
+                                _deleteOffice(office);
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              if (canEdit)
+                                const PopupMenuItem(
+                                  value: 'edit',
+                                  child: Text('Edit office'),
+                                ),
+                              if (canDelete)
+                                const PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text(
+                                    'Delete office',
+                                    style: TextStyle(color: Color(0xFFDC2626)),
+                                  ),
+                                ),
+                            ],
+                          ),
                       ],
                     )
                   : null,

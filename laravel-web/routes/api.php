@@ -35,8 +35,10 @@ Route::middleware(['auth:sanctum', EnsureEmailIsVerified::class, EnsureUserIsEna
     Route::get('/offices/{office}', [OfficeController::class, 'show']);
     Route::post('/offices', [OfficeController::class, 'store']);
     Route::put('/offices/{office}', [OfficeController::class, 'update']);
+    Route::delete('/offices/{office}', [OfficeController::class, 'destroy']);
     Route::post('/offices/join-request', [OfficeController::class, 'requestJoin']);
     Route::post('/offices/{office}/join', [OfficeController::class, 'join']);
+    Route::post('/offices/{office}/leave', [OfficeController::class, 'leave']);
     Route::post('/offices/{office}/approve-join/{user}', [OfficeController::class, 'approveJoin']);
     Route::get('/casebook', [CaseController::class, 'index']);
     Route::post('/cases', [CaseController::class, 'store']);

@@ -238,6 +238,16 @@ class AppState extends ChangeNotifier {
     return 'Invitation sent.';
   }
 
+  Future<void> leaveOffice(int id) async {
+    await api.postJson('offices/$id/leave', {});
+    await load(caseId: workspace?.active?.id);
+  }
+
+  Future<void> deleteOffice(int id) async {
+    await api.deleteJson('offices/$id');
+    await load(caseId: workspace?.active?.id);
+  }
+
   Future<OfficeDetail> loadOffice(int id) async {
     return OfficeDetail.fromJson(
       await api.getJson('offices/$id') as Map<String, dynamic>,

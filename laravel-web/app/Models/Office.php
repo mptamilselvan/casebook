@@ -6,12 +6,15 @@ use App\Support\Casebook;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class Office extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = [
         'owner_id',
         'name',
@@ -77,6 +80,13 @@ class Office extends Model
     public function hasMember(User $user): bool
     {
         return in_array($user->id, $this->approvedMemberIds(), true);
+    }
+
+    public function isListedMember(User $user): bool
+    {
+        return $this->memberships()->contains(
+            fn (array $row) => (int) $row['user_id'] === (int) $user->id
+        );
     }
 
     /**
@@ -322,6 +332,16 @@ class Office extends Model
             $members->put($userId, ['user_id' => $userId, 'approved' => true]);
         }
         $this->members = $members->values()->all();
+        $this->save();
+    }
+
+    public function removeMember(int $userId): void
+    {
+        $this->refresh();
+        $this->members = $this->memberships()
+            ->reject(fn (array $row) => (int) $row['user_id'] === (int) $userId)
+            ->values()
+            ->all();
         $this->save();
     }
 
