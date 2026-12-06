@@ -119,11 +119,14 @@ class CasebookTest extends TestCase
             ->assertSee('District court')
             ->assertSee('High court')
             ->assertSee('Supreme court')
-            ->assertSee('Madras High Court');
+            ->assertSee('Madras High Court')
+            ->assertSee('O.S. 10/2026')
+            ->assertSee('(W.P. - Writ Petition)');
 
         $this->get(route('cases.index', ['filter' => 'High court']))
             ->assertOk()
             ->assertSee('O.S. 10/2026')
+            ->assertSee('(W.P. - Writ Petition)')
             ->assertSee('Madras High Court');
 
         $this->get(route('cases.index', ['filter' => 'District court']))
@@ -564,9 +567,10 @@ class CasebookTest extends TestCase
         $this->post(route('parties.sync', $case), [
             'party1_role' => 'Petitioner',
             'party2_role' => 'Respondent',
-            'side1' => ['Lakshmi'],
-            'side1_phone' => ['9876500000'],
-            'side2' => [''],
+            'side1' => ['Lakshmi', '', 'Meera'],
+            'side1_phone' => ['9876500000', '111', '9000011111'],
+            'side2' => ['State of TN', ''],
+            'side2_phone' => ['', '222'],
             'tab' => 'Parties',
             'case' => $case->id,
         ])->assertRedirect(route('cases.index', [
@@ -575,10 +579,23 @@ class CasebookTest extends TestCase
             'case' => $case->id,
         ]));
 
-        $party = $case->caseParties()->where('side', 1)->first();
-        $this->assertSame('Lakshmi', $party->name);
-        $this->assertSame('9876500000', $party->phone);
-        $this->assertNull($case->caseParties()->where('side', 2)->value('phone'));
+        $this->assertSame([
+            ['name' => 'Lakshmi', 'phone' => '9876500000'],
+            ['name' => 'Meera', 'phone' => '9000011111'],
+        ], $case->caseParties()->where('side', 1)->orderBy('sort_order')->get(['name', 'phone'])->map->only(['name', 'phone'])->all());
+        $this->assertSame([
+            ['name' => 'State of TN', 'phone' => null],
+        ], $case->caseParties()->where('side', 2)->orderBy('sort_order')->get(['name', 'phone'])->map->only(['name', 'phone'])->all());
+        $this->assertSame('Lakshmi, Meera vs. State of TN', $case->fresh()->parties_label);
+
+        $this->get(route('cases.index', ['filter' => 'All', 'tab' => 'Parties', 'case' => $case->id]))
+            ->assertOk()
+            ->assertSee('Add Party')
+            ->assertSee('Lakshmi')
+            ->assertSee('9876500000')
+            ->assertSee('Meera')
+            ->assertSee('9000011111')
+            ->assertSee('State of TN');
     }
 
     public function test_priority_is_saved_and_delete_stays_on_the_case(): void
@@ -1298,6 +1315,7 @@ class CasebookTest extends TestCase
             ->get(route('cases.index', ['filter' => 'All']))
             ->assertOk()
             ->assertSee('CSV Linked Case')
+            ->assertSee('Owner Desk')
             ->assertDontSee('Unrelated Case');
 
         $this->get(route('offices.cases', $ownerOffice))

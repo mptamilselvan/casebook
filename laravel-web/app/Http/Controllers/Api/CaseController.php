@@ -41,7 +41,10 @@ class CaseController extends Controller
         $cases = $list
             ? Casebook::listPage($list, $perPage)
             : new \Illuminate\Pagination\LengthAwarePaginator([], 0, Casebook::PER_PAGE);
-        $cases->getCollection()->load(['viewers' => fn ($query) => $query->orderBy('email')]);
+        $cases->getCollection()->load([
+            'caseType',
+            'viewers' => fn ($query) => $query->orderBy('email'),
+        ]);
         if ($active === null && $perPage > 0) {
             $active = $cases->getCollection()->first();
         }

@@ -53,6 +53,20 @@ window.casebookPage = function (config) {
         p2Role: old.p2 || 'Respondent',
         petitioners: Array.isArray(old.petitioners) && old.petitioners.length ? old.petitioners : [''],
         respondents: Array.isArray(old.respondents) && old.respondents.length ? old.respondents : [''],
+        side1Parties: (Array.isArray(config.side1Parties) && config.side1Parties.length
+            ? config.side1Parties
+            : [{ name: '', phone: '' }]
+        ).map((party) => ({
+            name: String(party?.name || ''),
+            phone: String(party?.phone || ''),
+        })),
+        side2Parties: (Array.isArray(config.side2Parties) && config.side2Parties.length
+            ? config.side2Parties
+            : [{ name: '', phone: '' }]
+        ).map((party) => ({
+            name: String(party?.name || ''),
+            phone: String(party?.phone || ''),
+        })),
         counsel: Array.isArray(old.counsel) ? old.counsel.filter((name) => String(name || '').trim() !== '') : [],
         editOpen: config.modal === 'edit-case',
         edit: config.edit || { id: '', title: '', court: '', mode: 'personal' },
@@ -98,6 +112,18 @@ window.casebookPage = function (config) {
             this.theme = 'light';
             localStorage.setItem('casebook-theme', 'light');
             document.documentElement.classList.remove('dark');
+        },
+        addPartyRow(side) {
+            const rows = side === 1 ? this.side1Parties : this.side2Parties;
+            rows.push({ name: '', phone: '' });
+        },
+        removePartyRow(side, index) {
+            const rows = side === 1 ? this.side1Parties : this.side2Parties;
+            if (rows.length <= 1) {
+                rows[0] = { name: '', phone: '' };
+                return;
+            }
+            rows.splice(index, 1);
         },
         matches(haystack) {
             const query = this.searchSidebar.trim().toLowerCase();

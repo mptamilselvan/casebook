@@ -358,69 +358,83 @@
                     <form method="POST" action="{{ route('parties.sync', $active) }}" class="bg-gray-50 dark:bg-[#16181D] border border-gray-200 dark:border-[#262833] rounded-xl p-6">
                         @csrf
                         @include('casebook.partials.return-fields')
-                        <div class="flex gap-8">
-                            <div class="flex-1">
-                                <div class="flex justify-between items-center mb-4">
+                        <div class="flex flex-col gap-8 lg:flex-row">
+                            <div class="flex-1 min-w-0">
+                                <div class="flex justify-between items-center mb-4 gap-3">
                                     <h3 class="font-bold flex items-center"><x-icon name="users" class="w-4 h-4 mr-2" /> Side 1</h3>
-                                    <select name="party1_role" onchange="this.form.requestSubmit()" @disabled(! $can['CASE']['edit']) class="bg-transparent text-sm font-bold outline-none text-gray-500 dark:text-gray-400">
+                                    <select name="party1_role" @disabled(! $can['CASE']['edit']) class="bg-transparent text-sm font-bold outline-none text-gray-500 dark:text-gray-400">
                                         @foreach ($party1Roles as $role => $label)
                                             <option value="{{ $role }}" @selected($active->party1_role === $role)>{{ $label }}</option>
                                         @endforeach
                                     </select>
                                 </div>
-                                <div class="space-y-3">
-                                    @forelse ($sideOne as $party)
-                                        <div>
-                                            <input type="text" name="side1[]" value="{{ $party->name }}" @readonly(! $can['CASE']['edit']) class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500" placeholder="{{ $active->party1_role }} {{ $loop->iteration }}">
-                                            <input type="tel" name="side1_phone[]" value="{{ $party->phone }}" @readonly(! $can['CASE']['edit']) maxlength="20" inputmode="tel" class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500 mt-2" placeholder="Phone number">
+                                <div class="rounded-xl border border-gray-200 dark:border-[#262833] overflow-hidden bg-white dark:bg-[#1A1C23]">
+                                    <div class="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-2 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-gray-500 border-b border-gray-200 dark:border-[#262833]">
+                                        <span>Party</span>
+                                        <span>Phone</span>
+                                        <span class="w-8"></span>
+                                    </div>
+                                    <template x-for="(party, index) in side1Parties" :key="'side1-'+index">
+                                        <div class="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-2 px-3 py-2 border-b border-gray-100 dark:border-[#262833] last:border-b-0 items-center">
+                                            <input type="text" name="side1[]" x-model="party.name" @readonly(! $can['CASE']['edit']) class="w-full bg-transparent border border-gray-300 dark:border-[#2A2D39] rounded-md px-2.5 py-2 text-sm outline-none focus:border-blue-500" :placeholder="'{{ $active->party1_role }} ' + (index + 1)">
+                                            <input type="tel" name="side1_phone[]" x-model="party.phone" @readonly(! $can['CASE']['edit']) maxlength="20" inputmode="tel" class="w-full bg-transparent border border-gray-300 dark:border-[#2A2D39] rounded-md px-2.5 py-2 text-sm outline-none focus:border-blue-500" placeholder="Phone number">
+                                            @if ($can['CASE']['edit'])
+                                                <button type="button" @click="removePartyRow(1, index)" class="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-red-500" title="Remove party" aria-label="Remove party">
+                                                    <x-icon name="trash" class="w-3.5 h-3.5" />
+                                                </button>
+                                            @else
+                                                <span class="w-8"></span>
+                                            @endif
                                         </div>
-                                    @empty
-                                        <div>
-                                            <input type="text" name="side1[]" value="" @readonly(! $can['CASE']['edit']) class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500" placeholder="{{ $active->party1_role }} 1">
-                                            <input type="tel" name="side1_phone[]" value="" @readonly(! $can['CASE']['edit']) maxlength="20" inputmode="tel" class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500 mt-2" placeholder="Phone number">
-                                        </div>
-                                    @endforelse
-                                    @if ($can['CASE']['edit'])
-                                    <div class="flex items-center gap-4 mt-2">
-                                        <button type="submit" class="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-semibold">Save</button>
-                                        <button type="submit" name="add_side" value="1" class="text-blue-500 text-sm font-semibold flex items-center hover:text-blue-400">
+                                    </template>
+                                </div>
+                                @if ($can['CASE']['edit'])
+                                    <div class="mt-3 flex items-center gap-3">
+                                        <button type="button" @click="addPartyRow(1)" class="inline-flex items-center text-blue-600 text-sm font-semibold hover:text-blue-500">
                                             <x-icon name="plus" class="w-4 h-4 mr-1" /> Add Party
                                         </button>
+                                        <button type="submit" class="ml-auto px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-semibold">Save</button>
                                     </div>
-                                    @endif
-                                </div>
+                                @endif
                             </div>
-                            <div class="w-px bg-gray-200 dark:bg-[#262833]"></div>
-                            <div class="flex-1">
-                                <div class="flex justify-between items-center mb-4">
+                            <div class="hidden lg:block w-px bg-gray-200 dark:bg-[#262833]"></div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex justify-between items-center mb-4 gap-3">
                                     <h3 class="font-bold flex items-center"><x-icon name="users" class="w-4 h-4 mr-2" /> Side 2</h3>
-                                    <select name="party2_role" onchange="this.form.requestSubmit()" @disabled(! $can['CASE']['edit']) class="bg-transparent text-sm font-bold outline-none text-gray-500 dark:text-gray-400">
+                                    <select name="party2_role" @disabled(! $can['CASE']['edit']) class="bg-transparent text-sm font-bold outline-none text-gray-500 dark:text-gray-400">
                                         @foreach ($party2Roles as $role => $label)
                                             <option value="{{ $role }}" @selected($active->party2_role === $role)>{{ $label }}</option>
                                         @endforeach
                                     </select>
                                 </div>
-                                <div class="space-y-3">
-                                    @forelse ($sideTwo as $party)
-                                        <div>
-                                            <input type="text" name="side2[]" value="{{ $party->name }}" @readonly(! $can['CASE']['edit']) class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500" placeholder="{{ $active->party2_role }} {{ $loop->iteration }}">
-                                            <input type="tel" name="side2_phone[]" value="{{ $party->phone }}" @readonly(! $can['CASE']['edit']) maxlength="20" inputmode="tel" class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500 mt-2" placeholder="Phone number">
+                                <div class="rounded-xl border border-gray-200 dark:border-[#262833] overflow-hidden bg-white dark:bg-[#1A1C23]">
+                                    <div class="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-2 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-gray-500 border-b border-gray-200 dark:border-[#262833]">
+                                        <span>Party</span>
+                                        <span>Phone</span>
+                                        <span class="w-8"></span>
+                                    </div>
+                                    <template x-for="(party, index) in side2Parties" :key="'side2-'+index">
+                                        <div class="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-2 px-3 py-2 border-b border-gray-100 dark:border-[#262833] last:border-b-0 items-center">
+                                            <input type="text" name="side2[]" x-model="party.name" @readonly(! $can['CASE']['edit']) class="w-full bg-transparent border border-gray-300 dark:border-[#2A2D39] rounded-md px-2.5 py-2 text-sm outline-none focus:border-blue-500" :placeholder="'{{ $active->party2_role }} ' + (index + 1)">
+                                            <input type="tel" name="side2_phone[]" x-model="party.phone" @readonly(! $can['CASE']['edit']) maxlength="20" inputmode="tel" class="w-full bg-transparent border border-gray-300 dark:border-[#2A2D39] rounded-md px-2.5 py-2 text-sm outline-none focus:border-blue-500" placeholder="Phone number">
+                                            @if ($can['CASE']['edit'])
+                                                <button type="button" @click="removePartyRow(2, index)" class="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-red-500" title="Remove party" aria-label="Remove party">
+                                                    <x-icon name="trash" class="w-3.5 h-3.5" />
+                                                </button>
+                                            @else
+                                                <span class="w-8"></span>
+                                            @endif
                                         </div>
-                                    @empty
-                                        <div>
-                                            <input type="text" name="side2[]" value="" @readonly(! $can['CASE']['edit']) class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500" placeholder="{{ $active->party2_role }} 1">
-                                            <input type="tel" name="side2_phone[]" value="" @readonly(! $can['CASE']['edit']) maxlength="20" inputmode="tel" class="w-full bg-white dark:bg-[#1A1C23] border border-gray-300 dark:border-[#2A2D39] rounded-md p-2.5 text-sm outline-none focus:border-blue-500 mt-2" placeholder="Phone number">
-                                        </div>
-                                    @endforelse
-                                    @if ($can['CASE']['edit'])
-                                    <div class="flex items-center gap-4 mt-2">
-                                        <button type="submit" class="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-semibold">Save</button>
-                                        <button type="submit" name="add_side" value="2" class="text-red-500 text-sm font-semibold flex items-center hover:text-red-400">
+                                    </template>
+                                </div>
+                                @if ($can['CASE']['edit'])
+                                    <div class="mt-3 flex items-center gap-3">
+                                        <button type="button" @click="addPartyRow(2)" class="inline-flex items-center text-red-500 text-sm font-semibold hover:text-red-400">
                                             <x-icon name="plus" class="w-4 h-4 mr-1" /> Add Party
                                         </button>
+                                        <button type="submit" class="ml-auto px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-semibold">Save</button>
                                     </div>
-                                    @endif
-                                </div>
+                                @endif
                             </div>
                         </div>
                     </form>
@@ -523,7 +537,9 @@
             <div class="space-y-3">
                 @forelse ($cases as $case)
                     @php
-                        $haystack = strtolower($case->title.' '.$case->parties_label.' '.$case->court.' '.$case->case_unique_id);
+                        $caseOffices = $case->offices();
+                        $officeNames = $caseOffices->pluck('name')->filter()->implode(' · ');
+                        $haystack = strtolower($case->title.' '.$case->parties_label.' '.$case->court.' '.$case->case_unique_id.' '.$officeNames.($case->caseType?->label() ?? ''));
                         $caseStatus = \App\Support\Casebook::status($case->status);
                         [$statusBg, $statusFg] = \App\Support\Casebook::statusColor($caseStatus);
                         $hearingToday = $case->next_hearing?->isToday() ?? false;
@@ -534,7 +550,7 @@
                     <div data-case-row data-hay="{{ $haystack }}" x-show="matches($el.dataset.hay)"
                         @click="window.location = caseUrl(@js(route('cases.index', ['filter' => $filter, 'case' => $case->id])))"
                         class="flex items-center gap-4 rounded-xl border border-gray-200 dark:border-[#262833] bg-white dark:bg-[#1A1C23] p-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-[#20222B]">
-                        <x-icon name="briefcase" class="w-5 h-5 text-blue-500 shrink-0" />
+                        <x-icon name="scale" class="w-5 h-5 text-blue-500 shrink-0" />
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-2">
                                 @if ($case->star)
@@ -543,10 +559,18 @@
                                 @if ($case->is_pinned)
                                     <x-icon name="pin" class="w-5 h-5 text-yellow-500 shrink-0" />
                                 @endif
-                                <span class="font-bold truncate">{{ $case->title }}</span>
+                                <span class="font-bold truncate">
+                                    {{ $case->title }}@if ($case->caseType) <span class="font-semibold text-gray-500">({{ $case->caseType->label() }})</span>@endif
+                                </span>
                             </div>
                             @if (filled($case->court))
                                 <p class="mt-1 text-xs text-gray-500 truncate">{{ $case->court }}</p>
+                            @endif
+                            @if ($officeNames !== '')
+                                <p class="mt-1 inline-flex items-center gap-1 text-xs font-semibold truncate" style="color:#0F766E">
+                                    <x-icon name="building" class="w-3.5 h-3.5 shrink-0" />
+                                    <span class="truncate">{{ $officeNames }}</span>
+                                </p>
                             @endif
                             <div class="mt-2 flex flex-wrap items-center gap-2">
                                 <span class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase" style="background: {{ $statusBg }}; color: {{ $statusFg }}">{{ \App\Support\Casebook::STATUSES[$caseStatus] }}</span>

@@ -82,6 +82,8 @@ class CaseSummary {
     this.courtType,
     this.clientPhone,
     this.caseUniqueId,
+    this.caseTypeId,
+    this.caseTypeLabel,
     this.officeIds = const [],
     this.offices = const [],
     this.assignedPeople = const [],
@@ -110,6 +112,8 @@ class CaseSummary {
   final String? courtType;
   final String? clientPhone;
   final String? caseUniqueId;
+  final int? caseTypeId;
+  final String? caseTypeLabel;
   final List<int> officeIds;
   final List<OfficeRecord> offices;
   final List<CasePerson> assignedPeople;
@@ -171,6 +175,8 @@ class CaseSummary {
       courtType: json['court_type'] as String?,
       clientPhone: json['client_phone'] as String?,
       caseUniqueId: json['case_unique_id'] as String?,
+      caseTypeId: (json['case_type'] as Map?)?['id'] as int?,
+      caseTypeLabel: (json['case_type'] as Map?)?['label'] as String?,
       officeIds: officeIds,
       offices: offices,
       assignedPeople: [
@@ -298,10 +304,10 @@ class CaseDetail extends CaseSummary {
     super.courtType,
     super.clientPhone,
     super.caseUniqueId,
+    super.caseTypeId,
+    super.caseTypeLabel,
     super.officeIds,
     super.offices,
-    this.caseTypeId,
-    this.caseTypeLabel,
     required this.tasks,
     required this.parties,
     required this.events,
@@ -316,8 +322,6 @@ class CaseDetail extends CaseSummary {
   final List<CaseDocument> documents;
   final List<CasePerson> assignees;
   final List<CasePerson>? team;
-  final int? caseTypeId;
-  final String? caseTypeLabel;
 
   factory CaseDetail.fromJson(Map<String, dynamic> json) {
     final summary = CaseSummary.fromJson(json);
@@ -345,6 +349,8 @@ class CaseDetail extends CaseSummary {
       courtType: summary.courtType,
       clientPhone: summary.clientPhone,
       caseUniqueId: summary.caseUniqueId,
+      caseTypeId: summary.caseTypeId,
+      caseTypeLabel: summary.caseTypeLabel,
       officeIds: summary.officeIds,
       offices: summary.offices,
       tasks: json['tasks'] as String? ?? '',
@@ -367,8 +373,6 @@ class CaseDetail extends CaseSummary {
               for (final item in json['team'] as List)
                 CasePerson.fromJson(item as Map<String, dynamic>),
             ],
-      caseTypeId: (json['case_type'] as Map?)?['id'] as int?,
-      caseTypeLabel: (json['case_type'] as Map?)?['label'] as String?,
     );
   }
 }

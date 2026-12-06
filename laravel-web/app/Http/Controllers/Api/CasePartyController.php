@@ -28,27 +28,10 @@ class CasePartyController extends Controller
             'side2.*' => ['nullable', 'string', 'max:255'],
             'side2_phone' => ['nullable', 'array'],
             'side2_phone.*' => ['nullable', 'string', 'max:20'],
-            'add_side' => ['nullable', Rule::in(['1', '2', 1, 2])],
         ]);
 
-        $side1 = array_values($data['side1'] ?? []);
-        $side2 = array_values($data['side2'] ?? []);
-        $phone1 = array_values($data['side1_phone'] ?? []);
-        $phone2 = array_values($data['side2_phone'] ?? []);
-        if ($side1 === []) {
-            $side1 = [''];
-        }
-        if ($side2 === []) {
-            $side2 = [''];
-        }
-        if ((string) ($data['add_side'] ?? '') === '1') {
-            $side1[] = '';
-            $phone1[] = '';
-        }
-        if ((string) ($data['add_side'] ?? '') === '2') {
-            $side2[] = '';
-            $phone2[] = '';
-        }
+        $side1 = $this->filledPartyRows($data['side1'] ?? [], $data['side1_phone'] ?? []);
+        $side2 = $this->filledPartyRows($data['side2'] ?? [], $data['side2_phone'] ?? []);
 
         $case->update([
             'party1_role' => $data['party1_role'],
@@ -57,26 +40,53 @@ class CasePartyController extends Controller
 
         $case->caseParties()->delete();
 
-        foreach ($side1 as $index => $name) {
+        foreach ($side1 as $index => $party) {
             $case->caseParties()->create([
                 'side' => 1,
-                'name' => trim((string) $name),
-                'phone' => filled($phone1[$index] ?? null) ? trim((string) $phone1[$index]) : null,
+                'name' => $party['name'],
+                'phone' => $party['phone'],
                 'sort_order' => $index,
             ]);
         }
 
-        foreach ($side2 as $index => $name) {
+        foreach ($side2 as $index => $party) {
             $case->caseParties()->create([
                 'side' => 2,
-                'name' => trim((string) $name),
-                'phone' => filled($phone2[$index] ?? null) ? trim((string) $phone2[$index]) : null,
+                'name' => $party['name'],
+                'phone' => $party['phone'],
                 'sort_order' => $index,
             ]);
         }
 
         $case->syncPartiesLabel();
 
-        return response()->json(CasebookData::caseDetail($case));
+        return response()->json(CasebookData::caseDetail($case->fresh()));
+    }
+
+    /**
+     * @param  list<mixed>  $names
+     * @param  list<mixed>  $phones
+     * @return list<array{name: string, phone: ?string}>
+     */
+    private function filledPartyRows(array $names, array $phones): array
+    {
+        $names = array_values($names);
+        $phones = array_values($phones);
+        $rows = [];
+
+        foreach ($names as $index => $name) {
+            $trimmed = trim((string) $name);
+            if ($trimmed === '') {
+                continue;
+            }
+
+            $phone = filled($phones[$index] ?? null) ? trim((string) $phones[$index]) : null;
+            $rows[] = [
+                'name' => $trimmed,
+                'phone' => $phone !== '' ? $phone : null,
+            ];
+        }
+
+        return $rows;
     }
 }

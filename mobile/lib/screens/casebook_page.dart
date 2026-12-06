@@ -1010,8 +1010,8 @@ class _CaseTile extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  Icons.folder,
-                  size: 20,
+                  Icons.balance,
+                  size: 22,
                   color: selected ? casebookPurple : casebookBlue,
                 ),
                 const SizedBox(width: 12),
@@ -1038,15 +1038,30 @@ class _CaseTile extends StatelessWidget {
                             const SizedBox(width: 6),
                           ],
                           Expanded(
-                            child: Text(
-                              item.title,
+                            child: Text.rich(
+                              TextSpan(
+                                text: item.title,
+                                style: const TextStyle(
+                                  color: casebookText,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                children: [
+                                  if ((item.caseTypeLabel ?? '')
+                                      .trim()
+                                      .isNotEmpty)
+                                    TextSpan(
+                                      text: ' (${item.caseTypeLabel})',
+                                      style: const TextStyle(
+                                        color: casebookMuted,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: casebookText,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
                             ),
                           ),
                         ],
@@ -1062,6 +1077,35 @@ class _CaseTile extends StatelessWidget {
                               color: casebookMuted,
                               fontSize: 13,
                             ),
+                          ),
+                        ),
+                      if (item.offices.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.apartment,
+                                size: 14,
+                                color: Color(0xFF0F766E),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  item.offices
+                                      .map((office) => office.name)
+                                      .where((name) => name.trim().isNotEmpty)
+                                      .join(' · '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFF0F766E),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       const SizedBox(height: 8),

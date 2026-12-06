@@ -54,6 +54,7 @@ class CaseController extends Controller
         $cases = $list
             ? Casebook::listPage($list, Casebook::PER_PAGE)
             : new \Illuminate\Pagination\LengthAwarePaginator([], 0, Casebook::PER_PAGE);
+        $cases->getCollection()->load('caseType');
         $active?->load([
             'caseParties',
             'events',

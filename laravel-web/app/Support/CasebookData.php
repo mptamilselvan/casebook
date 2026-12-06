@@ -41,6 +41,8 @@ class CasebookData
 
     public static function caseSummary(CourtCase $case): array
     {
+        $case->loadMissing('caseType');
+
         return [
             'id' => $case->id,
             'user_id' => $case->user_id,
@@ -55,6 +57,13 @@ class CasebookData
             'case_unique_id' => $case->case_unique_id,
             'case_year' => $case->case_year,
             'type' => $case->type,
+            'case_type' => $case->caseType ? [
+                'id' => $case->caseType->id,
+                'code' => $case->caseType->code,
+                'name' => $case->caseType->name,
+                'category' => $case->caseType->category,
+                'label' => $case->caseType->label(),
+            ] : null,
             'status' => Casebook::status($case->status),
             'priority' => $case->priority ?: 'medium',
             'next_hearing' => $case->next_hearing?->toDateString(),
@@ -92,13 +101,6 @@ class CasebookData
         return [
             ...self::caseSummary($case),
             'tasks' => $case->tasks ?? '',
-            'case_type' => $case->caseType ? [
-                'id' => $case->caseType->id,
-                'code' => $case->caseType->code,
-                'name' => $case->caseType->name,
-                'category' => $case->caseType->category,
-                'label' => $case->caseType->label(),
-            ] : null,
             'assignees' => $case->viewers
                 ->sortBy('email')
                 ->map(fn (User $person) => self::personBrief($person))

@@ -67,6 +67,18 @@
         ],
         'shareOpen' => (bool) session('share_case'),
         'shareOfficeIds' => session('share_case') ? $oldOfficeIds : ($active ? $active->officeIds() : []),
+        'side1Parties' => $sideOne
+            ->filter(fn ($party) => filled(trim((string) $party->name)))
+            ->map(fn ($party) => [
+                'name' => (string) $party->name,
+                'phone' => (string) ($party->phone ?? ''),
+            ])->values()->all(),
+        'side2Parties' => $sideTwo
+            ->filter(fn ($party) => filled(trim((string) $party->name)))
+            ->map(fn ($party) => [
+                'name' => (string) $party->name,
+                'phone' => (string) ($party->phone ?? ''),
+            ])->values()->all(),
     ];
 @endphp
 
