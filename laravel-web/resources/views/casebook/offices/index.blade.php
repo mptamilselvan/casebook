@@ -2,7 +2,20 @@
 
 @section('content')
 @include('casebook.partials.frame-open')
-<div class="bg-white text-gray-800" x-data="{ joinOfficeOpen: @js((bool) session('join_office_open') || $errors->has('office_unique_id') || $errors->has('email')) }">
+<div
+    class="bg-white text-gray-800"
+    x-data="{
+        joinOfficeOpen: @js((bool) session('join_office_open') || $errors->has('office_unique_id') || $errors->has('email')),
+        searchOffices: '',
+        matchesOffice(haystack) {
+            const query = this.searchOffices.trim().toLowerCase();
+            return query === '' || String(haystack || '').toLowerCase().includes(query);
+        },
+        hasVisibleOffices() {
+            return Array.from(this.$root.querySelectorAll('[data-office-row]')).some((row) => this.matchesOffice(row.dataset.hay));
+        },
+    }"
+>
     <div class="p-6 max-w-3xl">
         <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">
@@ -28,9 +41,31 @@
         @if ($offices->isEmpty())
             <p class="mt-8 text-sm text-gray-500">No offices yet.</p>
         @else
-            <div class="mt-8 border border-gray-200 rounded-xl overflow-hidden">
+            <div class="mt-6 relative max-w-xl">
+                <x-icon name="search" class="w-4 h-4 absolute left-3 top-2.5 text-gray-500" />
+                <input
+                    type="text"
+                    x-model="searchOffices"
+                    placeholder="Search by name, city, or address..."
+                    class="w-full bg-white border border-gray-300 rounded-md py-1.5 pl-9 pr-3 text-sm outline-none focus:border-blue-500"
+                >
+            </div>
+            <div class="mt-4 border border-gray-200 rounded-xl overflow-hidden">
                 @foreach ($offices as $office)
-                    <div class="flex items-center gap-3 px-4 py-3 {{ $loop->last ? '' : 'border-b border-gray-200' }}">
+                    @php
+                        $haystack = strtolower(collect([
+                            $office->name,
+                            $office->city,
+                            $office->address,
+                            $office->office_unique_id,
+                        ])->filter()->implode(' '));
+                    @endphp
+                    <div
+                        data-office-row
+                        data-hay="{{ $haystack }}"
+                        x-show="matchesOffice($el.dataset.hay)"
+                        class="flex items-center gap-3 px-4 py-3 {{ $loop->last ? '' : 'border-b border-gray-200' }}"
+                    >
                         <x-icon name="building" class="w-5 h-5 text-blue-500 shrink-0" />
                         <a href="{{ route('offices.show', $office) }}" class="min-w-0 flex-1">
                             <p class="text-sm font-semibold">{{ $office->name }}</p>
@@ -45,6 +80,7 @@
                     </div>
                 @endforeach
             </div>
+            <p x-show="searchOffices.trim() !== '' && !hasVisibleOffices()" x-cloak class="mt-4 text-sm text-gray-500">No offices match your search.</p>
         @endif
     </div>
 

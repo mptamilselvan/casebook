@@ -389,12 +389,13 @@ class CaseController extends Controller
                     'office_id' => 'Enter a valid office unique id.',
                 ]);
             }
-            $case->mergeOfficeIds($officeIds);
+            $case->inviteOfficeShares($officeIds);
 
             return response()->json([
-                'status' => 'shared',
+                'status' => 'sent',
                 'office_id' => $case->fresh()->office_id,
                 'office_ids' => $case->fresh()->officeIds(),
+                'allowed_users' => $case->fresh()->allowed_users,
             ]);
         }
 

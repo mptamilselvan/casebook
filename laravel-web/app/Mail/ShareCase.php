@@ -18,12 +18,15 @@ class ShareCase extends Mailable
     public function __construct(
         public CourtCase $case,
         public string $email,
+        public ?string $officeName = null,
     ) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'A case was shared with you',
+            subject: $this->officeName
+                ? 'A case was shared with your office'
+                : 'A case was shared with you',
         );
     }
 
@@ -45,11 +48,15 @@ class ShareCase extends Mailable
             view: 'mail.message',
             text: 'mail.message-text',
             with: [
-                'heading' => 'A case was shared with you',
-                'paragraphs' => [
-                    'Use this case id to find the shared case.',
+                'heading' => $this->officeName
+                    ? 'A case was shared with '.$this->officeName
+                    : 'A case was shared with you',
+                'paragraphs' => array_values(array_filter([
+                    $this->officeName
+                        ? 'Approve to add this case to '.$this->officeName.'.'
+                        : 'Use this case id to find the shared case.',
                     'Open the approve link to accept access to this case.',
-                ],
+                ])),
                 'highlight' => $this->case->case_unique_id,
                 'actionLabel' => 'Approve',
                 'actionUrl' => $this->approveUrl(),

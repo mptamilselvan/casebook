@@ -469,22 +469,21 @@ class _CaseHeader extends StatelessWidget {
                     children: [
                       Text.rich(
                         TextSpan(
-                          text: item.title,
                           style: const TextStyle(
                             color: casebookText,
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                           ),
                           children: [
-                            if ((item.caseTypeLabel ?? '').trim().isNotEmpty)
+                            if ((item.caseTypeCode ?? '').trim().isNotEmpty)
                               TextSpan(
-                                text: ' (${item.caseTypeLabel})',
+                                text: '${item.caseTypeCode} ',
                                 style: const TextStyle(
                                   color: casebookMuted,
-                                  fontSize: 16,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
+                            TextSpan(text: item.title),
                           ],
                         ),
                       ),
@@ -705,9 +704,14 @@ class _CaseHeader extends StatelessWidget {
                                 value: 'pin',
                                 child: Row(
                                   children: [
-                                    const Icon(
-                                      Icons.push_pin_outlined,
+                                    Icon(
+                                      item.isPinned
+                                          ? Icons.push_pin
+                                          : Icons.push_pin_outlined,
                                       size: 18,
+                                      color: item.isPinned
+                                          ? const Color(0xFF2563EB)
+                                          : null,
                                     ),
                                     const SizedBox(width: 8),
                                     Text(

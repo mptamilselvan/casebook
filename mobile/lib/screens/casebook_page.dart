@@ -1020,44 +1020,56 @@ class _CaseTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           if (item.star) ...[
-                            const Icon(
-                              Icons.star,
-                              size: 22,
-                              color: Color(0xFFEAB308),
+                            const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: Icon(
+                                Icons.star,
+                                size: 22,
+                                color: Color(0xFFEAB308),
+                              ),
                             ),
                             const SizedBox(width: 6),
                           ],
                           if (item.isPinned) ...[
-                            const Icon(
-                              Icons.push_pin,
-                              size: 22,
-                              color: Color(0xFFEAB308),
+                            const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: Transform.translate(
+                                offset: Offset(0, 1),
+                                child: Icon(
+                                  Icons.push_pin,
+                                  size: 20,
+                                  color: Color(0xFF2563EB),
+                                ),
+                              ),
                             ),
                             const SizedBox(width: 6),
                           ],
                           Expanded(
                             child: Text.rich(
                               TextSpan(
-                                text: item.title,
                                 style: const TextStyle(
                                   color: casebookText,
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
+                                  height: 1.25,
                                 ),
                                 children: [
-                                  if ((item.caseTypeLabel ?? '')
+                                  if ((item.caseTypeCode ?? '')
                                       .trim()
                                       .isNotEmpty)
                                     TextSpan(
-                                      text: ' (${item.caseTypeLabel})',
+                                      text: '${item.caseTypeCode} ',
                                       style: const TextStyle(
                                         color: casebookMuted,
-                                        fontSize: 13,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
+                                  TextSpan(text: item.title),
                                 ],
                               ),
                               maxLines: 1,
@@ -1159,7 +1171,7 @@ class _CaseTile extends StatelessWidget {
                                     : Icons.push_pin_outlined,
                                 size: 18,
                                 color: item.isPinned
-                                    ? const Color(0xFFEAB308)
+                                    ? const Color(0xFF2563EB)
                                     : casebookMuted,
                               ),
                               const SizedBox(width: 8),
@@ -1441,6 +1453,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
   final name = TextEditingController();
   final city = TextEditingController();
   final address = TextEditingController();
+  final search = TextEditingController();
   OfficeRecord? selected;
   OfficeDetail? detail;
   bool creating = false;
@@ -1454,14 +1467,17 @@ class _OfficesScreenState extends State<_OfficesScreen> {
   void initState() {
     super.initState();
     widget.state.addListener(_refresh);
+    search.addListener(_refresh);
   }
 
   @override
   void dispose() {
     widget.state.removeListener(_refresh);
+    search.removeListener(_refresh);
     name.dispose();
     city.dispose();
     address.dispose();
+    search.dispose();
     super.dispose();
   }
 
@@ -1473,6 +1489,20 @@ class _OfficesScreenState extends State<_OfficesScreen> {
 
   List<OfficeRecord> get offices =>
       widget.state.workspace?.offices ?? const <OfficeRecord>[];
+
+  List<OfficeRecord> get filteredOffices {
+    final query = search.text.trim().toLowerCase();
+    if (query.isEmpty) {
+      return offices;
+    }
+    return [
+      for (final office in offices)
+        if ('${office.name} ${office.city ?? ''} ${office.address ?? ''} ${office.officeUniqueId ?? ''}'
+            .toLowerCase()
+            .contains(query))
+          office,
+    ];
+  }
 
   void _showCreate() {
     setState(() {
@@ -2176,23 +2206,35 @@ class _OfficesScreenState extends State<_OfficesScreen> {
             if (_atList)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                child: Column(
                   children: [
-                    FilledButton.icon(
-                      onPressed: busy ? null : _openJoinByUniqueId,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF0F766E),
-                        foregroundColor: Colors.white,
+                    TextField(
+                      controller: search,
+                      decoration: casebookField('Search offices').copyWith(
+                        prefixIcon: const Icon(Icons.search, color: casebookMuted),
+                        hintText: 'Search by name, city, or address',
                       ),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Join office'),
                     ),
-                    const SizedBox(width: 8),
-                    FilledButton.icon(
-                      onPressed: busy ? null : _showCreate,
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Create office'),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: busy ? null : _openJoinByUniqueId,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF0F766E),
+                            foregroundColor: Colors.white,
+                          ),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Join office'),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton.icon(
+                          onPressed: busy ? null : _showCreate,
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Create office'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -2237,8 +2279,10 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                           ),
                         ] else if (offices.isEmpty)
                           const Text('No offices yet.')
+                        else if (filteredOffices.isEmpty)
+                          const Text('No offices match your search.')
                         else
-                          for (final item in offices) _officeCard(item),
+                          for (final item in filteredOffices) _officeCard(item),
                         if (error != null) ...[
                           const SizedBox(height: 10),
                           Text(

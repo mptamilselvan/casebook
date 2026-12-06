@@ -108,8 +108,7 @@ class CasebookTest extends TestCase
             ->assertDontSee('>People</p>', false)
             ->assertSee('Ramesh Kumar vs. State of TN')
             ->assertSee('9876543210')
-            ->assertSee('O.S. 10/2026')
-            ->assertSee('(W.P. - Writ Petition)')
+            ->assertSeeInOrder(['W.P.', 'O.S. 10/2026'], false)
             ->assertSee('Madras High Court')
             ->assertSee('Ramesh Kumar')
             ->assertDontSee('Not a party');
@@ -120,13 +119,11 @@ class CasebookTest extends TestCase
             ->assertSee('High court')
             ->assertSee('Supreme court')
             ->assertSee('Madras High Court')
-            ->assertSee('O.S. 10/2026')
-            ->assertSee('(W.P. - Writ Petition)');
+            ->assertSeeInOrder(['W.P.', 'O.S. 10/2026'], false);
 
         $this->get(route('cases.index', ['filter' => 'High court']))
             ->assertOk()
-            ->assertSee('O.S. 10/2026')
-            ->assertSee('(W.P. - Writ Petition)')
+            ->assertSeeInOrder(['W.P.', 'O.S. 10/2026'], false)
             ->assertSee('Madras High Court');
 
         $this->get(route('cases.index', ['filter' => 'District court']))
@@ -281,8 +278,9 @@ class CasebookTest extends TestCase
         $this->assertMatchesRegularExpression('/^AB1232026[A-Z0-9]{6}$/', $marked);
         $this->assertDoesNotMatchRegularExpression('/[^A-Za-z0-9]/', $marked);
 
+        $officeOwner = User::factory()->create(['email' => 'office.owner@example.com']);
         $shareOffice = Office::query()->create([
-            'owner_id' => $this->user->id,
+            'owner_id' => $officeOwner->id,
             'name' => 'Share Desk',
             'city' => 'Chennai',
             'address' => '',
@@ -297,13 +295,61 @@ class CasebookTest extends TestCase
             'filter' => 'All',
             'tab' => 'Timeline',
             'case' => $case->id,
-        ]));
+        ]))->assertSessionHas('status', 'Office share request sent.');
 
         $case->refresh();
-        $this->assertSame((string) $shareOffice->id, $case->office_id);
-        $this->assertSame([], $case->allowed_users ?? []);
-        Mail::assertNothingSent();
-        $this->assertSame(0, CaseShareInvite::query()->count());
+        $this->assertNull($case->office_id);
+        $this->assertSame([
+            [
+                'email' => 'office.owner@example.com',
+                'approved' => false,
+                'office_ids' => [$shareOffice->id],
+            ],
+        ], $case->allowed_users);
+        Mail::assertSent(ShareCase::class, function (ShareCase $mail) use ($case, $shareOffice) {
+            return $mail->hasTo('office.owner@example.com')
+                && $mail->officeName === 'Share Desk'
+                && str_contains($mail->render(), (string) $case->case_unique_id)
+                && str_contains($mail->render(), 'Share Desk');
+        });
+        $officeInvite = CaseShareInvite::query()->where('email', 'office.owner@example.com')->sole();
+        $this->assertSame($officeOwner->id, $officeInvite->user_id);
+        $this->assertNull($officeInvite->approved_at);
+        Http::assertSent(function ($request) use ($officeOwner, $case) {
+            $data = $request->data();
+
+            return $request->url() === 'https://api.onesignal.com/notifications'
+                && ($data['include_aliases']['external_id'] ?? []) === ['casebook-'.$officeOwner->id]
+                && ($data['data']['type'] ?? null) === 'case_share'
+                && (int) ($data['data']['case_id'] ?? 0) === $case->id;
+        });
+
+        $this->actingAs($officeOwner)
+            ->withSession(['case_mode' => CaseMode::Personal->value])
+            ->get(route('cases.index', ['filter' => 'All']))
+            ->assertOk()
+            ->assertSee('Case shared with you · O.S. 12/2026', false)
+            ->assertSee('>Approve<', false);
+        $this->assertFalse(
+            CourtCase::query()->whereKey($case->id)->exists(),
+            'Unapproved office share must not appear in the case list'
+        );
+
+        $this->actingAs($officeOwner)
+            ->post(route('cases.approveShare', $case))
+            ->assertRedirect(route('cases.index', [
+                'filter' => 'All',
+                'case' => $case->id,
+            ]));
+        $this->assertSame([
+            [
+                'email' => 'office.owner@example.com',
+                'approved' => true,
+                'office_ids' => [$shareOffice->id],
+            ],
+        ], $case->fresh()->allowed_users);
+        $this->assertSame((string) $shareOffice->id, $case->fresh()->office_id);
+        $this->assertNotNull($officeInvite->fresh()->approved_at);
 
         $this->actingAs($this->user)->post(route('cases.share', $case), [
             'email' => 'TestUser@Example.com',
@@ -311,20 +357,27 @@ class CasebookTest extends TestCase
         ])->assertRedirect();
         $this->assertSame((string) $shareOffice->id, $case->fresh()->office_id);
         $this->assertSame([
+            [
+                'email' => 'office.owner@example.com',
+                'approved' => true,
+                'office_ids' => [$shareOffice->id],
+            ],
             ['email' => 'testuser@example.com', 'approved' => false],
         ], $case->fresh()->allowed_users);
         $approveUrl = null;
         Mail::assertSent(ShareCase::class, function (ShareCase $mail) use ($case, &$approveUrl) {
+            if (! $mail->hasTo('testuser@example.com')) {
+                return false;
+            }
             $approveUrl = $mail->approveUrl();
             $html = $mail->render();
 
-            return $mail->hasTo('testuser@example.com')
-                && str_contains($html, (string) $case->case_unique_id)
+            return str_contains($html, (string) $case->case_unique_id)
                 && str_contains($html, 'Approve')
                 && str_contains($html, '/cases/'.$case->id.'/approve');
         });
         $this->assertNotNull($approveUrl);
-        $invite = CaseShareInvite::query()->sole();
+        $invite = CaseShareInvite::query()->where('email', 'testuser@example.com')->sole();
         $this->assertSame($invitee->id, $invite->user_id);
         $this->assertNull($invite->approved_at);
         Http::assertSent(function ($request) use ($invitee, $case) {
@@ -346,12 +399,17 @@ class CasebookTest extends TestCase
             'email' => 'testuser@example.com',
             'mode' => CaseMode::Personal->value,
         ])->assertRedirect();
-        $this->assertCount(1, $case->fresh()->allowed_users);
+        $this->assertCount(2, $case->fresh()->allowed_users);
         $this->assertSame((string) $shareOffice->id, $case->fresh()->office_id);
         $this->assertSame([
+            [
+                'email' => 'office.owner@example.com',
+                'approved' => true,
+                'office_ids' => [$shareOffice->id],
+            ],
             ['email' => 'testuser@example.com', 'approved' => false],
         ], $case->fresh()->allowed_users);
-        $this->assertSame(1, CaseShareInvite::query()->count());
+        $this->assertSame(2, CaseShareInvite::query()->count());
 
         $this->actingAs($invitee)
             ->post(route('cases.approveShare', $case))
@@ -360,6 +418,11 @@ class CasebookTest extends TestCase
                 'case' => $case->id,
             ]));
         $this->assertSame([
+            [
+                'email' => 'office.owner@example.com',
+                'approved' => true,
+                'office_ids' => [$shareOffice->id],
+            ],
             ['email' => 'testuser@example.com', 'approved' => true],
         ], $case->fresh()->allowed_users);
         $this->assertNotNull($invite->fresh()->approved_at);
@@ -375,10 +438,15 @@ class CasebookTest extends TestCase
             'mode' => CaseMode::Personal->value,
         ])->assertOk();
         $this->assertSame([
+            [
+                'email' => 'office.owner@example.com',
+                'approved' => true,
+                'office_ids' => [$shareOffice->id],
+            ],
             ['email' => 'testuser@example.com', 'approved' => true],
             ['email' => 'other@example.com', 'approved' => false],
         ], $case->fresh()->allowed_users);
-        $this->assertSame(1, CaseShareInvite::query()->count());
+        $this->assertSame(2, CaseShareInvite::query()->count());
 
         $other = User::factory()->create(['email' => 'other@example.com']);
         $this->postJson('/api/cases/'.$case->id.'/share', [
@@ -398,6 +466,11 @@ class CasebookTest extends TestCase
             ->assertJsonPath('status', 'approved')
             ->assertJsonCount(0, 'notifications');
         $this->assertSame([
+            [
+                'email' => 'office.owner@example.com',
+                'approved' => true,
+                'office_ids' => [$shareOffice->id],
+            ],
             ['email' => 'testuser@example.com', 'approved' => true],
             ['email' => 'other@example.com', 'approved' => true],
         ], $case->fresh()->allowed_users);
@@ -940,6 +1013,8 @@ class CasebookTest extends TestCase
             ->assertSee($office->office_unique_id)
             ->assertSee('Create office')
             ->assertSee('Join office')
+            ->assertSee('Search by name, city, or address', false)
+            ->assertSee('x-model="searchOffices"', false)
             ->assertSee('aria-label="Notifications"', false);
 
         $this->get(route('offices.show', $office))

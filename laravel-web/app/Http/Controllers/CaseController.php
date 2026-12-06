@@ -381,7 +381,6 @@ class CaseController extends Controller
         }
 
         $data = $validator->validated();
-        $officeIds = [];
         if ($data['mode'] === CaseMode::Office->value) {
             try {
                 $officeIds = Office::resolveShareOfficeIds($data['office_id'] ?? null);
@@ -397,9 +396,17 @@ class CaseController extends Controller
                     ->withInput()
                     ->with('share_case', true);
             }
-            $case->mergeOfficeIds($officeIds);
 
-            return $this->redirectToCase($request, $case)->with('status', 'Case shared with office.');
+            try {
+                $case->inviteOfficeShares($officeIds);
+            } catch (ValidationException $exception) {
+                return $this->redirectToCase($request, $case)
+                    ->withErrors($exception->errors())
+                    ->withInput()
+                    ->with('share_case', true);
+            }
+
+            return $this->redirectToCase($request, $case)->with('status', 'Office share request sent.');
         }
 
         $email = strtolower((string) $data['email']);

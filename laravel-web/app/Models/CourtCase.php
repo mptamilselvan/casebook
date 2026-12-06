@@ -3,16 +3,19 @@
 namespace App\Models;
 
 use App\Enums\CaseMode;
+use App\Mail\ShareCase;
 use App\Support\Casebook;
 use App\Support\Usage;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class CourtCase extends Model
 {
@@ -308,26 +311,84 @@ class CourtCase extends Model
         return $this->hasMany(Document::class, 'case_id')->latest();
     }
 
-    public function allowEmail(string $email): void
+    /**
+     * Invite office owners to approve a shared case before linking office ids.
+     *
+     * @param  list<int>  $officeIds
+     */
+    public function inviteOfficeShares(array $officeIds): void
+    {
+        $officeIds = array_values(array_unique(array_filter(
+            array_map(fn ($id) => (int) $id, $officeIds),
+            fn (int $id) => $id > 0,
+        )));
+        if ($officeIds === []) {
+            throw ValidationException::withMessages([
+                'office_id' => 'Enter a valid office unique id.',
+            ]);
+        }
+
+        $offices = Office::query()
+            ->whereIn('id', $officeIds)
+            ->with('owner')
+            ->get()
+            ->keyBy('id');
+
+        $notified = [];
+        foreach ($officeIds as $officeId) {
+            $office = $offices->get($officeId);
+            if ($office === null) {
+                throw ValidationException::withMessages([
+                    'office_id' => 'Enter a valid office unique id.',
+                ]);
+            }
+
+            $owner = $office->owner;
+            $email = Str::lower(trim((string) ($owner?->email ?? '')));
+            if ($owner === null || $email === '') {
+                throw ValidationException::withMessages([
+                    'office_id' => 'Office '.$office->name.' has no owner email to notify.',
+                ]);
+            }
+
+            $this->allowEmail($email, $officeId);
+
+            if (isset($notified[$email])) {
+                continue;
+            }
+
+            Mail::to($email)->send(new ShareCase($this, $email, $office->name));
+            CaseShareInvite::notifyShare($this, $email);
+            $notified[$email] = true;
+        }
+    }
+
+    public function allowEmail(string $email, ?int $officeId = null): void
     {
         $email = Str::lower(trim($email));
         $rows = collect($this->allowed_users ?? [])
             ->filter(fn ($row) => is_array($row) && filled($row['email'] ?? null))
-            ->map(fn ($row) => [
-                'email' => Str::lower((string) $row['email']),
-                'approved' => (bool) ($row['approved'] ?? false),
-            ])
+            ->map(fn ($row) => $this->normalizeAllowedUser($row))
             ->keyBy('email');
 
-        if (! $rows->has($email)) {
-            $rows[$email] = [
-                'email' => $email,
-                'approved' => false,
-            ];
+        $row = $rows->get($email) ?? [
+            'email' => $email,
+            'approved' => false,
+            'office_ids' => [],
+        ];
+
+        if ($officeId && $officeId > 0 && ! in_array($officeId, $row['office_ids'], true)) {
+            $row['office_ids'][] = $officeId;
+            $row['office_ids'] = array_values(array_unique($row['office_ids']));
         }
 
-        $this->allowed_users = $rows->values()->all();
+        $rows[$email] = $row;
+        $this->allowed_users = $rows->map(fn (array $item) => $this->exportAllowedUser($item))->values()->all();
         $this->save();
+
+        if (($row['approved'] ?? false) && $officeId && $officeId > 0) {
+            $this->mergeOfficeIds([$officeId]);
+        }
     }
 
     public function approveEmail(string $email): void
@@ -335,25 +396,66 @@ class CourtCase extends Model
         $email = Str::lower(trim($email));
         $rows = collect($this->allowed_users ?? [])
             ->filter(fn ($row) => is_array($row) && filled($row['email'] ?? null))
-            ->map(fn ($row) => [
-                'email' => Str::lower((string) $row['email']),
-                'approved' => (bool) ($row['approved'] ?? false),
-            ])
+            ->map(fn ($row) => $this->normalizeAllowedUser($row))
             ->keyBy('email');
 
-        $rows[$email] = [
+        $row = $rows->get($email) ?? [
             'email' => $email,
-            'approved' => true,
+            'approved' => false,
+            'office_ids' => [],
         ];
+        $officeIds = $row['office_ids'];
+        $row['approved'] = true;
+        $rows[$email] = $row;
 
-        $this->allowed_users = $rows->values()->all();
+        $this->allowed_users = $rows->map(fn (array $item) => $this->exportAllowedUser($item))->values()->all();
         $this->save();
+
+        if ($officeIds !== []) {
+            $this->mergeOfficeIds($officeIds);
+        }
 
         CaseShareInvite::query()
             ->where('case_id', $this->id)
             ->where('email', $email)
             ->whereNull('approved_at')
             ->update(['approved_at' => now()]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array{email: string, approved: bool, office_ids: list<int>}
+     */
+    private function normalizeAllowedUser(array $row): array
+    {
+        $officeIds = self::parseOfficeIds($row['office_ids'] ?? null);
+        $legacy = (int) ($row['office_id'] ?? 0);
+        if ($legacy > 0) {
+            $officeIds[] = $legacy;
+        }
+
+        return [
+            'email' => Str::lower((string) $row['email']),
+            'approved' => (bool) ($row['approved'] ?? false),
+            'office_ids' => array_values(array_unique(array_filter($officeIds, fn (int $id) => $id > 0))),
+        ];
+    }
+
+    /**
+     * @param  array{email: string, approved: bool, office_ids: list<int>}  $row
+     * @return array{email: string, approved: bool}|array{email: string, approved: bool, office_ids: list<int>}
+     */
+    private function exportAllowedUser(array $row): array
+    {
+        $exported = [
+            'email' => $row['email'],
+            'approved' => $row['approved'],
+        ];
+        if ($row['office_ids'] !== []) {
+            $exported['office_ids'] = array_values($row['office_ids']);
+        }
+
+        return $exported;
     }
 
     public function syncPartiesLabel(): void

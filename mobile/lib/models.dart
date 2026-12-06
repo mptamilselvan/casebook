@@ -84,6 +84,7 @@ class CaseSummary {
     this.caseUniqueId,
     this.caseTypeId,
     this.caseTypeLabel,
+    this.caseTypeCode,
     this.officeIds = const [],
     this.offices = const [],
     this.assignedPeople = const [],
@@ -114,6 +115,7 @@ class CaseSummary {
   final String? caseUniqueId;
   final int? caseTypeId;
   final String? caseTypeLabel;
+  final String? caseTypeCode;
   final List<int> officeIds;
   final List<OfficeRecord> offices;
   final List<CasePerson> assignedPeople;
@@ -177,6 +179,7 @@ class CaseSummary {
       caseUniqueId: json['case_unique_id'] as String?,
       caseTypeId: (json['case_type'] as Map?)?['id'] as int?,
       caseTypeLabel: (json['case_type'] as Map?)?['label'] as String?,
+      caseTypeCode: (json['case_type'] as Map?)?['code'] as String?,
       officeIds: officeIds,
       offices: offices,
       assignedPeople: [
@@ -306,6 +309,7 @@ class CaseDetail extends CaseSummary {
     super.caseUniqueId,
     super.caseTypeId,
     super.caseTypeLabel,
+    super.caseTypeCode,
     super.officeIds,
     super.offices,
     required this.tasks,
@@ -351,6 +355,7 @@ class CaseDetail extends CaseSummary {
       caseUniqueId: summary.caseUniqueId,
       caseTypeId: summary.caseTypeId,
       caseTypeLabel: summary.caseTypeLabel,
+      caseTypeCode: summary.caseTypeCode,
       officeIds: summary.officeIds,
       offices: summary.offices,
       tasks: json['tasks'] as String? ?? '',

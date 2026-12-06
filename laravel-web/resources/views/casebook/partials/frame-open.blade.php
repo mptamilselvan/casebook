@@ -21,7 +21,7 @@
             window.location = url.toString();
         }
     }"
-    @click="topMenuOpen = false; sidebarMenu = null; notificationsOpen = false"
+    @click="if (!$event.target.closest('[data-copyable]')) { topMenuOpen = false; sidebarMenu = null; notificationsOpen = false }"
     class="flex h-screen w-full overflow-hidden bg-white text-gray-800"
 >
     @include('casebook.partials.sidebar')

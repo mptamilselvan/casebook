@@ -37,7 +37,7 @@
                             @csrf
                             @include('casebook.partials.return-fields')
                             <button type="submit" class="{{ $menuItemClass }} text-sm">
-                                <x-icon name="pin" class="w-4 h-4 {{ $active->is_pinned ? 'text-yellow-500' : '' }}" /> {{ $active->is_pinned ? 'Unpin case' : 'Pin case' }}
+                                <x-icon name="pin" class="w-4 h-4 {{ $active->is_pinned ? 'text-blue-600' : '' }}" /> {{ $active->is_pinned ? 'Unpin case' : 'Pin case' }}
                             </button>
                         </form>
                         @endif
@@ -57,7 +57,7 @@
                 <div x-show="!draftFullscreen" class="flex items-start justify-between mb-6 gap-6">
                     <div class="min-w-0">
                         <h2 class="text-2xl font-bold mb-1">
-                            {{ $active->title }}@if ($active->caseType) <span class="font-semibold text-gray-500">({{ $active->caseType->label() }})</span>@endif
+                            @if ($active->caseType)<span class="font-semibold text-gray-500">{{ $active->caseType->code }}</span> @endif{{ $active->title }}
                         </h2>
                         @if (filled($active->parties_label) || filled($active->client_phone))
                             <p class="mb-2 text-sm text-gray-700">
@@ -552,15 +552,19 @@
                         class="flex items-center gap-4 rounded-xl border border-gray-200 dark:border-[#262833] bg-white dark:bg-[#1A1C23] p-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-[#20222B]">
                         <x-icon name="scale" class="w-5 h-5 text-blue-500 shrink-0" />
                         <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-2">
+                            <div class="flex items-center gap-2 min-h-5">
                                 @if ($case->star)
-                                    <x-icon name="star" class="w-5 h-5 text-yellow-500 fill-current shrink-0" />
+                                    <span class="inline-flex h-5 w-5 items-center justify-center shrink-0">
+                                        <x-icon name="star" class="w-5 h-5 text-yellow-500 fill-current" />
+                                    </span>
                                 @endif
                                 @if ($case->is_pinned)
-                                    <x-icon name="pin" class="w-5 h-5 text-yellow-500 shrink-0" />
+                                    <span class="inline-flex h-5 w-5 items-center justify-center shrink-0 translate-y-px">
+                                        <x-icon name="pin" class="w-5 h-5 text-blue-600" />
+                                    </span>
                                 @endif
-                                <span class="font-bold truncate">
-                                    {{ $case->title }}@if ($case->caseType) <span class="font-semibold text-gray-500">({{ $case->caseType->label() }})</span>@endif
+                                <span class="font-bold truncate leading-5">
+                                    @if ($case->caseType)<span class="font-semibold text-gray-500">{{ $case->caseType->code }}</span> @endif{{ $case->title }}
                                 </span>
                             </div>
                             @if (filled($case->court))
@@ -603,7 +607,7 @@
                                         @csrf
                                         @include('casebook.partials.return-fields')
                                         <button type="submit" class="{{ $menuItemClass }} text-xs whitespace-nowrap">
-                                            <x-icon name="pin" class="w-3 h-3 shrink-0 {{ $case->is_pinned ? 'text-yellow-500' : '' }}" /> {{ $case->is_pinned ? 'Unpin case' : 'Pin case' }}
+                                            <x-icon name="pin" class="w-3 h-3 shrink-0 {{ $case->is_pinned ? 'text-blue-600' : '' }}" /> {{ $case->is_pinned ? 'Unpin case' : 'Pin case' }}
                                         </button>
                                     </form>
                                     @endif
