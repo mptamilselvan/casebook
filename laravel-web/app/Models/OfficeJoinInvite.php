@@ -117,6 +117,7 @@ class OfficeJoinInvite extends Model
     public static function approveFor(Office $office, User $requester): void
     {
         $office->addMember((int) $requester->id, true);
+        $requester->joinOffice($office);
 
         static::query()
             ->where('office_id', $office->id)

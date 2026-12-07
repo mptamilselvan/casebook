@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class ApiOfficeJoinTest extends TestCase
@@ -48,6 +49,13 @@ class ApiOfficeJoinTest extends TestCase
         ], $office->fresh()->members);
 
         Mail::assertSent(OfficeJoinRequestMail::class);
+
+        Sanctum::actingAs($admin);
+        $this->postJson('/api/offices/'.$office->id.'/approve-join/'.$joiner->id)
+            ->assertOk()
+            ->assertJsonPath('status', 'approved');
+
+        $this->assertSame($office->id, $joiner->fresh()->joined_office_id);
     }
 
     public function test_mobile_join_request_rejects_unknown_office_ids(): void
@@ -64,5 +72,46 @@ class ApiOfficeJoinTest extends TestCase
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('office_unique_id');
+    }
+
+    public function test_join_request_for_existing_member_only_updates_joined_office_id(): void
+    {
+        $admin = User::factory()->create([
+            'email' => 'admin@firm.test',
+            'role' => User::ROLE_ADMIN,
+        ]);
+        $office = Office::query()->create([
+            'owner_id' => $admin->id,
+            'name' => 'Existing Desk',
+            'city' => 'Chennai',
+            'address' => '',
+            'members' => [
+                ['user_id' => 0, 'approved' => true],
+            ],
+        ]);
+        $member = User::factory()->create([
+            'email' => 'member@firm.test',
+        ]);
+        $office->forceFill([
+            'members' => [
+                ['user_id' => $member->id, 'approved' => true],
+            ],
+        ])->save();
+
+        $this->assertNull($member->fresh()->joined_office_id);
+
+        Sanctum::actingAs($member);
+        $this->postJson('/api/offices/join-request', [
+            'email' => $member->email,
+            'office_unique_id' => $office->office_unique_id,
+        ])
+            ->assertOk()
+            ->assertJsonPath('status', 'You already belong to this office.')
+            ->assertJsonPath('joined_office_id', $office->id);
+
+        $this->assertSame($office->id, $member->fresh()->joined_office_id);
+        $this->assertSame([
+            ['user_id' => $member->id, 'approved' => true],
+        ], $office->fresh()->members);
     }
 }

@@ -63,6 +63,12 @@
         @if ($mode = \App\Enums\CaseMode::current())
             <p class="text-sm font-semibold mt-2">{{ $mode->label() }} mode</p>
         @endif
+        @php
+            $joinedOffice = auth()->user()?->joinedOffice;
+        @endphp
+        @if ($joinedOffice)
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Your current office: <span class="font-semibold text-gray-800 dark:text-gray-100">{{ $joinedOffice->name }}</span></p>
+        @endif
     </div>
 
     <div class="px-4 pb-4 mt-2">

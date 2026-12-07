@@ -1549,66 +1549,144 @@ class _Parties extends StatelessWidget {
     final people = item.parties
         .where((party) => party.side == side && party.name.trim().isNotEmpty)
         .toList();
+    final roleBase = role ?? (side == 1 ? 'Petitioner' : 'Respondent');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionLabel(text: title),
-        for (final party in people)
-          WhiteCard(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        party.name,
-                        style: const TextStyle(
-                          color: casebookText,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        role ?? '',
-                        style: const TextStyle(
+        WhiteCard(
+          child: Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 96,
+                      child: Text(
+                        'ROLE',
+                        style: TextStyle(
                           color: casebookMuted,
-                          fontSize: 12,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
                         ),
                       ),
-                      if ((party.phone ?? '').isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          party.phone!,
-                          style: const TextStyle(
-                            color: casebookText,
-                            fontSize: 13,
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        'PARTY',
+                        style: TextStyle(
+                          color: casebookMuted,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        'PHONE',
+                        style: TextStyle(
+                          color: casebookMuted,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 36),
+                  ],
+                ),
+              ),
+              if (people.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'No parties yet',
+                      style: TextStyle(color: casebookMuted, fontSize: 13),
+                    ),
+                  ),
+                )
+              else
+                for (var index = 0; index < people.length; index++) ...[
+                  if (index > 0)
+                    const Divider(height: 1, color: Color(0xFFE5E7EB)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 96,
+                          child: Text(
+                            '$roleBase${index + 1}',
+                            style: const TextStyle(
+                              color: casebookText,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            people[index].name,
+                            style: const TextStyle(
+                              color: casebookText,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 2,
+                          child: Text(
+                            (people[index].phone ?? '').isEmpty
+                                ? '—'
+                                : people[index].phone!,
+                            style: const TextStyle(
+                              color: casebookText,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 36,
+                          child: canEdit
+                              ? IconButton(
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 32,
+                                    minHeight: 32,
+                                  ),
+                                  onPressed: () => openPartyForm(
+                                    context,
+                                    state,
+                                    item,
+                                    side: side,
+                                    party: people[index],
+                                  ),
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 18,
+                                    color: casebookMuted,
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
                       ],
-                    ],
-                  ),
-                ),
-                if (canEdit)
-                  IconButton(
-                    onPressed: () => openPartyForm(
-                      context,
-                      state,
-                      item,
-                      side: side,
-                      party: party,
-                    ),
-                    icon: const Icon(
-                      Icons.edit_outlined,
-                      size: 18,
-                      color: casebookMuted,
                     ),
                   ),
-              ],
-            ),
+                ],
+            ],
           ),
+        ),
         if (canEdit)
           SizedBox(
             width: double.infinity,

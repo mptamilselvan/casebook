@@ -90,6 +90,7 @@ class CaseController extends Controller
     {
         RoleAccess::authorize($request->user(), 'CASE', 'create');
 
+        Office::applyJoinedOffice($request);
         $request->merge([
             'office_id' => Office::normalizeRequestIds($request->input('office_id')),
         ]);
@@ -120,6 +121,9 @@ class CaseController extends Controller
             'respondents.*' => ['nullable', 'string', 'max:255'],
             'counsel' => ['nullable', 'array'],
             'counsel.*' => ['nullable', 'string', 'max:255'],
+        ], [
+            'office_id.required' => Office::joinRequiredMessage(),
+            'office_id.min' => Office::joinRequiredMessage(),
         ]);
 
         if ($reason = Usage::caseBlockReason($request->user())) {

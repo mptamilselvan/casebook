@@ -5,6 +5,8 @@ class UserAccount {
     required this.email,
     this.photo,
     this.mobile,
+    this.joinedOfficeId,
+    this.joinedOfficeName,
     this.planName,
     this.storageLabel,
     this.storageLimitLabel,
@@ -17,6 +19,8 @@ class UserAccount {
   final String email;
   final String? photo;
   final String? mobile;
+  final int? joinedOfficeId;
+  final String? joinedOfficeName;
   final String? planName;
   final String? storageLabel;
   final String? storageLimitLabel;
@@ -26,6 +30,7 @@ class UserAccount {
   factory UserAccount.fromJson(Map<String, dynamic> json) {
     final usage = json['usage'];
     final map = usage is Map ? Map<String, dynamic>.from(usage) : null;
+    final officeName = (json['joined_office_name'] as String?)?.trim();
 
     return UserAccount(
       id: json['id'] as int,
@@ -33,6 +38,8 @@ class UserAccount {
       email: json['email'] as String? ?? '',
       photo: json['photo'] as String?,
       mobile: json['mobile'] as String?,
+      joinedOfficeId: (json['joined_office_id'] as num?)?.toInt(),
+      joinedOfficeName: officeName == null || officeName.isEmpty ? null : officeName,
       planName: json['plan_name'] as String?,
       storageLabel: map?['storage_label'] as String?,
       storageLimitLabel: map?['storage_limit_label'] as String?,
@@ -48,6 +55,8 @@ class UserAccount {
       email: email,
       photo: photo,
       mobile: mobile,
+      joinedOfficeId: joinedOfficeId,
+      joinedOfficeName: joinedOfficeName,
       planName: planName,
       storageLabel: usage['storage_label'] as String?,
       storageLimitLabel: usage['storage_limit_label'] as String?,

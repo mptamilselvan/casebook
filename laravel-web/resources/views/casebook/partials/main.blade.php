@@ -362,31 +362,43 @@
                             <div class="flex-1 min-w-0">
                                 <div class="flex justify-between items-center mb-4 gap-3">
                                     <h3 class="font-bold flex items-center"><x-icon name="users" class="w-4 h-4 mr-2" /> Side 1</h3>
-                                    <select name="party1_role" @disabled(! $can['CASE']['edit']) class="bg-transparent text-sm font-bold outline-none text-gray-500 dark:text-gray-400">
+                                    <select name="party1_role" x-model="p1Role" @disabled(! $can['CASE']['edit']) class="bg-transparent text-sm font-bold outline-none text-gray-500 dark:text-gray-400">
                                         @foreach ($party1Roles as $role => $label)
-                                            <option value="{{ $role }}" @selected($active->party1_role === $role)>{{ $label }}</option>
+                                            <option value="{{ $role }}">{{ $label }}</option>
                                         @endforeach
                                     </select>
                                 </div>
                                 <div class="rounded-xl border border-gray-200 dark:border-[#262833] overflow-hidden bg-white dark:bg-[#1A1C23]">
-                                    <div class="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-2 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-gray-500 border-b border-gray-200 dark:border-[#262833]">
-                                        <span>Party</span>
-                                        <span>Phone</span>
-                                        <span class="w-8"></span>
-                                    </div>
-                                    <template x-for="(party, index) in side1Parties" :key="'side1-'+index">
-                                        <div class="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-2 px-3 py-2 border-b border-gray-100 dark:border-[#262833] last:border-b-0 items-center">
-                                            <input type="text" name="side1[]" x-model="party.name" @readonly(! $can['CASE']['edit']) class="w-full bg-transparent border border-gray-300 dark:border-[#2A2D39] rounded-md px-2.5 py-2 text-sm outline-none focus:border-blue-500" :placeholder="'{{ $active->party1_role }} ' + (index + 1)">
-                                            <input type="tel" name="side1_phone[]" x-model="party.phone" @readonly(! $can['CASE']['edit']) maxlength="20" inputmode="tel" class="w-full bg-transparent border border-gray-300 dark:border-[#2A2D39] rounded-md px-2.5 py-2 text-sm outline-none focus:border-blue-500" placeholder="Phone number">
-                                            @if ($can['CASE']['edit'])
-                                                <button type="button" @click="removePartyRow(1, index)" class="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-red-500" title="Remove party" aria-label="Remove party">
-                                                    <x-icon name="trash" class="w-3.5 h-3.5" />
-                                                </button>
-                                            @else
-                                                <span class="w-8"></span>
-                                            @endif
-                                        </div>
-                                    </template>
+                                    <table class="w-full table-fixed border-collapse">
+                                        <thead>
+                                            <tr class="border-b border-gray-200 dark:border-[#262833] text-left text-[11px] font-bold uppercase tracking-wide text-gray-500">
+                                                <th class="w-28 px-3 py-2">Role</th>
+                                                <th class="px-3 py-2">Party</th>
+                                                <th class="w-40 px-3 py-2">Phone</th>
+                                                <th class="w-10 px-2 py-2"></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template x-for="(party, index) in side1Parties" :key="'side1-'+index">
+                                                <tr class="border-b border-gray-100 dark:border-[#262833] last:border-b-0">
+                                                    <td class="px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" x-text="p1Role + (index + 1)"></td>
+                                                    <td class="px-3 py-2">
+                                                        <input type="text" name="side1[]" x-model="party.name" @readonly(! $can['CASE']['edit']) class="w-full bg-transparent border border-gray-300 dark:border-[#2A2D39] rounded-md px-2.5 py-2 text-sm outline-none focus:border-blue-500" :placeholder="p1Role + (index + 1)">
+                                                    </td>
+                                                    <td class="px-3 py-2">
+                                                        <input type="tel" name="side1_phone[]" x-model="party.phone" @readonly(! $can['CASE']['edit']) maxlength="20" inputmode="tel" class="w-full bg-transparent border border-gray-300 dark:border-[#2A2D39] rounded-md px-2.5 py-2 text-sm outline-none focus:border-blue-500" placeholder="Phone number">
+                                                    </td>
+                                                    <td class="px-2 py-2 text-center">
+                                                        @if ($can['CASE']['edit'])
+                                                            <button type="button" @click="removePartyRow(1, index)" class="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-red-500" title="Remove party" aria-label="Remove party">
+                                                                <x-icon name="trash" class="w-3.5 h-3.5" />
+                                                            </button>
+                                                        @endif
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
                                 </div>
                                 @if ($can['CASE']['edit'])
                                     <div class="mt-3 flex items-center gap-3">
@@ -401,31 +413,43 @@
                             <div class="flex-1 min-w-0">
                                 <div class="flex justify-between items-center mb-4 gap-3">
                                     <h3 class="font-bold flex items-center"><x-icon name="users" class="w-4 h-4 mr-2" /> Side 2</h3>
-                                    <select name="party2_role" @disabled(! $can['CASE']['edit']) class="bg-transparent text-sm font-bold outline-none text-gray-500 dark:text-gray-400">
+                                    <select name="party2_role" x-model="p2Role" @disabled(! $can['CASE']['edit']) class="bg-transparent text-sm font-bold outline-none text-gray-500 dark:text-gray-400">
                                         @foreach ($party2Roles as $role => $label)
-                                            <option value="{{ $role }}" @selected($active->party2_role === $role)>{{ $label }}</option>
+                                            <option value="{{ $role }}">{{ $label }}</option>
                                         @endforeach
                                     </select>
                                 </div>
                                 <div class="rounded-xl border border-gray-200 dark:border-[#262833] overflow-hidden bg-white dark:bg-[#1A1C23]">
-                                    <div class="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-2 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-gray-500 border-b border-gray-200 dark:border-[#262833]">
-                                        <span>Party</span>
-                                        <span>Phone</span>
-                                        <span class="w-8"></span>
-                                    </div>
-                                    <template x-for="(party, index) in side2Parties" :key="'side2-'+index">
-                                        <div class="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-2 px-3 py-2 border-b border-gray-100 dark:border-[#262833] last:border-b-0 items-center">
-                                            <input type="text" name="side2[]" x-model="party.name" @readonly(! $can['CASE']['edit']) class="w-full bg-transparent border border-gray-300 dark:border-[#2A2D39] rounded-md px-2.5 py-2 text-sm outline-none focus:border-blue-500" :placeholder="'{{ $active->party2_role }} ' + (index + 1)">
-                                            <input type="tel" name="side2_phone[]" x-model="party.phone" @readonly(! $can['CASE']['edit']) maxlength="20" inputmode="tel" class="w-full bg-transparent border border-gray-300 dark:border-[#2A2D39] rounded-md px-2.5 py-2 text-sm outline-none focus:border-blue-500" placeholder="Phone number">
-                                            @if ($can['CASE']['edit'])
-                                                <button type="button" @click="removePartyRow(2, index)" class="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-red-500" title="Remove party" aria-label="Remove party">
-                                                    <x-icon name="trash" class="w-3.5 h-3.5" />
-                                                </button>
-                                            @else
-                                                <span class="w-8"></span>
-                                            @endif
-                                        </div>
-                                    </template>
+                                    <table class="w-full table-fixed border-collapse">
+                                        <thead>
+                                            <tr class="border-b border-gray-200 dark:border-[#262833] text-left text-[11px] font-bold uppercase tracking-wide text-gray-500">
+                                                <th class="w-28 px-3 py-2">Role</th>
+                                                <th class="px-3 py-2">Party</th>
+                                                <th class="w-40 px-3 py-2">Phone</th>
+                                                <th class="w-10 px-2 py-2"></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template x-for="(party, index) in side2Parties" :key="'side2-'+index">
+                                                <tr class="border-b border-gray-100 dark:border-[#262833] last:border-b-0">
+                                                    <td class="px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" x-text="p2Role + (index + 1)"></td>
+                                                    <td class="px-3 py-2">
+                                                        <input type="text" name="side2[]" x-model="party.name" @readonly(! $can['CASE']['edit']) class="w-full bg-transparent border border-gray-300 dark:border-[#2A2D39] rounded-md px-2.5 py-2 text-sm outline-none focus:border-blue-500" :placeholder="p2Role + (index + 1)">
+                                                    </td>
+                                                    <td class="px-3 py-2">
+                                                        <input type="tel" name="side2_phone[]" x-model="party.phone" @readonly(! $can['CASE']['edit']) maxlength="20" inputmode="tel" class="w-full bg-transparent border border-gray-300 dark:border-[#2A2D39] rounded-md px-2.5 py-2 text-sm outline-none focus:border-blue-500" placeholder="Phone number">
+                                                    </td>
+                                                    <td class="px-2 py-2 text-center">
+                                                        @if ($can['CASE']['edit'])
+                                                            <button type="button" @click="removePartyRow(2, index)" class="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-red-500" title="Remove party" aria-label="Remove party">
+                                                                <x-icon name="trash" class="w-3.5 h-3.5" />
+                                                            </button>
+                                                        @endif
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
                                 </div>
                                 @if ($can['CASE']['edit'])
                                     <div class="mt-3 flex items-center gap-3">

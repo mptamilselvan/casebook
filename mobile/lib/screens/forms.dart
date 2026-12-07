@@ -8,7 +8,11 @@ import 'chrome.dart';
 
 const supremeCourtName = 'Supreme Court of India';
 
-Future<CaseDetail?> openNewCase(BuildContext context, AppState state) {
+Future<CaseDetail?> openNewCase(BuildContext context, AppState state) async {
+  await state.refreshUser();
+  if (!context.mounted) {
+    return null;
+  }
   return Navigator.of(context).push<CaseDetail>(
     MaterialPageRoute(builder: (_) => NewCasePage(state: state)),
   );
@@ -26,6 +30,22 @@ class NewCasePage extends StatefulWidget {
 
 class _NewCasePageState extends State<NewCasePage> {
   int step = 1;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_needsJoinedOffice && _joinedOfficeId == null) {
+      error = 'Please join the office and create cases.';
+    }
+  }
+
+  bool get _needsJoinedOffice =>
+      (widget.caseFile == null
+          ? _caseMode(widget.state.mode)
+          : caseMode) ==
+      'office';
+
   late String? selectedState = widget.caseFile?.state;
   late String? selectedDistrict = widget.caseFile?.district;
   late String? selectedArea = widget.caseFile?.area;
@@ -74,17 +94,12 @@ class _NewCasePageState extends State<NewCasePage> {
   );
   late String caseMode = _caseMode(widget.caseFile?.mode ?? widget.state.mode);
   late int? caseTypeId = widget.caseFile?.caseTypeId;
-  late final Set<int> selectedOfficeIds = {
-    ...?widget.caseFile?.officeIds,
-  };
-  String officeQuery = '';
   late String? courtType = widget.caseFile?.courtType;
   late final Set<String> selectedCounsel = {
     for (final name in widget.caseFile?.counsel ?? const <String>[]) name,
   };
   late final petitioners = _partyFields(1);
   late final respondents = _partyFields(2);
-  String? error;
   bool busy = false;
 
   @override
@@ -140,12 +155,14 @@ class _NewCasePageState extends State<NewCasePage> {
     return widget.caseFile?.title ?? 'Untitled Case';
   }
 
+  int? get _joinedOfficeId => widget.state.user?.joinedOfficeId;
+
   Future<void> create() async {
     final editing = widget.caseFile;
     final inOfficeMode =
         (editing == null ? _caseMode(widget.state.mode) : caseMode) == 'office';
-    if (inOfficeMode && selectedOfficeIds.isEmpty) {
-      setState(() => error = 'Select at least one office.');
+    if (inOfficeMode && _joinedOfficeId == null) {
+      setState(() => error = 'Please join the office and create cases.');
       return;
     }
     if (number.text.trim().isEmpty) {
@@ -176,7 +193,9 @@ class _NewCasePageState extends State<NewCasePage> {
       'client_phone': phone.text.trim(),
       if (caseTypeIsOther) 'case_type_other': caseTypeOther.text.trim(),
       if (!caseTypeIsOther && caseTypeId != null) 'case_type_id': caseTypeId,
-      'office_id': inOfficeMode ? selectedOfficeIds.toList() : <int>[],
+      'office_id': inOfficeMode && _joinedOfficeId != null
+          ? <int>[_joinedOfficeId!]
+          : <int>[],
       if (courtType != null) 'court_type': courtType,
       'case_number': number.text,
       'case_year': year.text,
@@ -221,10 +240,6 @@ class _NewCasePageState extends State<NewCasePage> {
     final types = (widget.state.workspace?.caseTypes ?? const <CaseKind>[])
         .where((type) => courtType != null && type.courtType == courtType)
         .toList();
-    final offices = widget.state.workspace?.offices ?? const <OfficeRecord>[];
-    final showOffice =
-        (widget.caseFile == null ? _caseMode(widget.state.mode) : caseMode) ==
-        'office';
     final districts = places
         .where((place) => place.name == selectedState)
         .expand((place) => place.districts)
@@ -255,8 +270,8 @@ class _NewCasePageState extends State<NewCasePage> {
       appBar: AppBar(
         title: Text(
           widget.caseFile == null
-              ? 'Create New Case · Step $step of 2'
-              : 'Edit Case · Step $step of 2',
+              ? 'Create New Case · Step $step of 3'
+              : 'Edit Case · Step $step of 3',
         ),
       ),
       body: ListView(
@@ -265,56 +280,23 @@ class _NewCasePageState extends State<NewCasePage> {
           if (error != null)
             Text(error!, style: const TextStyle(color: Color(0xFFDC2626))),
           if (step == 1) ...[
-            if (showOffice) ...[
-              if (offices.isEmpty)
-                TextField(
-                  enabled: false,
-                  decoration: casebookField(
-                    'Offices *',
-                    hint: 'No offices',
-                  ),
-                )
-              else ...[
-                TextField(
-                  decoration: casebookField(
-                    'Offices *',
-                    hint: 'Search offices',
-                  ),
-                  onChanged: (value) => setState(() => officeQuery = value),
+            if (_needsJoinedOffice && _joinedOfficeId == null) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFECACA)),
                 ),
-                const SizedBox(height: 8),
-                ...[
-                  for (final office in offices.where((office) {
-                    final needle = officeQuery.trim().toLowerCase();
-                    if (needle.isEmpty) {
-                      return true;
-                    }
-                    final label = office.city == null
-                        ? office.name
-                        : '${office.name} (${office.city})';
-                    return label.toLowerCase().contains(needle);
-                  }))
-                    CheckboxListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      value: selectedOfficeIds.contains(office.id),
-                      title: Text(
-                        office.city == null
-                            ? office.name
-                            : '${office.name} (${office.city})',
-                      ),
-                      onChanged: (checked) {
-                        setState(() {
-                          if (checked == true) {
-                            selectedOfficeIds.add(office.id);
-                          } else {
-                            selectedOfficeIds.remove(office.id);
-                          }
-                        });
-                      },
-                    ),
-                ],
-              ],
+                child: const Text(
+                  'Please join the office and create cases.',
+                  style: TextStyle(
+                    color: Color(0xFFDC2626),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
               const SizedBox(height: 12),
             ],
             const Text(
@@ -374,7 +356,35 @@ class _NewCasePageState extends State<NewCasePage> {
                   ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: busy
+                  ? null
+                  : () {
+                      final needsOffice =
+                          (widget.caseFile == null
+                              ? _caseMode(widget.state.mode)
+                              : caseMode) ==
+                          'office';
+                      if (needsOffice && _joinedOfficeId == null) {
+                        setState(
+                          () => error =
+                              'Please join the office and create cases.',
+                        );
+                        return;
+                      }
+                      if (courtType == null) {
+                        setState(() => error = 'Court type is required.');
+                        return;
+                      }
+                      setState(() {
+                        error = null;
+                        step = 2;
+                      });
+                    },
+              child: const Text('Next'),
+            ),
+          ] else if (step == 2) ...[
             if (courtType == null)
               TextField(
                 enabled: false,
@@ -422,7 +432,7 @@ class _NewCasePageState extends State<NewCasePage> {
               const SizedBox(height: 12),
               TextField(
                 controller: supremeCourt,
-                decoration: casebookField('Court *'),
+                decoration: casebookField('Court name *'),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -477,42 +487,41 @@ class _NewCasePageState extends State<NewCasePage> {
               const SizedBox(height: 12),
               TextField(
                 controller: highCourt,
-                decoration: casebookField('Court *'),
+                decoration: casebookField('Court name *'),
               ),
             ] else if (courtType == 'district') ...[
-            const SizedBox(height: 12),
-            SearchChoice(
-              label: 'State',
-              value: selectedState,
-              hint: 'Search state',
-              options: [for (final place in places) place.name],
-              onChanged: (value) {
-                setState(() {
-                  selectedState = value;
-                  selectedDistrict = null;
-                  selectedArea = null;
-                  selectedCourt = null;
-                  courtOther.clear();
-                });
-              },
-            ),
-            const SizedBox(height: 12),
-            SearchChoice(
-              label: 'District',
-              value: selectedDistrict,
-              hint: 'Search district',
-              enabled: selectedState != null,
-              options: [for (final place in districts) place.name],
-              onChanged: (value) {
-                setState(() {
-                  selectedDistrict = value;
-                  selectedArea = null;
-                  selectedCourt = null;
-                  courtOther.clear();
-                });
-              },
-            ),
-            ...[
+              const SizedBox(height: 12),
+              SearchChoice(
+                label: 'State',
+                value: selectedState,
+                hint: 'Search state',
+                options: [for (final place in places) place.name],
+                onChanged: (value) {
+                  setState(() {
+                    selectedState = value;
+                    selectedDistrict = null;
+                    selectedArea = null;
+                    selectedCourt = null;
+                    courtOther.clear();
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              SearchChoice(
+                label: 'District',
+                value: selectedDistrict,
+                hint: 'Search district',
+                enabled: selectedState != null,
+                options: [for (final place in districts) place.name],
+                onChanged: (value) {
+                  setState(() {
+                    selectedDistrict = value;
+                    selectedArea = null;
+                    selectedCourt = null;
+                    courtOther.clear();
+                  });
+                },
+              ),
               const SizedBox(height: 12),
               SearchChoice(
                 label: 'Area',
@@ -530,9 +539,9 @@ class _NewCasePageState extends State<NewCasePage> {
               ),
               const SizedBox(height: 12),
               SearchChoice(
-                label: 'Court *',
+                label: 'Court name *',
                 value: selectedCourt,
-                hint: 'Search court',
+                hint: 'Enter new court or search court',
                 enabled: selectedDistrict != null &&
                     (areas.isEmpty || selectedArea != null),
                 options: courts
@@ -557,69 +566,87 @@ class _NewCasePageState extends State<NewCasePage> {
                 ),
               ],
             ],
-            ],
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: busy
-                  ? null
-                  : () {
-                final supreme = courtType == 'supreme';
-                final high = courtType == 'high';
-                final needsOffice =
-                    (widget.caseFile == null
-                        ? _caseMode(widget.state.mode)
-                        : caseMode) ==
-                    'office';
-                if (needsOffice && selectedOfficeIds.isEmpty) {
-                  setState(() => error = 'Select at least one office.');
-                  return;
-                }
-                if (courtType == null ||
-                    (!caseTypeIsOther && caseTypeId == null) ||
-                    (caseTypeIsOther && caseTypeOther.text.trim().isEmpty)) {
-                  setState(
-                    () => error = courtType == null
-                        ? 'Court type and case type are required.'
-                        : 'Case type is required.',
-                  );
-                  return;
-                }
-                if (supreme && supremeCourt.text.trim().isEmpty) {
-                  setState(() => error = 'Court is required.');
-                  return;
-                }
-                if (high &&
-                    (selectedState == null || highCourt.text.trim().isEmpty)) {
-                  setState(() => error = 'State and court are required.');
-                  return;
-                }
-                if (high &&
-                    _isTamilNadu(selectedState) &&
-                    selectedDistrict == null) {
-                  setState(() => error = 'District is required.');
-                  return;
-                }
-                if (!supreme &&
-                    !high &&
-                    (selectedState == null ||
-                        selectedDistrict == null ||
-                        (areas.isNotEmpty && selectedArea == null) ||
-                        _courtName().isEmpty)) {
-                  setState(
-                    () => error = areas.isNotEmpty && selectedArea == null
-                        ? 'State, district, area, and court are required.'
-                        : 'State, district, and court are required.',
-                  );
-                  return;
-                }
-                setState(() {
-                  error = null;
-                  step = 2;
-                });
-              },
-              child: const Text('Next'),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: busy
+                        ? null
+                        : () => setState(() {
+                              error = null;
+                              step = 1;
+                            }),
+                    child: const Text('Back'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: busy
+                        ? null
+                        : () {
+                            final supreme = courtType == 'supreme';
+                            final high = courtType == 'high';
+                            if ((!caseTypeIsOther && caseTypeId == null) ||
+                                (caseTypeIsOther &&
+                                    caseTypeOther.text.trim().isEmpty)) {
+                              setState(() => error = 'Case type is required.');
+                              return;
+                            }
+                            if (supreme && supremeCourt.text.trim().isEmpty) {
+                              setState(() => error = 'Court is required.');
+                              return;
+                            }
+                            if (high &&
+                                (selectedState == null ||
+                                    highCourt.text.trim().isEmpty)) {
+                              setState(
+                                () => error = 'State and court are required.',
+                              );
+                              return;
+                            }
+                            if (high &&
+                                _isTamilNadu(selectedState) &&
+                                selectedDistrict == null) {
+                              setState(() => error = 'District is required.');
+                              return;
+                            }
+                            if (!supreme &&
+                                !high &&
+                                (selectedState == null ||
+                                    selectedDistrict == null ||
+                                    (areas.isNotEmpty && selectedArea == null) ||
+                                    _courtName().isEmpty)) {
+                              setState(
+                                () => error =
+                                    areas.isNotEmpty && selectedArea == null
+                                    ? 'State, district, area, and court are required.'
+                                    : 'State, district, and court are required.',
+                              );
+                              return;
+                            }
+                            setState(() {
+                              error = null;
+                              step = 3;
+                            });
+                          },
+                    child: const Text('Next'),
+                  ),
+                ),
+              ],
             ),
           ] else ...[
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : () => setState(() {
+                        error = null;
+                        step = 2;
+                      }),
+              child: const Text('Back'),
+            ),
+            const SizedBox(height: 8),
             if (widget.caseFile != null) ...[
               DropdownButtonFormField<String>(
                 initialValue: caseMode,

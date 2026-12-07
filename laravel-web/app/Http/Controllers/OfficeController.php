@@ -44,10 +44,12 @@ class OfficeController extends Controller
 
     public function store(Request $request): JsonResponse|RedirectResponse
     {
+        $user = $request->user();
         $office = Office::query()->create([
-            'owner_id' => Office::accountId($request->user()),
+            'owner_id' => Office::accountId($user),
             ...$this->validated($request),
         ]);
+        $user->joinOffice($office);
 
         if ($request->expectsJson()) {
             return response()->json($office->brief(), 201);
@@ -65,13 +67,14 @@ class OfficeController extends Controller
             return response()->json($overview);
         }
 
-        $canManage = $office->belongsToAccount($request->user());
+        $user = $request->user();
+        $canManage = $office->belongsToAccount($user);
 
         return view('casebook.offices.show', [
             'office' => $office,
             'caseCount' => $overview['case_count'],
             'memberCount' => $overview['member_count'],
-            'canLeave' => $office->isListedMember($request->user()),
+            'canLeave' => (int) $user?->joined_office_id === (int) $office->id,
             'canEdit' => $canManage,
             'canDelete' => $canManage,
         ]);
@@ -80,26 +83,33 @@ class OfficeController extends Controller
     public function leave(Request $request, Office $office): JsonResponse|RedirectResponse
     {
         $user = $request->user();
-        abort_unless($office->isListedMember($user), 403);
+        abort_unless((int) $user?->joined_office_id === (int) $office->id, 403);
 
-        $office->removeMember((int) $user->id);
-        OfficeJoinInvite::query()
-            ->where('office_id', $office->id)
-            ->where('requester_id', $user->id)
-            ->delete();
+        if ($office->isListedMember($user)) {
+            $office->removeMember((int) $user->id);
+            OfficeJoinInvite::query()
+                ->where('office_id', $office->id)
+                ->where('requester_id', $user->id)
+                ->delete();
 
-        $email = strtolower(trim((string) $user->email));
-        if ($email !== '') {
-            $office->join_requests = collect($office->join_requests ?? [])
-                ->map(fn ($item) => strtolower(trim((string) $item)))
-                ->reject(fn ($item) => $item === $email)
-                ->values()
-                ->all();
-            $office->save();
+            $email = strtolower(trim((string) $user->email));
+            if ($email !== '') {
+                $office->join_requests = collect($office->join_requests ?? [])
+                    ->map(fn ($item) => strtolower(trim((string) $item)))
+                    ->reject(fn ($item) => $item === $email)
+                    ->values()
+                    ->all();
+                $office->save();
+            }
         }
 
+        $user->forceFill(['joined_office_id' => null])->save();
+
         if ($request->expectsJson()) {
-            return response()->json(['status' => 'left']);
+            return response()->json([
+                'status' => 'left',
+                'joined_office_id' => null,
+            ]);
         }
 
         return redirect()->route('offices.index')->with('status', 'You left '.$office->name.'.');
@@ -276,9 +286,13 @@ class OfficeController extends Controller
         }
 
         if ($office->belongsToAccount($user) || $office->hasMember($user)) {
+            $user->joinOffice($office);
             $message = 'You already belong to this office.';
             if ($request->expectsJson()) {
-                return response()->json(['status' => $message]);
+                return response()->json([
+                    'status' => $message,
+                    'joined_office_id' => $office->id,
+                ]);
             }
 
             return redirect()->route('offices.index')->with('status', $message);
@@ -358,6 +372,7 @@ class OfficeController extends Controller
         }
 
         $office->addMember($user->id, true);
+        $user->joinOffice($office);
 
         return redirect()->route('offices.cases', $office)->with('status', 'You joined '.$office->name.'.');
     }
@@ -383,7 +398,7 @@ class OfficeController extends Controller
         return [
             'case_count' => $cases->count(),
             'member_count' => $people->count(),
-            'can_leave' => $viewer ? $office->isListedMember($viewer) : false,
+            'can_leave' => $viewer ? (int) $viewer->joined_office_id === (int) $office->id : false,
             'can_edit' => $viewer ? $office->belongsToAccount($viewer) : false,
             'can_delete' => $viewer ? $office->belongsToAccount($viewer) : false,
             'members' => $people->map(fn (User $user) => [

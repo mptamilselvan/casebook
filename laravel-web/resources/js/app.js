@@ -22,7 +22,8 @@ window.casebookPage = function (config) {
         locations: config.locations || [],
         offices: config.offices || [],
         shareOffices: config.shareOffices || [],
-        requiresOffice: Boolean(config.requiresOffice),
+        requiresJoinedOffice: Boolean(config.requiresJoinedOffice),
+        joinedOfficeId: Number(config.joinedOfficeId) > 0 ? Number(config.joinedOfficeId) : null,
         caseTypes: config.caseTypes || [],
         state: old.state || '',
         district: old.district || '',
@@ -272,14 +273,20 @@ window.casebookPage = function (config) {
                 this[target] = [...list, value];
             }
         },
-        stepReady() {
-            if (this.caseTypeId === '' || this.courtType === '') {
+        step1Ready() {
+            if (this.courtType === '') {
+                return false;
+            }
+            if (this.requiresJoinedOffice && !this.joinedOfficeId) {
+                return false;
+            }
+            return true;
+        },
+        step2Ready() {
+            if (this.caseTypeId === '') {
                 return false;
             }
             if (this.caseTypeId === 'other' && this.caseTypeOther.trim() === '') {
-                return false;
-            }
-            if (this.requiresOffice && this.selectedOfficeIds.length === 0) {
                 return false;
             }
             if (this.courtType === 'high') {
@@ -290,8 +297,14 @@ window.casebookPage = function (config) {
             }
             return this.courtValue().trim() !== '';
         },
+        stepReady() {
+            return this.step2Ready();
+        },
         goToCaseStep(step) {
-            if (step === 2 && !this.stepReady()) {
+            if (step === 2 && !this.step1Ready()) {
+                return;
+            }
+            if (step === 3 && !this.step2Ready()) {
                 return;
             }
 
@@ -301,7 +314,7 @@ window.casebookPage = function (config) {
                 if (body) {
                     body.scrollTop = 0;
                 }
-                if (step === 2) {
+                if (step === 3) {
                     document.getElementById('new-case-number')?.focus({ preventScroll: true });
                 }
             });

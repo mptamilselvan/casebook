@@ -91,13 +91,13 @@
 
 @if ($can['CASE']['create'])
 <div x-show="newCaseOpen" x-cloak class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <form method="POST" action="{{ route('cases.store') }}" class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh] overflow-hidden" @click.stop @submit="if (modalStep === 1) { $event.preventDefault(); goToCaseStep(2) }">
+    <form method="POST" action="{{ route('cases.store') }}" class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh] overflow-hidden" @click.stop @submit="if (modalStep < 3) { $event.preventDefault(); goToCaseStep(modalStep + 1) }">
         @csrf
         @include('casebook.partials.return-fields')
         <div class="flex items-center justify-between p-5 border-b border-gray-200 dark:border-[#262833]">
             <div>
                 <h2 class="text-xl font-bold">Create New Case</h2>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Step <span x-text="modalStep"></span> of 2</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Step <span x-text="modalStep"></span> of 3</p>
             </div>
             <button type="button" @click="newCaseOpen = false" class="text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-[#16181D] p-1.5 rounded-md"><x-icon name="x" class="w-5 h-5" /></button>
         </div>
@@ -105,52 +105,38 @@
             @if (session('modal') === 'new-case' && $errors->any())
                 <p class="text-sm text-red-500 mb-4">{{ $errors->first() }}</p>
             @endif
+            <input type="hidden" name="state" :value="courtType === 'supreme' ? '' : state">
+            <input type="hidden" name="district" :value="courtType === 'supreme' ? '' : district">
+            <input type="hidden" name="area" :value="courtType === 'high' ? '' : (courtType === 'supreme' ? areaQuery.trim() : area)">
+            <input type="hidden" name="court" :value="courtValue()">
+            <input type="hidden" id="new-case-court-type" name="court_type" x-model="courtType">
+            <input type="hidden" name="case_type_id" :value="caseTypeId === 'other' ? '' : caseTypeId">
             <div x-show="modalStep === 1" class="space-y-5">
-                <input type="hidden" name="state" :value="courtType === 'supreme' ? '' : state">
-                <input type="hidden" name="district" :value="courtType === 'supreme' ? '' : district">
-                <input type="hidden" name="area" :value="courtType === 'high' ? '' : (courtType === 'supreme' ? areaQuery.trim() : area)">
-                <input type="hidden" name="court" :value="courtValue()">
                 @if (\App\Enums\CaseMode::current() === \App\Enums\CaseMode::Office)
-                    <div class="relative" @click.outside.capture="officeMenu = false">
-                        <label for="new-case-office-search" class="block text-xs font-semibold text-gray-500 mb-1">Offices <span class="text-red-500">*</span></label>
-                        <template x-for="id in selectedOfficeIds" :key="'new-office-'+id">
-                            <input type="hidden" name="office_id[]" :value="id">
-                        </template>
-                        <div class="flex flex-wrap gap-2 mb-2" x-show="selectedOfficeIds.length > 0">
-                            <template x-for="id in selectedOfficeIds" :key="'chip-'+id">
-                                <button type="button" @click="toggleOfficeId('selectedOfficeIds', id)" class="inline-flex items-center gap-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold px-2.5 py-1">
-                                    <span x-text="officeLabel(id)"></span>
-                                    <span aria-hidden="true">×</span>
-                                </button>
-                            </template>
-                        </div>
-                        <input id="new-case-office-search" type="text" x-model="officeQuery" @focus="officeMenu = true" @input="officeMenu = true" placeholder="Search offices" autocomplete="off" class="{{ $inputClass }}">
-                        <div x-show="officeMenu" x-cloak class="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
-                            <template x-for="office in filteredOffices(officeQuery)" :key="office.id">
-                                <button type="button" @click="toggleOfficeId('selectedOfficeIds', office.id); officeQuery = ''; officeMenu = true" class="flex w-full items-center justify-between gap-2 text-left px-3 py-2 text-sm hover:bg-gray-100">
-                                    <span x-text="office.label || office.name"></span>
-                                    <span x-show="selectedOfficeIds.includes(Number(office.id))" class="text-xs font-semibold text-blue-600">Selected</span>
-                                </button>
-                            </template>
-                            <p x-show="filteredOffices(officeQuery).length === 0" class="px-3 py-2 text-sm text-gray-500">No matches</p>
-                        </div>
-                    </div>
+                    @if (auth()->user()?->joined_office_id)
+                        <input type="hidden" name="office_id[]" value="{{ (int) auth()->user()->joined_office_id }}">
+                    @else
+                        <p class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-600">Please join the office and create cases.</p>
+                    @endif
                 @endif
                 <div>
                     <p class="block text-xs font-semibold text-gray-500 mb-2">Court type <span class="text-red-500">*</span></p>
-                    <input type="hidden" id="new-case-court-type" name="court_type" x-model="courtType">
                     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.75rem">
                         <template x-for="item in [{value:'high', label:'High court'}, {value:'district', label:'District'}, {value:'supreme', label:'Supreme court'}]" :key="item.value">
                             <button type="button" @click="courtType = item.value; applyCourtType()" class="rounded-xl border px-2 py-3 text-sm font-semibold" :style="courtType === item.value ? 'border-color:#6523ee;background:#F4F0FC;color:#6523ee' : 'border-color:#E5E7EB;background:#fff;color:#111827'" x-text="item.label"></button>
                         </template>
                     </div>
                 </div>
+                <div class="pt-1">
+                    <button type="button" @click="goToCaseStep(2)" :disabled="!step1Ready()" class="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold disabled:opacity-50">Next <x-icon name="chevron-right" class="w-4 h-4 inline" /></button>
+                </div>
+            </div>
+            <div x-show="modalStep === 2" x-cloak class="space-y-5">
                 <div>
                     <label for="new-case-type" class="block text-xs font-semibold text-gray-500 mb-1">Case type</label>
                     <select id="new-case-type" x-model="caseTypeId" x-init="fillCaseTypes($el); $watch('courtType', () => fillCaseTypes($el))" :disabled="courtType === ''" class="{{ $inputClass }} disabled:opacity-50">
                         <option value="">Select case type</option>
                     </select>
-                    <input type="hidden" name="case_type_id" :value="caseTypeId === 'other' ? '' : caseTypeId">
                 </div>
                 <div x-show="caseTypeId === 'other'" x-cloak>
                     <label for="new-case-type-other" class="block text-xs font-semibold text-gray-500 mb-1">Other case type</label>
@@ -158,7 +144,7 @@
                 </div>
                 <div x-show="courtType === 'supreme'" x-cloak class="space-y-5">
                     <div>
-                        <label for="new-case-supreme-court" class="block text-xs font-semibold text-gray-500 mb-1">Court <span class="text-red-500">*</span></label>
+                        <label for="new-case-supreme-court" class="block text-xs font-semibold text-gray-500 mb-1">Court name <span class="text-red-500">*</span></label>
                         <input id="new-case-supreme-court" type="text" x-model="supremeCourt" class="{{ $inputClass }}">
                     </div>
                     <div>
@@ -197,7 +183,7 @@
                     </div>
                 </div>
                 <div x-show="courtType === 'high'" x-cloak>
-                    <label for="new-case-high-court" class="block text-xs font-semibold text-gray-500 mb-1">Court <span class="text-red-500">*</span></label>
+                    <label for="new-case-high-court" class="block text-xs font-semibold text-gray-500 mb-1">Court name <span class="text-red-500">*</span></label>
                     <input id="new-case-high-court" type="text" x-model="highCourt" class="{{ $inputClass }}">
                 </div>
                 <div x-show="courtType !== 'high'" class="space-y-5">
@@ -212,8 +198,8 @@
                     </div>
                 </div>
                 <div class="relative" @click.outside.capture="courtMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) courtMenu = false">
-                    <label for="new-case-court" class="block text-xs font-semibold text-gray-500 mb-1">Court <span class="text-red-500">*</span></label>
-                    <input id="new-case-court" type="text" x-model="courtQuery" @focus="if (courtReady()) { courtMenu = true; stateMenu = false; districtMenu = false; areaMenu = false }" @input="courtMenu = true; if (courtQuery !== courtChoice) { courtChoice = ''; courtOther = ''; }" :disabled="!courtReady()" placeholder="Search court" autocomplete="off" class="{{ $inputClass }} disabled:opacity-50">
+                    <label for="new-case-court" class="block text-xs font-semibold text-gray-500 mb-1">Court name <span class="text-red-500">*</span></label>
+                    <input id="new-case-court" type="text" x-model="courtQuery" @focus="if (courtReady()) { courtMenu = true; stateMenu = false; districtMenu = false; areaMenu = false }" @input="courtMenu = true; if (courtQuery !== courtChoice) { courtChoice = ''; courtOther = ''; }" :disabled="!courtReady()" placeholder="Enter new court or search court" autocomplete="off" class="{{ $inputClass }} disabled:opacity-50">
                     <div x-show="courtMenu && courtReady()" x-cloak class="absolute z-30 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg" style="left:0;right:0;bottom:100%;margin-bottom:0.25rem">
                         <template x-for="name in filteredCourts()" :key="name">
                             <button type="button" @click="chooseCourt(name); if (name === 'Other') { $nextTick(() => $refs.newCourt?.focus()) }" class="block w-full text-left px-3 py-2 text-sm hover:bg-gray-100" x-text="name"></button>
@@ -226,11 +212,12 @@
                 </div>
                 </div>
                 </div>
+                <div class="flex gap-3 pt-1">
+                    <button type="button" @click="goToCaseStep(1)" class="w-full py-3 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg font-bold">Back</button>
+                    <button type="button" @click="goToCaseStep(3)" :disabled="!step2Ready()" class="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold disabled:opacity-50">Next <x-icon name="chevron-right" class="w-4 h-4 inline" /></button>
+                </div>
             </div>
-            <div x-show="modalStep === 1" class="pt-5">
-                <button type="button" @click="goToCaseStep(2)" :disabled="!stepReady()" class="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold disabled:opacity-50">Next Details <x-icon name="chevron-right" class="w-4 h-4 inline" /></button>
-            </div>
-            <div x-show="modalStep === 2" x-cloak class="space-y-5">
+            <div x-show="modalStep === 3" x-cloak class="space-y-5">
                 <div class="flex items-end gap-2">
                     <div class="min-w-0 flex-1">
                         <label for="new-case-number" class="block text-xs font-semibold text-gray-500 mb-1">Case number <span class="text-red-500">*</span></label>
@@ -297,7 +284,10 @@
                         <input type="hidden" name="counsel[]" :value="name">
                     </template>
                 </div>
-                <button type="submit" :disabled="caseNumber.trim() === '' || !petitioners.some((name) => name.trim() !== '') || !respondents.some((name) => name.trim() !== '')" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold disabled:opacity-50">Create Case File</button>
+                <div class="flex gap-3">
+                    <button type="button" @click="goToCaseStep(2)" class="w-full py-3 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg font-bold">Back</button>
+                    <button type="submit" :disabled="caseNumber.trim() === '' || !petitioners.some((name) => name.trim() !== '') || !respondents.some((name) => name.trim() !== '')" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold disabled:opacity-50">Create Case File</button>
+                </div>
             </div>
         </div>
     </form>

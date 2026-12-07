@@ -16,7 +16,7 @@ class CasebookData
 {
     public static function user(User $user): array
     {
-        $user->loadMissing('plan');
+        $user->loadMissing(['plan', 'joinedOffice']);
 
         return [
             'id' => $user->id,
@@ -24,6 +24,8 @@ class CasebookData
             'email' => $user->email,
             'photo' => User::photoUrl($user->photo),
             'mobile' => $user->mobile,
+            'joined_office_id' => $user->joined_office_id,
+            'joined_office_name' => $user->joinedOffice?->name,
             'email_verified_at' => $user->email_verified_at?->toIso8601String(),
             'plan_name' => $user->plan?->name ?? $user->plan_name,
             'usage' => Usage::summary($user),

@@ -271,6 +271,19 @@ class AppState extends ChangeNotifier {
     await load(keepSelection: false, append: false);
   }
 
+  Future<void> _refreshUser() async {
+    try {
+      user = UserAccount.fromJson(
+        await api.getJson('me') as Map<String, dynamic>,
+      );
+      notifyListeners();
+    } catch (_) {
+      // Best-effort refresh of profile fields like joined_office_id.
+    }
+  }
+
+  Future<void> refreshUser() => _refreshUser();
+
   Future<void> saveOffice({
     int? id,
     required String name,
@@ -287,6 +300,7 @@ class AppState extends ChangeNotifier {
     } else {
       await api.putJson('offices/$id', payload);
     }
+    await _refreshUser();
     await load(caseId: workspace?.active?.id);
   }
 
@@ -301,11 +315,13 @@ class AppState extends ChangeNotifier {
 
   Future<void> leaveOffice(int id) async {
     await api.postJson('offices/$id/leave', {});
+    await _refreshUser();
     await load(caseId: workspace?.active?.id);
   }
 
   Future<void> deleteOffice(int id) async {
     await api.deleteJson('offices/$id');
+    await _refreshUser();
     await load(caseId: workspace?.active?.id);
   }
 
@@ -427,6 +443,7 @@ class AppState extends ChangeNotifier {
       'email': email,
       'office_unique_id': uniqueId,
     });
+    await _refreshUser();
     if (refresh) {
       try {
         await load(caseId: workspace?.active?.id);
@@ -445,6 +462,7 @@ class AppState extends ChangeNotifier {
       'offices/$officeId/approve-join/$requesterId',
       {},
     );
+    await _refreshUser();
     final current = workspace;
     if (body is Map<String, dynamic> && current != null) {
       final rows = (body['notifications'] as List? ?? [])

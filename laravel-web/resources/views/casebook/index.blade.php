@@ -56,8 +56,8 @@
             'case_type_other' => old('case_type_other', ''),
             'court_type' => old('court_type', ''),
             'office_ids' => $oldOfficeIds,
-            'p1' => old('party1_role', 'Petitioner'),
-            'p2' => old('party2_role', 'Respondent'),
+            'p1' => old('party1_role', $active?->party1_role ?? 'Petitioner'),
+            'p2' => old('party2_role', $active?->party2_role ?? 'Respondent'),
             'petitioners' => array_values(is_array(old('petitioners')) ? old('petitioners') : ['']),
             'respondents' => array_values(is_array(old('respondents')) ? old('respondents') : ['']),
             'counsel' => array_values(is_array(old('counsel')) ? old('counsel') : []),
@@ -66,7 +66,8 @@
             'template_title' => session('modal') === 'template' ? old('title', '') : '',
         ],
         'shareOpen' => (bool) session('share_case'),
-        'requiresOffice' => \App\Enums\CaseMode::current() === \App\Enums\CaseMode::Office,
+        'requiresJoinedOffice' => \App\Enums\CaseMode::current() === \App\Enums\CaseMode::Office,
+        'joinedOfficeId' => auth()->user()?->joined_office_id,
         'shareOfficeIds' => session('share_case') ? $oldOfficeIds : ($active ? $active->officeIds() : []),
         'side1Parties' => $sideOne
             ->filter(fn ($party) => filled(trim((string) $party->name)))

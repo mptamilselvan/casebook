@@ -230,6 +230,23 @@ class Office extends Model
         return $mode === \App\Enums\CaseMode::Office->value;
     }
 
+    public static function applyJoinedOffice(\Illuminate\Http\Request $request): void
+    {
+        if (! self::requiredForRequest($request)) {
+            return;
+        }
+
+        $joined = $request->user()?->joined_office_id;
+        if ($joined) {
+            $request->merge(['office_id' => [(int) $joined]]);
+        }
+    }
+
+    public static function joinRequiredMessage(): string
+    {
+        return 'Please join the office and create cases.';
+    }
+
     /**
      * @return array<int, mixed>
      */

@@ -707,7 +707,15 @@ class _AccountSubtitle extends StatelessWidget {
         : (user?.casesLimit == null
               ? '$count cases'
               : '$count of ${user?.casesLimit} cases');
-    if (identity.isEmpty && plan.isEmpty && storage == null && cases == null) {
+    final officeName = user?.joinedOfficeName?.trim() ?? '';
+    final office = officeName.isEmpty
+        ? null
+        : 'Your current office: $officeName';
+    if (identity.isEmpty &&
+        plan.isEmpty &&
+        storage == null &&
+        cases == null &&
+        office == null) {
       return const SizedBox.shrink();
     }
 
@@ -731,6 +739,15 @@ class _AccountSubtitle extends StatelessWidget {
             Text(storage, style: const TextStyle(color: casebookMuted, fontSize: 12)),
           if (cases != null)
             Text(cases, style: const TextStyle(color: casebookMuted, fontSize: 12)),
+          if (office != null)
+            Text(
+              office,
+              style: const TextStyle(
+                color: casebookText,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
         ],
       ),
     );
@@ -2092,6 +2109,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
 
   Widget _officeCard(OfficeRecord item) {
     final place = _place(item);
+    final isJoined = widget.state.user?.joinedOfficeId == item.id;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
@@ -2122,6 +2140,17 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
+                      if (isJoined) ...[
+                        const SizedBox(height: 4),
+                        const Text(
+                          'You joined this office',
+                          style: TextStyle(
+                            color: Color(0xFF0F766E),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                       if (item.officeUniqueId != null &&
                           item.officeUniqueId!.trim().isNotEmpty) ...[
                         const SizedBox(height: 4),
@@ -2144,6 +2173,33 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                     ],
                   ),
                 ),
+                if (isJoined) ...[
+                  const SizedBox(width: 10),
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF14B8A6), Color(0xFF0F766E)],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color(0x330F766E),
+                          blurRadius: 8,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.check_rounded,
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -2192,10 +2248,9 @@ class _OfficesScreenState extends State<_OfficesScreen> {
     final office = selected;
     final formOpen = creating || editing;
     final onOffice = office != null && !formOpen && panel == null;
-    final userId = widget.state.user?.id;
     final canLeave = onOffice &&
-        (detail?.canLeave == true ||
-            (userId != null && office.members.contains(userId)));
+        (widget.state.user?.joinedOfficeId == office.id ||
+            detail?.canLeave == true);
     final canEdit = onOffice && (detail?.canEdit ?? false);
     final canDelete = onOffice && (detail?.canDelete ?? false);
 

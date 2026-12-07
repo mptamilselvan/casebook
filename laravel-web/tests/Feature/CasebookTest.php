@@ -867,7 +867,8 @@ class CasebookTest extends TestCase
             ->assertSee('Office mode')
             ->assertSee('Home dispute revised')
             ->assertSee('Offices')
-            ->assertSee('id="new-case-office-search"', false);
+            ->assertDontSee('id="new-case-office-search"', false)
+            ->assertSee('Please join the office and create cases.', false);
 
         $this->withSession(['case_mode' => CaseMode::Personal->value])
             ->get(route('cases.index'))
@@ -896,12 +897,13 @@ class CasebookTest extends TestCase
             'respondents' => ['Client'],
         ])->assertSessionHasErrors('office_id');
 
+        $this->user->joinOffice($office);
+
         $this->post(route('cases.store'), [
             'state' => 'Tamil Nadu',
             'district' => 'Chennai',
             'court' => 'City Court',
             'court_type' => 'district',
-            'office_id' => [$office->id],
             'case_number' => 'Office',
             'case_year' => '2026',
             'party1_role' => 'Petitioner',
@@ -1047,6 +1049,7 @@ class CasebookTest extends TestCase
         $this->get(route('offices.index'))
             ->assertOk()
             ->assertSee('Chennai Desk')
+            ->assertSee('You joined this office')
             ->assertSee($office->office_unique_id)
             ->assertSee('Create office')
             ->assertSee('Join office')
@@ -1054,22 +1057,32 @@ class CasebookTest extends TestCase
             ->assertSee('x-model="searchOffices"', false)
             ->assertSee('aria-label="Notifications"', false);
 
+        $this->assertSame($office->id, $this->user->fresh()->joined_office_id);
         $this->get(route('offices.show', $office))
             ->assertOk()
             ->assertDontSee('Join office')
             ->assertSee('Back')
-            ->assertDontSee('Leave office')
+            ->assertSee('Leave office')
             ->assertSee('Edit')
             ->assertSee('Delete office')
             ->assertSee($office->office_unique_id)
             ->assertSee('Total cases')
             ->assertSee('Total members')
+            ->assertDontSee('id="office-join-popup"', false)
+            ->assertDontSee('id="office-join-email"', false);
+
+        $this->post(route('offices.leave', $office))
+            ->assertRedirect(route('offices.index'));
+        $this->assertNull($this->user->fresh()->joined_office_id);
+        $this->user->joinOffice($office);
+
+        $this->withSession(['case_mode' => CaseMode::Office->value])
+            ->get(route('offices.show', $office))
+            ->assertOk()
             ->assertSee('Office members')
             ->assertSee('Office cases')
             ->assertSee('Roles')
-            ->assertSee('Joining requests')
-            ->assertDontSee('id="office-join-popup"', false)
-            ->assertDontSee('id="office-join-email"', false);
+            ->assertSee('Joining requests');
 
         $joiner = User::factory()->create(['role' => User::ROLE_MEMBER]);
         $invitation = null;
@@ -1109,11 +1122,12 @@ class CasebookTest extends TestCase
             ->assertSee($joiner->email)
             ->assertDontSee('missing@example.test');
 
+        $this->assertSame($office->id, $this->user->fresh()->joined_office_id);
         $this->withSession(['case_mode' => CaseMode::Office->value])
             ->get(route('cases.index'))
             ->assertOk()
             ->assertSee('Offices')
-            ->assertSee('id="new-case-office-search"', false);
+            ->assertDontSee('id="new-case-office-search"', false);
 
         $this->put(route('offices.update', $office), [
             'name' => 'Madurai Desk',
@@ -1152,6 +1166,8 @@ class CasebookTest extends TestCase
         $this->assertSame([
             ['user_id' => $joiner->id, 'approved' => true],
         ], $office->fresh()->members);
+        $this->assertSame($office->id, $joiner->fresh()->joined_office_id);
+        $this->assertSame($office->id, $this->user->fresh()->joined_office_id);
         $this->actingAs($this->user)->get(route('offices.members', $office))
             ->assertOk()
             ->assertSee($joiner->email)
@@ -1294,6 +1310,20 @@ class CasebookTest extends TestCase
         $this->assertSame([
             ['user_id' => $joiner->id, 'approved' => true],
         ], $office->fresh()->members);
+        $this->assertSame($office->id, $joiner->fresh()->joined_office_id);
+
+        $joiner->forceFill(['joined_office_id' => null])->save();
+        $this->actingAs($joiner)
+            ->post(route('offices.requestJoin'), [
+                'email' => $joiner->email,
+                'office_unique_id' => $office->office_unique_id,
+            ])
+            ->assertRedirect(route('offices.index'))
+            ->assertSessionHas('status', 'You already belong to this office.');
+        $this->assertSame($office->id, $joiner->fresh()->joined_office_id);
+        $this->assertSame([
+            ['user_id' => $joiner->id, 'approved' => true],
+        ], $office->fresh()->members);
 
         $this->actingAs($joiner)
             ->get(route('offices.show', $office))
@@ -1307,6 +1337,7 @@ class CasebookTest extends TestCase
             ->assertRedirect(route('offices.index'));
 
         $this->assertSame([], $office->fresh()->members);
+        $this->assertNull($joiner->fresh()->joined_office_id);
         $this->actingAs($joiner)->get(route('offices.show', $office))->assertForbidden();
     }
 

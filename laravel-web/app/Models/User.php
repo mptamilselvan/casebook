@@ -18,7 +18,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'photo', 'mobile', 'password', 'role', 'owner_id', 'is_enabled', 'plan_id', 'price_id', 'plan_name', 'plan_created_date', 'billing_interval', 'razorpay_subscription_id', 'subscription_status', 'plan_renews_on'])]
+#[Fillable(['name', 'email', 'photo', 'mobile', 'password', 'role', 'owner_id', 'joined_office_id', 'is_enabled', 'plan_id', 'price_id', 'plan_name', 'plan_created_date', 'billing_interval', 'razorpay_subscription_id', 'subscription_status', 'plan_renews_on'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -70,6 +70,33 @@ class User extends Authenticatable implements MustVerifyEmail
     public function owner(): BelongsTo
     {
         return $this->belongsTo(self::class, 'owner_id');
+    }
+
+    public function joinedOffice(): BelongsTo
+    {
+        return $this->belongsTo(Office::class, 'joined_office_id');
+    }
+
+    public function joinOffice(Office $office): void
+    {
+        if ((int) $this->joined_office_id === (int) $office->id) {
+            return;
+        }
+
+        $this->forceFill(['joined_office_id' => $office->id])->save();
+    }
+
+    public function clearJoinedOffice(?Office $office = null): void
+    {
+        if ($this->joined_office_id === null) {
+            return;
+        }
+
+        if ($office !== null && (int) $this->joined_office_id !== (int) $office->id) {
+            return;
+        }
+
+        $this->forceFill(['joined_office_id' => null])->save();
     }
 
     public function people(): HasMany
@@ -204,6 +231,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_enabled' => 'boolean',
+            'joined_office_id' => 'integer',
             'plan_created_date' => 'date',
             'plan_renews_on' => 'date',
         ];

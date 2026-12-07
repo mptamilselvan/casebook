@@ -101,6 +101,7 @@ class CaseController extends Controller
     {
         RoleAccess::authorize($request->user(), 'CASE', 'create');
 
+        Office::applyJoinedOffice($request);
         $input = $this->withOfficeIdArray($request->all());
         $validator = Validator::make($input, [
             'state' => ['nullable', 'required_unless:court_type,supreme', 'string', 'max:100'],
@@ -128,6 +129,9 @@ class CaseController extends Controller
             'respondents.*' => ['nullable', 'string', 'max:255'],
             'counsel' => ['nullable', 'array'],
             'counsel.*' => ['nullable', 'string', 'max:255'],
+        ], [
+            'office_id.required' => Office::joinRequiredMessage(),
+            'office_id.min' => Office::joinRequiredMessage(),
         ]);
 
         if ($validator->fails()) {
@@ -135,7 +139,7 @@ class CaseController extends Controller
                 ->withErrors($validator)
                 ->withInput()
                 ->with('modal', 'new-case')
-                ->with('modal_step', $validator->errors()->hasAny(['court', 'state', 'district', 'case_type_id', 'case_type_other', 'court_type', 'office_id']) ? 1 : 2);
+                ->with('modal_step', $this->newCaseErrorStep($validator));
         }
 
         if ($reason = Usage::caseBlockReason($request->user())) {
@@ -143,7 +147,7 @@ class CaseController extends Controller
                 ->withErrors(['case' => $reason])
                 ->withInput()
                 ->with('modal', 'new-case')
-                ->with('modal_step', 2);
+                ->with('modal_step', 3);
         }
 
         $data = $validator->validated();
@@ -496,5 +500,25 @@ class CaseController extends Controller
         $input['office_id'] = Office::normalizeRequestIds($input['office_id']);
 
         return $input;
+    }
+
+    private function newCaseErrorStep(\Illuminate\Validation\Validator $validator): int
+    {
+        if ($validator->errors()->hasAny(['court_type', 'office_id'])) {
+            return 1;
+        }
+
+        if ($validator->errors()->hasAny([
+            'court',
+            'state',
+            'district',
+            'area',
+            'case_type_id',
+            'case_type_other',
+        ])) {
+            return 2;
+        }
+
+        return 3;
     }
 }
