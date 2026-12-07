@@ -115,7 +115,7 @@ class CaseController extends Controller
             })],
             'case_type_other' => ['nullable', 'string', 'max:100'],
             'court_type' => ['required', 'in:'.implode(',', array_keys(Casebook::COURT_TYPES))],
-            'office_id' => Office::idRule($request->user()),
+            'office_id' => Office::idRule($request->user(), Office::requiredForRequest($request)),
             'office_id.*' => Office::idItemRule($request->user()),
             'case_number' => ['required', 'string', 'max:100'],
             'case_year' => ['nullable', 'string', 'max:10'],
@@ -135,7 +135,7 @@ class CaseController extends Controller
                 ->withErrors($validator)
                 ->withInput()
                 ->with('modal', 'new-case')
-                ->with('modal_step', $validator->errors()->hasAny(['court', 'state', 'district', 'case_type_id', 'case_type_other', 'court_type']) ? 1 : 2);
+                ->with('modal_step', $validator->errors()->hasAny(['court', 'state', 'district', 'case_type_id', 'case_type_other', 'court_type', 'office_id']) ? 1 : 2);
         }
 
         if ($reason = Usage::caseBlockReason($request->user())) {

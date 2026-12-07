@@ -108,11 +108,11 @@
             <div x-show="modalStep === 1" class="space-y-5">
                 <input type="hidden" name="state" :value="courtType === 'supreme' ? '' : state">
                 <input type="hidden" name="district" :value="courtType === 'supreme' ? '' : district">
-                <input type="hidden" name="area" :value="courtType === 'supreme' || courtType === 'high' ? '' : area">
+                <input type="hidden" name="area" :value="courtType === 'high' ? '' : (courtType === 'supreme' ? areaQuery.trim() : area)">
                 <input type="hidden" name="court" :value="courtValue()">
                 @if (\App\Enums\CaseMode::current() === \App\Enums\CaseMode::Office)
                     <div class="relative" @click.outside.capture="officeMenu = false">
-                        <label for="new-case-office-search" class="block text-xs font-semibold text-gray-500 mb-1">Offices</label>
+                        <label for="new-case-office-search" class="block text-xs font-semibold text-gray-500 mb-1">Offices <span class="text-red-500">*</span></label>
                         <template x-for="id in selectedOfficeIds" :key="'new-office-'+id">
                             <input type="hidden" name="office_id[]" :value="id">
                         </template>
@@ -156,9 +156,15 @@
                     <label for="new-case-type-other" class="block text-xs font-semibold text-gray-500 mb-1">Other case type</label>
                     <input id="new-case-type-other" type="text" name="case_type_other" x-model="caseTypeOther" placeholder="Enter the case type" class="{{ $inputClass }}">
                 </div>
-                <div x-show="courtType === 'supreme'" x-cloak>
-                    <label for="new-case-supreme-court" class="block text-xs font-semibold text-gray-500 mb-1">Court <span class="text-red-500">*</span></label>
-                    <input id="new-case-supreme-court" type="text" x-model="supremeCourt" class="{{ $inputClass }}">
+                <div x-show="courtType === 'supreme'" x-cloak class="space-y-5">
+                    <div>
+                        <label for="new-case-supreme-court" class="block text-xs font-semibold text-gray-500 mb-1">Court <span class="text-red-500">*</span></label>
+                        <input id="new-case-supreme-court" type="text" x-model="supremeCourt" class="{{ $inputClass }}">
+                    </div>
+                    <div>
+                        <label for="new-case-supreme-area" class="block text-xs font-semibold text-gray-500 mb-1">Area</label>
+                        <input id="new-case-supreme-area" type="text" x-model="areaQuery" placeholder="Enter area name" class="{{ $inputClass }}">
+                    </div>
                 </div>
                 <div x-show="courtType !== 'supreme'" class="space-y-5">
                 <div class="relative" @click.outside.capture="stateMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) stateMenu = false">

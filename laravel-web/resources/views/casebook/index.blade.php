@@ -66,6 +66,7 @@
             'template_title' => session('modal') === 'template' ? old('title', '') : '',
         ],
         'shareOpen' => (bool) session('share_case'),
+        'requiresOffice' => \App\Enums\CaseMode::current() === \App\Enums\CaseMode::Office,
         'shareOfficeIds' => session('share_case') ? $oldOfficeIds : ($active ? $active->officeIds() : []),
         'side1Parties' => $sideOne
             ->filter(fn ($party) => filled(trim((string) $party->name)))

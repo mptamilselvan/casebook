@@ -22,6 +22,7 @@ window.casebookPage = function (config) {
         locations: config.locations || [],
         offices: config.offices || [],
         shareOffices: config.shareOffices || [],
+        requiresOffice: Boolean(config.requiresOffice),
         caseTypes: config.caseTypes || [],
         state: old.state || '',
         district: old.district || '',
@@ -278,6 +279,9 @@ window.casebookPage = function (config) {
             if (this.caseTypeId === 'other' && this.caseTypeOther.trim() === '') {
                 return false;
             }
+            if (this.requiresOffice && this.selectedOfficeIds.length === 0) {
+                return false;
+            }
             if (this.courtType === 'high') {
                 if (this.state === '' || this.courtValue().trim() === '') {
                     return false;
@@ -309,7 +313,6 @@ window.casebookPage = function (config) {
                 this.area = '';
                 this.stateQuery = '';
                 this.districtQuery = '';
-                this.areaQuery = '';
                 this.stateMenu = false;
                 this.districtMenu = false;
                 this.areaMenu = false;

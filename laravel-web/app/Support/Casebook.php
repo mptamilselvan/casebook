@@ -352,7 +352,7 @@ class Casebook
             return [
                 'state' => null,
                 'district' => null,
-                'area' => null,
+                'area' => $area,
                 'court' => $court !== '' ? $court : self::SUPREME_COURT,
             ];
         }

@@ -23,7 +23,16 @@ class AppState extends ChangeNotifier {
   int page = 1;
   List<CaseSummary> calendarCases = const [];
   bool busy = false;
+  bool loadingMore = false;
   String? error;
+
+  bool get hasMoreCases {
+    final current = workspace;
+    if (current == null) {
+      return false;
+    }
+    return page < current.lastPage;
+  }
 
   bool allows(String group, String action) {
     return workspace?.allows(group, action) ?? true;
@@ -164,7 +173,11 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> load({int? caseId, bool keepSelection = true}) async {
+  Future<void> load({
+    int? caseId,
+    bool keepSelection = true,
+    bool append = false,
+  }) async {
     final id = caseId ?? (keepSelection ? workspace?.active?.id : null);
     final query = StringBuffer(
       'casebook?filter=${Uri.encodeQueryComponent(filter)}',
@@ -173,8 +186,35 @@ class AppState extends ChangeNotifier {
       query.write('&case=$id');
     }
     query.write('&page=$page');
+    final existing = workspace;
     final body = await api.getJson(query.toString()) as Map<String, dynamic>;
-    workspace = Workspace.fromJson(body);
+    final next = Workspace.fromJson(body);
+    if (append && existing != null) {
+      final seen = {for (final item in existing.cases) item.id};
+      workspace = next.withCases([
+        ...existing.cases,
+        for (final item in next.cases)
+          if (!seen.contains(item.id)) item,
+      ]);
+    } else if (caseId != null &&
+        existing != null &&
+        existing.cases.isNotEmpty &&
+        existing.page > 1) {
+      // Keep rows already loaded by infinite scroll while refreshing case detail.
+      final active = next.active;
+      workspace = next.copyWith(
+        cases: [
+          for (final item in existing.cases)
+            if (active != null && item.id == active.id) active else item,
+        ],
+        page: existing.page,
+        lastPage: existing.lastPage,
+        total: existing.total,
+        active: active,
+      );
+    } else {
+      workspace = next;
+    }
     final usage = body['usage'];
     if (user != null && usage is Map) {
       user = user!.withUsage(Map<String, dynamic>.from(usage));
@@ -182,6 +222,27 @@ class AppState extends ChangeNotifier {
     filter = workspace!.filter;
     page = workspace!.page;
     notifyListeners();
+  }
+
+  Future<void> loadMore() async {
+    if (loadingMore || !hasMoreCases) {
+      return;
+    }
+    loadingMore = true;
+    error = null;
+    notifyListeners();
+    final previous = page;
+    try {
+      page = previous + 1;
+      await load(keepSelection: false, append: true);
+    } catch (error) {
+      page = previous;
+      this.error = error.toString();
+      rethrow;
+    } finally {
+      loadingMore = false;
+      notifyListeners();
+    }
   }
 
   Future<void> loadCalendar() async {
@@ -207,7 +268,7 @@ class AppState extends ChangeNotifier {
   Future<void> setPage(int value) async {
     page = value < 1 ? 1 : value;
     notifyListeners();
-    await load(keepSelection: false);
+    await load(keepSelection: false, append: false);
   }
 
   Future<void> saveOffice({
@@ -293,12 +354,14 @@ class AppState extends ChangeNotifier {
 
   Future<void> togglePin(int id) async {
     await api.postJson('cases/$id/pin', {});
-    await load();
+    page = 1;
+    await load(keepSelection: false);
   }
 
   Future<void> toggleStar(int id) async {
     await api.postJson('cases/$id/star', {});
-    await load();
+    page = 1;
+    await load(keepSelection: false);
   }
 
   Future<void> updatePriority(int id, String priority) async {

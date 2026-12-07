@@ -882,55 +882,76 @@ class Workspace {
   }
 
   Workspace withActive(CaseDetail detail) {
-    return Workspace(
-      filter: filter,
-      today: today,
-      counts: counts,
-      filters: filters,
-      tabs: tabs,
-      party1Roles: party1Roles,
-      party2Roles: party2Roles,
-      folders: folders,
-      locations: locations,
-      caseTypes: caseTypes,
-      offices: offices,
-      shareOffices: shareOffices,
+    return copyWith(
       cases: [
         for (final item in cases)
           if (item.id == detail.id) detail else item,
       ],
-      templates: templates,
-      notifications: notifications,
-      permissions: permissions,
       active: detail,
+    );
+  }
+
+  Workspace withNotifications(List<AppNotification> items) {
+    return copyWith(notifications: items);
+  }
+
+  Workspace withCases(
+    List<CaseSummary> items, {
+    int? page,
+    int? lastPage,
+    int? total,
+  }) {
+    return copyWith(
+      cases: items,
       page: page,
       lastPage: lastPage,
       total: total,
     );
   }
 
-  Workspace withNotifications(List<AppNotification> items) {
+  Workspace copyWith({
+    String? filter,
+    String? today,
+    Map<String, int>? counts,
+    List<String>? filters,
+    List<String>? tabs,
+    Map<String, String>? party1Roles,
+    Map<String, String>? party2Roles,
+    List<String>? folders,
+    List<StatePlace>? locations,
+    List<CaseKind>? caseTypes,
+    List<OfficeRecord>? offices,
+    List<OfficeRecord>? shareOffices,
+    List<CaseSummary>? cases,
+    List<CaseTemplate>? templates,
+    List<AppNotification>? notifications,
+    Map<String, Map<String, bool>>? permissions,
+    CaseDetail? active,
+    int? page,
+    int? lastPage,
+    int? total,
+  }) {
     return Workspace(
-      filter: filter,
-      today: today,
-      counts: counts,
-      filters: filters,
-      tabs: tabs,
-      party1Roles: party1Roles,
-      party2Roles: party2Roles,
-      folders: folders,
-      locations: locations,
-      caseTypes: caseTypes,
-      offices: offices,
-      shareOffices: shareOffices,
-      cases: cases,
-      templates: templates,
-      notifications: items,
-      permissions: permissions,
-      active: active,
-      page: page,
-      lastPage: lastPage,
-      total: total,
+      filter: filter ?? this.filter,
+      today: today ?? this.today,
+      counts: counts ?? this.counts,
+      filters: filters ?? this.filters,
+      tabs: tabs ?? this.tabs,
+      party1Roles: party1Roles ?? this.party1Roles,
+      party2Roles: party2Roles ?? this.party2Roles,
+      folders: folders ?? this.folders,
+      locations: locations ?? this.locations,
+      caseTypes: caseTypes ?? this.caseTypes,
+      offices: offices ?? this.offices,
+      shareOffices: shareOffices ?? this.shareOffices,
+      cases: cases ?? this.cases,
+      templates: templates ?? this.templates,
+      notifications: notifications ?? this.notifications,
+      permissions: permissions ?? this.permissions,
+      active: active ?? this.active,
+      page: page ?? this.page,
+      lastPage: lastPage ?? this.lastPage,
+      total: total ?? this.total,
     );
   }
 }

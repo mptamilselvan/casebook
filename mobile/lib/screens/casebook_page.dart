@@ -68,6 +68,24 @@ class _CasebookPageState extends State<CasebookPage> {
     }
   }
 
+  Future<void> _loadMoreCases() async {
+    final state = widget.state;
+    if (!state.hasMoreCases || state.loadingMore || state.busy) {
+      return;
+    }
+    try {
+      await state.loadMore();
+      if (mounted) {
+        setState(() {});
+      }
+    } on Exception catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    }
+  }
+
   Future<void> _account() async {
     final signedOut = await showSettings(context, widget.state);
     if (signedOut) {
@@ -81,7 +99,13 @@ class _CasebookPageState extends State<CasebookPage> {
 
   void _closeMenu() => scaffoldKey.currentState?.closeDrawer();
 
-  void _openOffices() => setState(() => screen = _Screen.offices);
+  void _openOffices() {
+    if (widget.state.mode != 'office') {
+      setState(() => screen = _Screen.list);
+      return;
+    }
+    setState(() => screen = _Screen.offices);
+  }
 
   void _goToCasesList() => setState(() => screen = _Screen.list);
 
@@ -184,6 +208,7 @@ class _CasebookPageState extends State<CasebookPage> {
         ),
       ),
       bottomNavigationBar: _BottomNav(
+        showOffices: state.mode == 'office',
         casesActive: screen == _Screen.list ||
             screen == _Screen.caseView ||
             screen == _Screen.templates,
@@ -209,7 +234,7 @@ class _CasebookPageState extends State<CasebookPage> {
                   onMenu: _openMenu,
                   onAccount: _account,
                   onFilter: (filter) => _run(state.setFilter(filter)),
-                  onPage: (page) => _run(state.setPage(page)),
+                  onLoadMore: () => _loadMoreCases(),
                   onChanged: _rebuild,
                   onOpenCase: (item) {
                     setState(() => screen = _Screen.caseView);
@@ -413,7 +438,7 @@ class _CaseListScreen extends StatelessWidget {
     required this.onMenu,
     required this.onAccount,
     required this.onFilter,
-    required this.onPage,
+    required this.onLoadMore,
     required this.onOpenCase,
     required this.onChanged,
   });
@@ -423,7 +448,7 @@ class _CaseListScreen extends StatelessWidget {
   final VoidCallback onMenu;
   final VoidCallback onAccount;
   final ValueChanged<String> onFilter;
-  final ValueChanged<int> onPage;
+  final VoidCallback onLoadMore;
   final ValueChanged<CaseSummary> onOpenCase;
   final VoidCallback onChanged;
 
@@ -475,12 +500,6 @@ class _CaseListScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          if ((state.workspace?.lastPage ?? 1) > 1)
-            _PageBar(
-              page: state.workspace?.page ?? state.page,
-              lastPage: state.workspace?.lastPage ?? 1,
-              onPage: onPage,
-            ),
           Expanded(
             child: _FilterSwipe(
               onSwipe: (direction) => _moveFilter(state.filter, direction, onFilter),
@@ -491,33 +510,129 @@ class _CaseListScreen extends StatelessWidget {
                         style: TextStyle(color: casebookMuted),
                       ),
                     )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      children: [
-                        for (final item in cases)
-                          _CaseTile(
-                            item: item,
-                            selected: false,
-                            onTap: () => onOpenCase(item),
-                            onStar: state.allows('STAR_CASE', 'edit')
-                                ? () async {
-                                    await state.toggleStar(item.id);
-                                    onChanged();
-                                  }
-                                : null,
-                            onPin: state.allows('PIN_CASE', 'edit')
-                                ? () async {
-                                    await state.togglePin(item.id);
-                                    onChanged();
-                                  }
-                                : null,
-                          ),
-                      ],
+                  : _CaseListScroller(
+                      cases: cases,
+                      hasMore: state.hasMoreCases,
+                      loadingMore: state.loadingMore,
+                      canLoadMore: state.hasMoreCases &&
+                          !state.loadingMore &&
+                          !state.busy,
+                      onLoadMore: onLoadMore,
+                      onOpenCase: onOpenCase,
+                      onStar: state.allows('STAR_CASE', 'edit')
+                          ? (item) async {
+                              await state.toggleStar(item.id);
+                              onChanged();
+                            }
+                          : null,
+                      onPin: state.allows('PIN_CASE', 'edit')
+                          ? (item) async {
+                              await state.togglePin(item.id);
+                              onChanged();
+                            }
+                          : null,
                     ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CaseListScroller extends StatefulWidget {
+  const _CaseListScroller({
+    required this.cases,
+    required this.hasMore,
+    required this.loadingMore,
+    required this.canLoadMore,
+    required this.onLoadMore,
+    required this.onOpenCase,
+    this.onStar,
+    this.onPin,
+  });
+
+  final List<CaseSummary> cases;
+  final bool hasMore;
+  final bool loadingMore;
+  final bool canLoadMore;
+  final VoidCallback onLoadMore;
+  final ValueChanged<CaseSummary> onOpenCase;
+  final Future<void> Function(CaseSummary item)? onStar;
+  final Future<void> Function(CaseSummary item)? onPin;
+
+  @override
+  State<_CaseListScroller> createState() => _CaseListScrollerState();
+}
+
+class _CaseListScrollerState extends State<_CaseListScroller> {
+  final _controller = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeLoadMore());
+  }
+
+  @override
+  void didUpdateWidget(covariant _CaseListScroller oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.cases.length != widget.cases.length ||
+        oldWidget.hasMore != widget.hasMore ||
+        oldWidget.loadingMore != widget.loadingMore) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeLoadMore());
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller
+      ..removeListener(_onScroll)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onScroll() => _maybeLoadMore();
+
+  void _maybeLoadMore() {
+    if (!widget.canLoadMore || !_controller.hasClients) {
+      return;
+    }
+    final position = _controller.position;
+    if (position.extentAfter < 280 || position.maxScrollExtent <= 0) {
+      widget.onLoadMore();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+      controller: _controller,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      itemCount: widget.cases.length + (widget.hasMore ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index >= widget.cases.length) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 20),
+            child: Center(
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+        final item = widget.cases[index];
+        return _CaseTile(
+          item: item,
+          selected: false,
+          onTap: () => widget.onOpenCase(item),
+          onStar: widget.onStar == null ? null : () => widget.onStar!(item),
+          onPin: widget.onPin == null ? null : () => widget.onPin!(item),
+        );
+      },
     );
   }
 }
@@ -616,47 +731,6 @@ class _AccountSubtitle extends StatelessWidget {
             Text(storage, style: const TextStyle(color: casebookMuted, fontSize: 12)),
           if (cases != null)
             Text(cases, style: const TextStyle(color: casebookMuted, fontSize: 12)),
-        ],
-      ),
-    );
-  }
-}
-
-class _PageBar extends StatelessWidget {
-  const _PageBar({
-    required this.page,
-    required this.lastPage,
-    required this.onPage,
-  });
-
-  final int page;
-  final int lastPage;
-  final ValueChanged<int> onPage;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      child: Row(
-        children: [
-          TextButton(
-            onPressed: page > 1 ? () => onPage(page - 1) : null,
-            child: const Text('Previous'),
-          ),
-          Expanded(
-            child: Text(
-              '$page of $lastPage',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: casebookMuted,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: page < lastPage ? () => onPage(page + 1) : null,
-            child: const Text('Next'),
-          ),
         ],
       ),
     );
@@ -1035,12 +1109,12 @@ class _CaseTile extends StatelessWidget {
                             const SizedBox(width: 6),
                           ],
                           if (item.isPinned) ...[
-                            const SizedBox(
+                            SizedBox(
                               width: 22,
                               height: 22,
                               child: Transform.translate(
-                                offset: Offset(0, 1),
-                                child: Icon(
+                                offset: const Offset(0, 1),
+                                child: const Icon(
                                   Icons.push_pin,
                                   size: 20,
                                   color: Color(0xFF2563EB),
@@ -1454,6 +1528,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
   final city = TextEditingController();
   final address = TextEditingController();
   final search = TextEditingController();
+  String officeQuery = '';
   OfficeRecord? selected;
   OfficeDetail? detail;
   bool creating = false;
@@ -1467,13 +1542,11 @@ class _OfficesScreenState extends State<_OfficesScreen> {
   void initState() {
     super.initState();
     widget.state.addListener(_refresh);
-    search.addListener(_refresh);
   }
 
   @override
   void dispose() {
     widget.state.removeListener(_refresh);
-    search.removeListener(_refresh);
     name.dispose();
     city.dispose();
     address.dispose();
@@ -1491,17 +1564,27 @@ class _OfficesScreenState extends State<_OfficesScreen> {
       widget.state.workspace?.offices ?? const <OfficeRecord>[];
 
   List<OfficeRecord> get filteredOffices {
-    final query = search.text.trim().toLowerCase();
+    final query = officeQuery.trim().toLowerCase();
     if (query.isEmpty) {
       return offices;
     }
     return [
       for (final office in offices)
-        if ('${office.name} ${office.city ?? ''} ${office.address ?? ''} ${office.officeUniqueId ?? ''}'
-            .toLowerCase()
-            .contains(query))
-          office,
+        if (_officeMatches(office, query)) office,
     ];
+  }
+
+  bool _officeMatches(OfficeRecord office, String query) {
+    bool has(String? value) =>
+        (value ?? '').toLowerCase().contains(query);
+    return has(office.name) ||
+        has(office.city) ||
+        has(office.address) ||
+        has(office.officeUniqueId);
+  }
+
+  void _setOfficeQuery(String value) {
+    setState(() => officeQuery = value);
   }
 
   void _showCreate() {
@@ -2206,35 +2289,23 @@ class _OfficesScreenState extends State<_OfficesScreen> {
             if (_atList)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                child: Column(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    TextField(
-                      controller: search,
-                      decoration: casebookField('Search offices').copyWith(
-                        prefixIcon: const Icon(Icons.search, color: casebookMuted),
-                        hintText: 'Search by name, city, or address',
+                    FilledButton.icon(
+                      onPressed: busy ? null : _openJoinByUniqueId,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF0F766E),
+                        foregroundColor: Colors.white,
                       ),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Join office'),
                     ),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        FilledButton.icon(
-                          onPressed: busy ? null : _openJoinByUniqueId,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF0F766E),
-                            foregroundColor: Colors.white,
-                          ),
-                          icon: const Icon(Icons.add, size: 18),
-                          label: const Text('Join office'),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton.icon(
-                          onPressed: busy ? null : _showCreate,
-                          icon: const Icon(Icons.add, size: 18),
-                          label: const Text('Create office'),
-                        ),
-                      ],
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: busy ? null : _showCreate,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Create office'),
                     ),
                   ],
                 ),
@@ -2277,12 +2348,28 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                               ),
                             ],
                           ),
-                        ] else if (offices.isEmpty)
-                          const Text('No offices yet.')
-                        else if (filteredOffices.isEmpty)
-                          const Text('No offices match your search.')
-                        else
-                          for (final item in filteredOffices) _officeCard(item),
+                        ] else ...[
+                          TextField(
+                            controller: search,
+                            textInputAction: TextInputAction.search,
+                            decoration: casebookField('Search offices').copyWith(
+                              prefixIcon: const Icon(
+                                Icons.search,
+                                color: casebookMuted,
+                              ),
+                              hintText: 'Search by name, city, or address',
+                              labelText: null,
+                            ),
+                            onChanged: _setOfficeQuery,
+                          ),
+                          const SizedBox(height: 12),
+                          if (offices.isEmpty)
+                            const Text('No offices yet.')
+                          else if (filteredOffices.isEmpty)
+                            const Text('No offices match your search.')
+                          else
+                            for (final item in filteredOffices) _officeCard(item),
+                        ],
                         if (error != null) ...[
                           const SizedBox(height: 10),
                           Text(
@@ -2306,6 +2393,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
 
 class _BottomNav extends StatelessWidget {
   const _BottomNav({
+    required this.showOffices,
     required this.casesActive,
     required this.officesActive,
     required this.calendarActive,
@@ -2314,6 +2402,7 @@ class _BottomNav extends StatelessWidget {
     required this.onCalendar,
   });
 
+  final bool showOffices;
   final bool casesActive;
   final bool officesActive;
   final bool calendarActive;
@@ -2340,12 +2429,13 @@ class _BottomNav extends StatelessWidget {
               active: casesActive,
               onTap: onCases,
             ),
-            _NavItem(
-              icon: Icons.domain,
-              label: 'Offices',
-              active: officesActive,
-              onTap: onOffices,
-            ),
+            if (showOffices)
+              _NavItem(
+                icon: Icons.domain,
+                label: 'Offices',
+                active: officesActive,
+                onTap: onOffices,
+              ),
             _NavItem(
               icon: Icons.calendar_today_outlined,
               label: 'Calendar',
@@ -2374,19 +2464,19 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = active ? Colors.white : casebookMuted;
-                return InkWell(
+    final color = active ? casebookMenu : casebookMuted;
+    return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
-                  child: Container(
+      child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-          color: active ? casebookMenu : Colors.transparent,
+        decoration: BoxDecoration(
+          color: active ? casebookMenuFill : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Column(
+        ),
+        child: Column(
           mainAxisSize: MainAxisSize.min,
-                      children: [
+          children: [
             Icon(icon, size: 20, color: color),
             const SizedBox(height: 4),
             Text(

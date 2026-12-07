@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 const casebookPurple = Color(0xFF6523EE);
-const casebookMenu = casebookPurple;
+const casebookMenu = Color(0xFF1E3A5F);
+const casebookMenuFill = Color(0xFFE8EEF9);
 const casebookBlue = Color(0xFF3B82F6);
 const casebookText = Color(0xFF111827);
 const casebookMuted = Color(0xFF6B7280);

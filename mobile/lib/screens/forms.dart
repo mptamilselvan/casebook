@@ -47,6 +47,11 @@ class _NewCasePageState extends State<NewCasePage> {
               : supremeCourtName)
         : supremeCourtName,
   );
+  late final supremeArea = TextEditingController(
+    text: widget.caseFile?.courtType == 'supreme'
+        ? (widget.caseFile?.area ?? '')
+        : '',
+  );
   late final number = TextEditingController(
     text: widget.caseFile?.caseNumber ?? '',
   );
@@ -89,6 +94,7 @@ class _NewCasePageState extends State<NewCasePage> {
       caseTypeOther,
       highCourt,
       supremeCourt,
+      supremeArea,
       number,
       year,
       hearing,
@@ -135,6 +141,13 @@ class _NewCasePageState extends State<NewCasePage> {
   }
 
   Future<void> create() async {
+    final editing = widget.caseFile;
+    final inOfficeMode =
+        (editing == null ? _caseMode(widget.state.mode) : caseMode) == 'office';
+    if (inOfficeMode && selectedOfficeIds.isEmpty) {
+      setState(() => error = 'Select at least one office.');
+      return;
+    }
     if (number.text.trim().isEmpty) {
       setState(() => error = 'Case number is required.');
       return;
@@ -151,21 +164,19 @@ class _NewCasePageState extends State<NewCasePage> {
       busy = true;
       error = null;
     });
-    final editing = widget.caseFile;
     final payload = {
       'state': courtType == 'supreme' ? '' : (selectedState ?? ''),
       'district': courtType == 'supreme' ? '' : (selectedDistrict ?? ''),
-      'area': courtType == 'supreme' || courtType == 'high'
+      'area': courtType == 'high'
           ? ''
-          : (selectedArea ?? ''),
+          : (courtType == 'supreme'
+                ? supremeArea.text.trim()
+                : (selectedArea ?? '')),
       'court': _submittedCourt(),
       'client_phone': phone.text.trim(),
       if (caseTypeIsOther) 'case_type_other': caseTypeOther.text.trim(),
       if (!caseTypeIsOther && caseTypeId != null) 'case_type_id': caseTypeId,
-      'office_id':
-          (editing == null ? _caseMode(widget.state.mode) : caseMode) == 'office'
-          ? selectedOfficeIds.toList()
-          : <int>[],
+      'office_id': inOfficeMode ? selectedOfficeIds.toList() : <int>[],
       if (courtType != null) 'court_type': courtType,
       'case_number': number.text,
       'case_year': year.text,
@@ -258,11 +269,17 @@ class _NewCasePageState extends State<NewCasePage> {
               if (offices.isEmpty)
                 TextField(
                   enabled: false,
-                  decoration: casebookField('Offices', hint: 'No offices'),
+                  decoration: casebookField(
+                    'Offices *',
+                    hint: 'No offices',
+                  ),
                 )
               else ...[
                 TextField(
-                  decoration: casebookField('Offices', hint: 'Search offices'),
+                  decoration: casebookField(
+                    'Offices *',
+                    hint: 'Search offices',
+                  ),
                   onChanged: (value) => setState(() => officeQuery = value),
                 ),
                 const SizedBox(height: 8),
@@ -407,6 +424,14 @@ class _NewCasePageState extends State<NewCasePage> {
                 controller: supremeCourt,
                 decoration: casebookField('Court *'),
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: supremeArea,
+                decoration: casebookField(
+                  'Area',
+                  hint: 'Enter area name',
+                ),
+              ),
             ] else if (courtType == 'high') ...[
               const SizedBox(height: 12),
               SearchChoice(
@@ -540,6 +565,15 @@ class _NewCasePageState extends State<NewCasePage> {
                   : () {
                 final supreme = courtType == 'supreme';
                 final high = courtType == 'high';
+                final needsOffice =
+                    (widget.caseFile == null
+                        ? _caseMode(widget.state.mode)
+                        : caseMode) ==
+                    'office';
+                if (needsOffice && selectedOfficeIds.isEmpty) {
+                  setState(() => error = 'Select at least one office.');
+                  return;
+                }
                 if (courtType == null ||
                     (!caseTypeIsOther && caseTypeId == null) ||
                     (caseTypeIsOther && caseTypeOther.text.trim().isEmpty)) {

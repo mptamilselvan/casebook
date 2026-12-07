@@ -214,12 +214,20 @@ class Office extends Model
     /**
      * @return array<int, mixed>
      */
-    public static function idRule(User $user): array
+    public static function idRule(User $user, bool $required = false): array
     {
-        return [
-            'nullable',
+        return array_values(array_filter([
+            $required ? 'required' : 'nullable',
             'array',
-        ];
+            $required ? 'min:1' : null,
+        ]));
+    }
+
+    public static function requiredForRequest(\Illuminate\Http\Request $request): bool
+    {
+        $mode = $request->input('mode') ?? \App\Enums\CaseMode::current()?->value;
+
+        return $mode === \App\Enums\CaseMode::Office->value;
     }
 
     /**

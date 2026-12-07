@@ -136,6 +136,7 @@ class CasebookTest extends TestCase
         $response = $this->post(route('cases.store'), [
             'court_type' => 'supreme',
             'court' => Casebook::SUPREME_COURT,
+            'area' => 'New Delhi',
             'client_phone' => '9000000000',
             'case_number' => 'SLP 1',
             'case_year' => '2026',
@@ -153,8 +154,12 @@ class CasebookTest extends TestCase
         $this->assertSame(Casebook::SUPREME_COURT, $case->court);
         $this->assertNull($case->state);
         $this->assertNull($case->district);
-        $this->assertNull($case->area);
+        $this->assertSame('New Delhi', $case->area);
         $this->assertSame('9000000000', $case->client_phone);
+
+        $this->get(route('cases.index', ['filter' => 'All', 'case' => $case->id, 'new' => 1]))
+            ->assertOk()
+            ->assertSee('id="new-case-supreme-area"', false);
 
         $this->post(route('cases.store'), [
             'court_type' => 'supreme',
@@ -170,6 +175,7 @@ class CasebookTest extends TestCase
         $named = CourtCase::query()->where('title', 'SLP 2/2026')->first();
         $this->assertSame('Supreme Court Bench', $named->court);
         $this->assertNull($named->state);
+        $this->assertNull($named->area);
     }
 
     public function test_a_high_court_case_hides_area_and_court(): void
@@ -859,7 +865,23 @@ class CasebookTest extends TestCase
             ->assertOk()
             ->assertSee('Firm dispute')
             ->assertSee('Office mode')
-            ->assertSee('Home dispute revised');
+            ->assertSee('Home dispute revised')
+            ->assertSee('Offices')
+            ->assertSee('id="new-case-office-search"', false);
+
+        $this->withSession(['case_mode' => CaseMode::Personal->value])
+            ->get(route('cases.index'))
+            ->assertOk()
+            ->assertDontSee('>Offices</span>', false);
+
+        $this->session(['case_mode' => CaseMode::Office->value]);
+
+        $office = Office::query()->create([
+            'owner_id' => $this->user->id,
+            'name' => 'Mode Firm',
+            'city' => 'Chennai',
+            'address' => 'Anna Salai',
+        ]);
 
         $this->post(route('cases.store'), [
             'state' => 'Tamil Nadu',
@@ -872,11 +894,26 @@ class CasebookTest extends TestCase
             'party2_role' => 'Respondent',
             'petitioners' => ['Firm'],
             'respondents' => ['Client'],
+        ])->assertSessionHasErrors('office_id');
+
+        $this->post(route('cases.store'), [
+            'state' => 'Tamil Nadu',
+            'district' => 'Chennai',
+            'court' => 'City Court',
+            'court_type' => 'district',
+            'office_id' => [$office->id],
+            'case_number' => 'Office',
+            'case_year' => '2026',
+            'party1_role' => 'Petitioner',
+            'party2_role' => 'Respondent',
+            'petitioners' => ['Firm'],
+            'respondents' => ['Client'],
         ])->assertRedirect();
 
         $this->assertDatabaseHas('cases', [
             'title' => 'Office/2026',
             'mode' => CaseMode::Office->value,
+            'office_id' => (string) $office->id,
         ]);
     }
 
