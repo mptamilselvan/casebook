@@ -1212,10 +1212,55 @@ class _CaseTile extends StatelessWidget {
                           ),
                         ),
                       const SizedBox(height: 8),
-                      _ListChip(
-                        label: CaseStatus.label(item.status),
-                        background: CaseStatus.background(item.status),
-                        foreground: CaseStatus.foreground(item.status),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _ListChip(
+                            label: CaseStatus.label(item.status),
+                            background: CaseStatus.background(item.status),
+                            foreground: CaseStatus.foreground(item.status),
+                          ),
+                          if (item.isShared)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(999),
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    Color(0xFFEEF2FF),
+                                    Color(0xFFE0E7FF),
+                                  ],
+                                ),
+                                border: Border.all(
+                                  color: Color(0xFFA5B4FC),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.ios_share,
+                                    size: 11,
+                                    color: Color(0xFF3730A3),
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'SHARED CASE',
+                                    style: TextStyle(
+                                      color: Color(0xFF3730A3),
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.4,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ),
@@ -1924,17 +1969,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
       }
       return [
         for (final item in loaded.cases)
-          _detailCard(
-            title: item.partiesLabel ?? (item.title.isEmpty ? 'Case' : item.title),
-            subtitle: [
-              if (item.caseNumber != null) item.caseNumber,
-              if (item.caseYear != null) item.caseYear,
-              if (item.court != null) item.court,
-              if (item.status != null) item.status,
-            ].join(' · '),
-            leading: const Icon(Icons.folder, size: 20, color: casebookBlue),
-            onTap: () => widget.onOpenCase(item.id),
-          ),
+          _officeCaseCard(item),
       ];
     }
     if (panel == 'requests') {
@@ -2002,6 +2037,79 @@ class _OfficesScreenState extends State<_OfficesScreen> {
           color: casebookPurple,
           fontWeight: FontWeight.w700,
           fontSize: 16,
+        ),
+      ),
+    );
+  }
+
+  Widget _officeCaseCard(OfficeCaseRow item) {
+    final title = item.title.trim().isEmpty ? 'Case' : item.title.trim();
+    final code = item.caseTypeCode?.trim() ?? '';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: () => widget.onOpenCase(item.id),
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: casebookLine),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.balance, size: 20, color: casebookBlue),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          style: const TextStyle(
+                            color: casebookText,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                          ),
+                          children: [
+                            if (code.isNotEmpty)
+                              TextSpan(
+                                text: '$code ',
+                                style: const TextStyle(
+                                  color: casebookMuted,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            TextSpan(text: title),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if ((item.court ?? '').trim().isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          item.court!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: casebookMuted,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

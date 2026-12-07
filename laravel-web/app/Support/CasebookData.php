@@ -45,9 +45,12 @@ class CasebookData
     {
         $case->loadMissing('caseType');
 
+        $viewer = auth()->user() ?? request()->user();
+
         return [
             'id' => $case->id,
             'user_id' => $case->user_id,
+            'is_shared' => $case->isSharedWith($viewer instanceof User ? $viewer : null),
             'title' => $case->title,
             'parties_label' => $case->parties_label,
             'state' => $case->state,

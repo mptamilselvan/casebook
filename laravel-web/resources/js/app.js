@@ -18,7 +18,7 @@ window.casebookPage = function (config) {
         searchMain: '',
         newCaseOpen: config.modal === 'new-case',
         shareOpen: Boolean(config.shareOpen),
-        modalStep: config.modal === 'new-case' ? (config.modalStep || 1) : 1,
+        modalStep: config.modal === 'new-case' ? Math.min(Number(config.modalStep) || 1, 2) : 1,
         locations: config.locations || [],
         offices: config.offices || [],
         shareOffices: config.shareOffices || [],
@@ -280,15 +280,6 @@ window.casebookPage = function (config) {
             if (this.requiresJoinedOffice && !this.joinedOfficeId) {
                 return false;
             }
-            return true;
-        },
-        step2Ready() {
-            if (this.caseTypeId === '') {
-                return false;
-            }
-            if (this.caseTypeId === 'other' && this.caseTypeOther.trim() === '') {
-                return false;
-            }
             if (this.courtType === 'high') {
                 if (this.state === '' || this.courtValue().trim() === '') {
                     return false;
@@ -297,24 +288,31 @@ window.casebookPage = function (config) {
             }
             return this.courtValue().trim() !== '';
         },
+        step2Ready() {
+            if (this.caseTypeId === '') {
+                return false;
+            }
+            if (this.caseTypeId === 'other' && this.caseTypeOther.trim() === '') {
+                return false;
+            }
+            return true;
+        },
         stepReady() {
-            return this.step2Ready();
+            return this.step1Ready();
         },
         goToCaseStep(step) {
-            if (step === 2 && !this.step1Ready()) {
-                return;
-            }
-            if (step === 3 && !this.step2Ready()) {
+            const next = Math.min(Math.max(Number(step) || 1, 1), 2);
+            if (next === 2 && !this.step1Ready()) {
                 return;
             }
 
-            this.modalStep = step;
+            this.modalStep = next;
             this.$nextTick(() => {
                 const body = this.$refs.newCaseBody;
                 if (body) {
                     body.scrollTop = 0;
                 }
-                if (step === 3) {
+                if (next === 2) {
                     document.getElementById('new-case-number')?.focus({ preventScroll: true });
                 }
             });

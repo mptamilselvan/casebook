@@ -89,6 +89,7 @@ class CourtCase extends Model
 
                 self::orWhereSharedOffice($query, $builder, $user);
                 self::orWhereApprovedShare($query, $builder, $user);
+                self::orWhereJoinedOffice($query, $builder, $user);
             });
         });
 
@@ -256,6 +257,25 @@ class CourtCase extends Model
                         $inner->whereRaw("FIND_IN_SET(offices.id, {$column})");
                     }
                 });
+        });
+    }
+
+    protected static function orWhereJoinedOffice(Builder $query, Builder $builder, User $user): void
+    {
+        $joinedOfficeId = (int) ($user->getAttributes()['joined_office_id'] ?? $user->joined_office_id ?? 0);
+        if ($joinedOfficeId <= 0) {
+            return;
+        }
+
+        $column = $builder->qualifyColumn('office_id');
+        $sqlite = $builder->getQuery()->getConnection()->getDriverName() === 'sqlite';
+        $query->orWhere(function ($joined) use ($column, $joinedOfficeId, $sqlite) {
+            $joined->whereNotNull($column)->where($column, '!=', '');
+            if ($sqlite) {
+                $joined->whereRaw("(',' || {$column} || ',') LIKE ?", ['%,'.$joinedOfficeId.',%']);
+            } else {
+                $joined->whereRaw("FIND_IN_SET(?, {$column})", [$joinedOfficeId]);
+            }
         });
     }
 
@@ -456,6 +476,23 @@ class CourtCase extends Model
         }
 
         return $exported;
+    }
+
+    public function isSharedWith(?User $user): bool
+    {
+        if ($user === null || (int) $user->id === (int) $this->user_id) {
+            return false;
+        }
+
+        $email = Str::lower(trim((string) $user->email));
+        if ($email === '') {
+            return false;
+        }
+
+        return collect($this->allowed_users ?? [])
+            ->filter(fn ($row) => is_array($row))
+            ->map(fn (array $row) => $this->normalizeAllowedUser($row))
+            ->contains(fn (array $row) => $row['email'] === $email && $row['approved']);
     }
 
     public function syncPartiesLabel(): void

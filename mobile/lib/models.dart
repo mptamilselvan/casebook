@@ -94,6 +94,7 @@ class CaseSummary {
     this.caseTypeId,
     this.caseTypeLabel,
     this.caseTypeCode,
+    this.isShared = false,
     this.officeIds = const [],
     this.offices = const [],
     this.assignedPeople = const [],
@@ -125,6 +126,7 @@ class CaseSummary {
   final int? caseTypeId;
   final String? caseTypeLabel;
   final String? caseTypeCode;
+  final bool isShared;
   final List<int> officeIds;
   final List<OfficeRecord> offices;
   final List<CasePerson> assignedPeople;
@@ -189,6 +191,9 @@ class CaseSummary {
       caseTypeId: (json['case_type'] as Map?)?['id'] as int?,
       caseTypeLabel: (json['case_type'] as Map?)?['label'] as String?,
       caseTypeCode: (json['case_type'] as Map?)?['code'] as String?,
+      isShared: json['is_shared'] == true ||
+          json['is_shared'] == 1 ||
+          json['is_shared'] == '1',
       officeIds: officeIds,
       offices: offices,
       assignedPeople: [
@@ -319,6 +324,7 @@ class CaseDetail extends CaseSummary {
     super.caseTypeId,
     super.caseTypeLabel,
     super.caseTypeCode,
+    super.isShared,
     super.officeIds,
     super.offices,
     required this.tasks,
@@ -365,6 +371,7 @@ class CaseDetail extends CaseSummary {
       caseTypeId: summary.caseTypeId,
       caseTypeLabel: summary.caseTypeLabel,
       caseTypeCode: summary.caseTypeCode,
+      isShared: summary.isShared,
       officeIds: summary.officeIds,
       offices: summary.offices,
       tasks: json['tasks'] as String? ?? '',
@@ -631,6 +638,7 @@ class OfficeCaseRow {
     this.caseYear,
     this.court,
     this.status,
+    this.caseTypeCode,
   });
 
   final int id;
@@ -640,12 +648,18 @@ class OfficeCaseRow {
   final String? caseYear;
   final String? court;
   final String? status;
+  final String? caseTypeCode;
 
   factory OfficeCaseRow.fromJson(Map<String, dynamic> json) {
     String? text(String key) {
       final value = (json[key] as String?)?.trim();
       return value == null || value.isEmpty ? null : value;
     }
+
+    final caseType = json['case_type'];
+    final code = caseType is Map
+        ? (caseType['code'] as String?)?.trim()
+        : null;
 
     return OfficeCaseRow(
       id: (json['id'] as num).toInt(),
@@ -655,6 +669,7 @@ class OfficeCaseRow {
       caseYear: text('case_year'),
       court: text('court'),
       status: text('status'),
+      caseTypeCode: code == null || code.isEmpty ? null : code,
     );
   }
 }

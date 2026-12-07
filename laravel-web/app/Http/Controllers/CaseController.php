@@ -147,7 +147,7 @@ class CaseController extends Controller
                 ->withErrors(['case' => $reason])
                 ->withInput()
                 ->with('modal', 'new-case')
-                ->with('modal_step', 3);
+                ->with('modal_step', 2);
         }
 
         $data = $validator->validated();
@@ -504,21 +504,17 @@ class CaseController extends Controller
 
     private function newCaseErrorStep(\Illuminate\Validation\Validator $validator): int
     {
-        if ($validator->errors()->hasAny(['court_type', 'office_id'])) {
-            return 1;
-        }
-
         if ($validator->errors()->hasAny([
+            'court_type',
+            'office_id',
             'court',
             'state',
             'district',
             'area',
-            'case_type_id',
-            'case_type_other',
         ])) {
-            return 2;
+            return 1;
         }
 
-        return 3;
+        return 2;
     }
 }

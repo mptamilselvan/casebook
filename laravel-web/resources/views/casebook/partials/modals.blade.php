@@ -91,13 +91,13 @@
 
 @if ($can['CASE']['create'])
 <div x-show="newCaseOpen" x-cloak class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <form method="POST" action="{{ route('cases.store') }}" class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh] overflow-hidden" @click.stop @submit="if (modalStep < 3) { $event.preventDefault(); goToCaseStep(modalStep + 1) }">
+    <form method="POST" action="{{ route('cases.store') }}" class="bg-white dark:bg-[#1A1C23] border border-gray-200 dark:border-[#262833] rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh] overflow-hidden" @click.stop @submit="if (modalStep < 2) { $event.preventDefault(); goToCaseStep(modalStep + 1) }">
         @csrf
         @include('casebook.partials.return-fields')
         <div class="flex items-center justify-between p-5 border-b border-gray-200 dark:border-[#262833]">
             <div>
                 <h2 class="text-xl font-bold">Create New Case</h2>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Step <span x-text="modalStep"></span> of 3</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Step <span x-text="modalStep"></span> of 2</p>
             </div>
             <button type="button" @click="newCaseOpen = false" class="text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-[#16181D] p-1.5 rounded-md"><x-icon name="x" class="w-5 h-5" /></button>
         </div>
@@ -127,6 +127,76 @@
                         </template>
                     </div>
                 </div>
+                <div x-show="courtType === 'supreme'" x-cloak class="space-y-5">
+                    <div>
+                        <label for="new-case-supreme-court" class="block text-xs font-semibold text-gray-500 mb-1">Court name <span class="text-red-500">*</span></label>
+                        <input id="new-case-supreme-court" type="text" x-model="supremeCourt" class="{{ $inputClass }}">
+                    </div>
+                    <div>
+                        <label for="new-case-supreme-area" class="block text-xs font-semibold text-gray-500 mb-1">Area</label>
+                        <input id="new-case-supreme-area" type="text" x-model="areaQuery" placeholder="Enter area name" class="{{ $inputClass }}">
+                    </div>
+                </div>
+                <div x-show="courtType !== '' && courtType !== 'supreme'" class="space-y-5">
+                    <div class="relative" @click.outside.capture="stateMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) stateMenu = false">
+                        <label for="new-case-state" class="block text-xs font-semibold text-gray-500 mb-1">State</label>
+                        <input id="new-case-state" type="text" x-model="stateQuery" @focus="stateMenu = true; districtMenu = false; areaMenu = false; courtMenu = false" @input="stateMenu = true; if (stateQuery !== state) { state = ''; selectState(); districtQuery = ''; areaQuery = ''; courtQuery = ''; }" placeholder="Search state" autocomplete="off" class="{{ $inputClass }}">
+                        <div x-show="stateMenu" x-cloak class="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
+                            <template x-for="item in filteredStates()" :key="item.name">
+                                <button type="button" @click="chooseState(item.name)" class="block w-full text-left px-3 py-2 text-sm hover:bg-gray-100" x-text="item.name"></button>
+                            </template>
+                            <p x-show="filteredStates().length === 0" class="px-3 py-2 text-sm text-gray-500">No matches</p>
+                        </div>
+                    </div>
+                    <div x-show="courtType === 'high' && isTamilNadu(state)" x-cloak>
+                        <label for="new-case-high-district" class="block text-xs font-semibold text-gray-500 mb-1">District</label>
+                        <select id="new-case-high-district" x-model="district" class="{{ $inputClass }}">
+                            <option value="">Select district</option>
+                            <template x-for="item in highDistricts()" :key="item.name">
+                                <option :value="item.name" x-text="item.name"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div x-show="courtType !== 'high'" class="relative" @click.outside.capture="districtMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) districtMenu = false">
+                        <label for="new-case-district" class="block text-xs font-semibold text-gray-500 mb-1">District</label>
+                        <input id="new-case-district" type="text" x-model="districtQuery" @focus="if (state !== '') { districtMenu = true; stateMenu = false; areaMenu = false; courtMenu = false }" @input="districtMenu = true; if (districtQuery !== district) { district = ''; selectDistrict(); areaQuery = ''; courtQuery = ''; }" :disabled="state === ''" placeholder="Search district" autocomplete="off" class="{{ $inputClass }} disabled:opacity-50">
+                        <div x-show="districtMenu && state !== ''" x-cloak class="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
+                            <template x-for="item in filteredDistricts()" :key="item.name">
+                                <button type="button" @click="chooseDistrict(item.name)" class="block w-full text-left px-3 py-2 text-sm hover:bg-gray-100" x-text="item.name"></button>
+                            </template>
+                            <p x-show="filteredDistricts().length === 0" class="px-3 py-2 text-sm text-gray-500">No matches</p>
+                        </div>
+                    </div>
+                    <div x-show="courtType === 'high'" x-cloak>
+                        <label for="new-case-high-court" class="block text-xs font-semibold text-gray-500 mb-1">Court name <span class="text-red-500">*</span></label>
+                        <input id="new-case-high-court" type="text" x-model="highCourt" class="{{ $inputClass }}">
+                    </div>
+                    <div x-show="courtType !== 'high'" class="space-y-5">
+                        <div class="relative" @click.outside.capture="areaMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) areaMenu = false">
+                            <label for="new-case-area" class="block text-xs font-semibold text-gray-500 mb-1">Area</label>
+                            <input id="new-case-area" type="text" x-model="areaQuery" @focus="if (district !== '' && districtAreas().length > 0) { areaMenu = true; stateMenu = false; districtMenu = false; courtMenu = false }" @input="areaMenu = true; if (areaQuery !== area) { area = ''; selectArea(); courtQuery = ''; }" :disabled="district === '' || districtAreas().length === 0" placeholder="Search area" autocomplete="off" class="{{ $inputClass }} disabled:opacity-50">
+                            <div x-show="areaMenu && districtAreas().length > 0" x-cloak class="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
+                                <template x-for="item in filteredAreas()" :key="item.name">
+                                    <button type="button" @click="chooseArea(item.name)" class="block w-full text-left px-3 py-2 text-sm hover:bg-gray-100" x-text="item.name"></button>
+                                </template>
+                                <p x-show="filteredAreas().length === 0" class="px-3 py-2 text-sm text-gray-500">No matches</p>
+                            </div>
+                        </div>
+                        <div class="relative" @click.outside.capture="courtMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) courtMenu = false">
+                            <label for="new-case-court" class="block text-xs font-semibold text-gray-500 mb-1">Court name <span class="text-red-500">*</span></label>
+                            <input id="new-case-court" type="text" x-model="courtQuery" @focus="if (courtReady()) { courtMenu = true; stateMenu = false; districtMenu = false; areaMenu = false }" @input="courtMenu = true; if (courtQuery !== courtChoice) { courtChoice = ''; courtOther = ''; }" :disabled="!courtReady()" placeholder="Enter new court or search court" autocomplete="off" class="{{ $inputClass }} disabled:opacity-50">
+                            <div x-show="courtMenu && courtReady()" x-cloak class="absolute z-30 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg" style="left:0;right:0;bottom:100%;margin-bottom:0.25rem">
+                                <template x-for="name in filteredCourts()" :key="name">
+                                    <button type="button" @click="chooseCourt(name); if (name === 'Other') { $nextTick(() => $refs.newCourt?.focus()) }" class="block w-full text-left px-3 py-2 text-sm hover:bg-gray-100" x-text="name"></button>
+                                </template>
+                            </div>
+                            <div x-show="courtChoice === 'Other'" x-cloak>
+                                <label for="new-case-court-other" class="block text-xs font-semibold text-gray-500 mt-3 mb-1">New court <span class="text-red-500">*</span></label>
+                                <input id="new-case-court-other" type="text" x-ref="newCourt" x-model="courtOther" placeholder="Enter the court name" class="{{ $inputClass }}">
+                            </div>
+                        </div>
+                    </div>
+                </div>
                 <div class="pt-1">
                     <button type="button" @click="goToCaseStep(2)" :disabled="!step1Ready()" class="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold disabled:opacity-50">Next <x-icon name="chevron-right" class="w-4 h-4 inline" /></button>
                 </div>
@@ -142,82 +212,6 @@
                     <label for="new-case-type-other" class="block text-xs font-semibold text-gray-500 mb-1">Other case type</label>
                     <input id="new-case-type-other" type="text" name="case_type_other" x-model="caseTypeOther" placeholder="Enter the case type" class="{{ $inputClass }}">
                 </div>
-                <div x-show="courtType === 'supreme'" x-cloak class="space-y-5">
-                    <div>
-                        <label for="new-case-supreme-court" class="block text-xs font-semibold text-gray-500 mb-1">Court name <span class="text-red-500">*</span></label>
-                        <input id="new-case-supreme-court" type="text" x-model="supremeCourt" class="{{ $inputClass }}">
-                    </div>
-                    <div>
-                        <label for="new-case-supreme-area" class="block text-xs font-semibold text-gray-500 mb-1">Area</label>
-                        <input id="new-case-supreme-area" type="text" x-model="areaQuery" placeholder="Enter area name" class="{{ $inputClass }}">
-                    </div>
-                </div>
-                <div x-show="courtType !== 'supreme'" class="space-y-5">
-                <div class="relative" @click.outside.capture="stateMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) stateMenu = false">
-                    <label for="new-case-state" class="block text-xs font-semibold text-gray-500 mb-1">State</label>
-                    <input id="new-case-state" type="text" x-model="stateQuery" @focus="stateMenu = true; districtMenu = false; areaMenu = false; courtMenu = false" @input="stateMenu = true; if (stateQuery !== state) { state = ''; selectState(); districtQuery = ''; areaQuery = ''; courtQuery = ''; }" placeholder="Search state" autocomplete="off" class="{{ $inputClass }}">
-                    <div x-show="stateMenu" x-cloak class="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
-                        <template x-for="item in filteredStates()" :key="item.name">
-                            <button type="button" @click="chooseState(item.name)" class="block w-full text-left px-3 py-2 text-sm hover:bg-gray-100" x-text="item.name"></button>
-                        </template>
-                        <p x-show="filteredStates().length === 0" class="px-3 py-2 text-sm text-gray-500">No matches</p>
-                    </div>
-                </div>
-                <div x-show="courtType === 'high' && isTamilNadu(state)" x-cloak>
-                    <label for="new-case-high-district" class="block text-xs font-semibold text-gray-500 mb-1">District</label>
-                    <select id="new-case-high-district" x-model="district" class="{{ $inputClass }}">
-                        <option value="">Select district</option>
-                        <template x-for="item in highDistricts()" :key="item.name">
-                            <option :value="item.name" x-text="item.name"></option>
-                        </template>
-                    </select>
-                </div>
-                <div x-show="courtType !== 'high'" class="relative" @click.outside.capture="districtMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) districtMenu = false">
-                    <label for="new-case-district" class="block text-xs font-semibold text-gray-500 mb-1">District</label>
-                    <input id="new-case-district" type="text" x-model="districtQuery" @focus="if (state !== '') { districtMenu = true; stateMenu = false; areaMenu = false; courtMenu = false }" @input="districtMenu = true; if (districtQuery !== district) { district = ''; selectDistrict(); areaQuery = ''; courtQuery = ''; }" :disabled="state === ''" placeholder="Search district" autocomplete="off" class="{{ $inputClass }} disabled:opacity-50">
-                    <div x-show="districtMenu && state !== ''" x-cloak class="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
-                        <template x-for="item in filteredDistricts()" :key="item.name">
-                            <button type="button" @click="chooseDistrict(item.name)" class="block w-full text-left px-3 py-2 text-sm hover:bg-gray-100" x-text="item.name"></button>
-                        </template>
-                        <p x-show="filteredDistricts().length === 0" class="px-3 py-2 text-sm text-gray-500">No matches</p>
-                    </div>
-                </div>
-                <div x-show="courtType === 'high'" x-cloak>
-                    <label for="new-case-high-court" class="block text-xs font-semibold text-gray-500 mb-1">Court name <span class="text-red-500">*</span></label>
-                    <input id="new-case-high-court" type="text" x-model="highCourt" class="{{ $inputClass }}">
-                </div>
-                <div x-show="courtType !== 'high'" class="space-y-5">
-                <div class="relative" @click.outside.capture="areaMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) areaMenu = false">
-                    <label for="new-case-area" class="block text-xs font-semibold text-gray-500 mb-1">Area</label>
-                    <input id="new-case-area" type="text" x-model="areaQuery" @focus="if (district !== '' && districtAreas().length > 0) { areaMenu = true; stateMenu = false; districtMenu = false; courtMenu = false }" @input="areaMenu = true; if (areaQuery !== area) { area = ''; selectArea(); courtQuery = ''; }" :disabled="district === '' || districtAreas().length === 0" placeholder="Search area" autocomplete="off" class="{{ $inputClass }} disabled:opacity-50">
-                    <div x-show="areaMenu && districtAreas().length > 0" x-cloak class="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
-                        <template x-for="item in filteredAreas()" :key="item.name">
-                            <button type="button" @click="chooseArea(item.name)" class="block w-full text-left px-3 py-2 text-sm hover:bg-gray-100" x-text="item.name"></button>
-                        </template>
-                        <p x-show="filteredAreas().length === 0" class="px-3 py-2 text-sm text-gray-500">No matches</p>
-                    </div>
-                </div>
-                <div class="relative" @click.outside.capture="courtMenu = false" @focusout="if (!$el.contains($event.relatedTarget)) courtMenu = false">
-                    <label for="new-case-court" class="block text-xs font-semibold text-gray-500 mb-1">Court name <span class="text-red-500">*</span></label>
-                    <input id="new-case-court" type="text" x-model="courtQuery" @focus="if (courtReady()) { courtMenu = true; stateMenu = false; districtMenu = false; areaMenu = false }" @input="courtMenu = true; if (courtQuery !== courtChoice) { courtChoice = ''; courtOther = ''; }" :disabled="!courtReady()" placeholder="Enter new court or search court" autocomplete="off" class="{{ $inputClass }} disabled:opacity-50">
-                    <div x-show="courtMenu && courtReady()" x-cloak class="absolute z-30 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg" style="left:0;right:0;bottom:100%;margin-bottom:0.25rem">
-                        <template x-for="name in filteredCourts()" :key="name">
-                            <button type="button" @click="chooseCourt(name); if (name === 'Other') { $nextTick(() => $refs.newCourt?.focus()) }" class="block w-full text-left px-3 py-2 text-sm hover:bg-gray-100" x-text="name"></button>
-                        </template>
-                    </div>
-                    <div x-show="courtChoice === 'Other'" x-cloak>
-                        <label for="new-case-court-other" class="block text-xs font-semibold text-gray-500 mt-3 mb-1">New court <span class="text-red-500">*</span></label>
-                        <input id="new-case-court-other" type="text" x-ref="newCourt" x-model="courtOther" placeholder="Enter the court name" class="{{ $inputClass }}">
-                    </div>
-                </div>
-                </div>
-                </div>
-                <div class="flex gap-3 pt-1">
-                    <button type="button" @click="goToCaseStep(1)" class="w-full py-3 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg font-bold">Back</button>
-                    <button type="button" @click="goToCaseStep(3)" :disabled="!step2Ready()" class="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold disabled:opacity-50">Next <x-icon name="chevron-right" class="w-4 h-4 inline" /></button>
-                </div>
-            </div>
-            <div x-show="modalStep === 3" x-cloak class="space-y-5">
                 <div class="flex items-end gap-2">
                     <div class="min-w-0 flex-1">
                         <label for="new-case-number" class="block text-xs font-semibold text-gray-500 mb-1">Case number <span class="text-red-500">*</span></label>
@@ -285,8 +279,8 @@
                     </template>
                 </div>
                 <div class="flex gap-3">
-                    <button type="button" @click="goToCaseStep(2)" class="w-full py-3 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg font-bold">Back</button>
-                    <button type="submit" :disabled="caseNumber.trim() === '' || !petitioners.some((name) => name.trim() !== '') || !respondents.some((name) => name.trim() !== '')" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold disabled:opacity-50">Create Case File</button>
+                    <button type="button" @click="goToCaseStep(1)" class="w-full py-3 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg font-bold">Back</button>
+                    <button type="submit" :disabled="!step2Ready() || caseNumber.trim() === '' || !petitioners.some((name) => name.trim() !== '') || !respondents.some((name) => name.trim() !== '')" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold disabled:opacity-50">Create Case File</button>
                 </div>
             </div>
         </div>

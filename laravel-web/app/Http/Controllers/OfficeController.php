@@ -389,6 +389,7 @@ class OfficeController extends Controller
         $cases = CourtCase::query()
             ->withoutGlobalScope('mode')
             ->withoutGlobalScope('owner')
+            ->with('caseType')
             ->tap(fn ($query) => CourtCase::whereHasOfficeId($query, (int) $office->id))
             ->latest('id')
             ->get();
@@ -418,6 +419,12 @@ class OfficeController extends Controller
                 'court' => $case->court,
                 'status' => $case->status,
                 'case_unique_id' => $case->case_unique_id,
+                'case_type' => $case->caseType ? [
+                    'id' => $case->caseType->id,
+                    'code' => $case->caseType->code,
+                    'name' => $case->caseType->name,
+                    'label' => $case->caseType->label(),
+                ] : null,
             ])->values(),
             'roles' => $this->assignedRoles($office, $people),
             'join_requests' => $this->joinRequestRows($office),

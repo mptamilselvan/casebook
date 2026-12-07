@@ -1506,4 +1506,43 @@ class CasebookTest extends TestCase
         ])->assertSessionHasErrors('photo');
         $this->assertSame($user->photo, $user->fresh()->photo);
     }
+
+    public function test_cases_list_includes_cases_for_joined_office_id(): void
+    {
+        $office = Office::query()->create([
+            'owner_id' => $this->user->id,
+            'name' => 'Joined Desk',
+            'city' => 'Chennai',
+            'address' => '',
+            'members' => [],
+            'join_requests' => [],
+        ]);
+
+        CourtCase::query()->create([
+            'user_id' => $this->user->id,
+            'title' => 'Joined Office Matter',
+            'case_number' => 'JO 1',
+            'case_year' => '2026',
+            'court' => 'Madras High Court',
+            'mode' => CaseMode::Office->value,
+            'office_id' => (string) $office->id,
+        ]);
+
+        $viewer = User::factory()->create();
+        $viewer->forceFill(['joined_office_id' => $office->id])->save();
+
+        $this->actingAs($viewer)
+            ->withSession(['case_mode' => CaseMode::Office->value])
+            ->get(route('cases.index'))
+            ->assertOk()
+            ->assertSee('Joined Office Matter');
+
+        $viewer->forceFill(['joined_office_id' => null])->save();
+
+        $this->actingAs($viewer)
+            ->withSession(['case_mode' => CaseMode::Office->value])
+            ->get(route('cases.index'))
+            ->assertOk()
+            ->assertDontSee('Joined Office Matter');
+    }
 }

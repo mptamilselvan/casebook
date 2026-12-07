@@ -570,6 +570,7 @@
                         $hearingLabel = $case->next_hearing
                             ? ($hearingToday ? 'Today' : $case->next_hearing->format('d M Y'))
                             : 'No hearing';
+                        $isSharedCase = $case->isSharedWith(auth()->user());
                     @endphp
                     <div data-case-row data-hay="{{ $haystack }}" x-show="matches($el.dataset.hay)"
                         @click="window.location = caseUrl(@js(route('cases.index', ['filter' => $filter, 'case' => $case->id])))"
@@ -602,6 +603,12 @@
                             @endif
                             <div class="mt-2 flex flex-wrap items-center gap-2">
                                 <span class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase" style="background: {{ $statusBg }}; color: {{ $statusFg }}">{{ \App\Support\Casebook::STATUSES[$caseStatus] }}</span>
+                                @if ($isSharedCase)
+                                    <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide" style="background:linear-gradient(135deg,#EEF2FF,#E0E7FF);color:#3730A3;border:1px solid #A5B4FC">
+                                        <x-icon name="share" class="w-3 h-3" />
+                                        Shared case
+                                    </span>
+                                @endif
                             </div>
                         </div>
                         <div class="shrink-0 text-right" style="{{ $hearingToday ? 'background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C' : ($case->next_hearing ? 'background:#EFF6FF;border:1px solid #BFDBFE;color:#1D4ED8' : 'background:#F9FAFB;border:1px solid #E5E7EB;color:#6B7280') }};border-radius:0.75rem;padding:0.55rem 0.75rem;min-width:7.5rem">
