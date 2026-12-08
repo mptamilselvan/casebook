@@ -56,6 +56,7 @@ class ApiOfficeJoinTest extends TestCase
             ->assertJsonPath('status', 'approved');
 
         $this->assertSame($office->id, $joiner->fresh()->joined_office_id);
+        $this->assertSame('member', $joiner->fresh()->joined_office_role);
     }
 
     public function test_mobile_join_request_rejects_unknown_office_ids(): void
@@ -110,6 +111,7 @@ class ApiOfficeJoinTest extends TestCase
             ->assertJsonPath('joined_office_id', $office->id);
 
         $this->assertSame($office->id, $member->fresh()->joined_office_id);
+        $this->assertSame('member', $member->fresh()->joined_office_role);
         $this->assertSame([
             ['user_id' => $member->id, 'approved' => true],
         ], $office->fresh()->members);

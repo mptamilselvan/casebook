@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\SettingController as AdminSettingController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\CaseCloneController;
 use App\Http\Controllers\CaseController;
 use App\Http\Controllers\CaseModeController;
 use App\Http\Controllers\CaseEventController;
@@ -92,8 +93,17 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, EnsureUserIsEnabled::cl
     Route::post('/cases/{case}/approve-share', [CaseController::class, 'approveShare'])
         ->name('cases.approveShare');
 
+    Route::get('/cases/clone-invites/{invite}/approve', [CaseCloneController::class, 'approve'])
+        ->middleware('signed')
+        ->name('cases.approveClone');
+
+    Route::post('/cases/clone-invites/{invite}/approve', [CaseCloneController::class, 'approvePost'])
+        ->name('cases.approveClonePost');
+
     Route::middleware(EnsureCaseMode::class)->group(function () {
     Route::get('/', [CaseController::class, 'index'])->name('cases.index');
+    Route::get('/cases/clone', [CaseCloneController::class, 'create'])->name('cases.clone');
+    Route::post('/cases/clone', [CaseCloneController::class, 'store'])->name('cases.clone.store');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::post('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::get('/plans', [PlanController::class, 'index'])->name('plans.index');

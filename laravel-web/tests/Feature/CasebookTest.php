@@ -1167,13 +1167,17 @@ class CasebookTest extends TestCase
             ['user_id' => $joiner->id, 'approved' => true],
         ], $office->fresh()->members);
         $this->assertSame($office->id, $joiner->fresh()->joined_office_id);
+        $this->assertSame('member', $joiner->fresh()->joined_office_role);
         $this->assertSame($office->id, $this->user->fresh()->joined_office_id);
+        $this->assertSame('member', $this->user->fresh()->joined_office_role);
         $this->actingAs($this->user)->get(route('offices.members', $office))
             ->assertOk()
             ->assertSee($joiner->email)
             ->assertSee($joiner->name)
             ->assertSee($this->user->email)
-            ->assertSee($this->user->name);
+            ->assertSee($this->user->name)
+            ->assertSee('Member')
+            ->assertDontSee('>Admin<', false);
         $this->actingAs($this->user)->get(route('offices.show', $office))
             ->assertOk()
             ->assertSee('Total members');
@@ -1235,10 +1239,14 @@ class CasebookTest extends TestCase
             ->assertJsonPath('case_count', 1)
             ->assertJsonPath('member_count', 2)
             ->assertJsonPath('cases.0.case_number', 'W.P. 4')
-            ->assertJsonPath('roles.0.name', 'Member');
+            ->assertJsonFragment(['name' => 'Member']);
         $this->assertEqualsCanonicalizing(
             [$this->user->email, $joiner->email],
             collect($overview->json('members'))->pluck('email')->all(),
+        );
+        $this->assertEqualsCanonicalizing(
+            ['Member', 'Member'],
+            collect($overview->json('members'))->pluck('role')->all(),
         );
 
         $this->getJson('/api/casebook')

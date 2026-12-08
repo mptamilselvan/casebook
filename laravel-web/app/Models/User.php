@@ -18,7 +18,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'photo', 'mobile', 'password', 'role', 'owner_id', 'joined_office_id', 'is_enabled', 'plan_id', 'price_id', 'plan_name', 'plan_created_date', 'billing_interval', 'razorpay_subscription_id', 'subscription_status', 'plan_renews_on'])]
+#[Fillable(['name', 'email', 'photo', 'mobile', 'password', 'role', 'owner_id', 'joined_office_id', 'joined_office_role', 'is_enabled', 'plan_id', 'price_id', 'plan_name', 'plan_created_date', 'billing_interval', 'razorpay_subscription_id', 'subscription_status', 'plan_renews_on'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -79,24 +79,41 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function joinOffice(Office $office): void
     {
-        if ((int) $this->joined_office_id === (int) $office->id) {
+        $updates = [];
+        if ((int) $this->joined_office_id !== (int) $office->id) {
+            $updates['joined_office_id'] = $office->id;
+        }
+        if ((string) $this->joined_office_role !== 'member') {
+            $updates['joined_office_role'] = 'member';
+        }
+        if ($updates === []) {
             return;
         }
 
-        $this->forceFill(['joined_office_id' => $office->id])->save();
+        $this->forceFill($updates)->save();
     }
 
     public function clearJoinedOffice(?Office $office = null): void
     {
-        if ($this->joined_office_id === null) {
+        if ($this->joined_office_id === null && $this->joined_office_role === null) {
             return;
         }
 
-        if ($office !== null && (int) $this->joined_office_id !== (int) $office->id) {
+        if ($office !== null && $this->joined_office_id !== null && (int) $this->joined_office_id !== (int) $office->id) {
             return;
         }
 
-        $this->forceFill(['joined_office_id' => null])->save();
+        $this->forceFill([
+            'joined_office_id' => null,
+            'joined_office_role' => null,
+        ])->save();
+    }
+
+    public function joinedOfficeRoleLabel(): string
+    {
+        $role = trim((string) $this->joined_office_role);
+
+        return $role === '' ? '' : ucfirst($role);
     }
 
     public function people(): HasMany

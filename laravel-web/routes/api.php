@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CaseController;
+use App\Http\Controllers\CaseCloneController;
 use App\Http\Controllers\Api\CaseEventController;
 use App\Http\Controllers\Api\CasePartyController;
 use App\Http\Controllers\Api\DocumentController;
@@ -55,6 +56,8 @@ Route::middleware(['auth:sanctum', EnsureEmailIsVerified::class, EnsureUserIsEna
     Route::post('/cases/{case}/assignees', [CaseController::class, 'assignPerson']);
     Route::post('/cases/{case}/share', [CaseController::class, 'share']);
     Route::post('/cases/{case}/approve-share', [CaseController::class, 'approveShare']);
+    Route::post('/cases/clone', [CaseCloneController::class, 'store']);
+    Route::post('/cases/clone-invites/{invite}/approve', [CaseCloneController::class, 'approvePost']);
     Route::put('/cases/{case}/tasks', [CaseController::class, 'updateTasks']);
     Route::put('/cases/{case}/parties', [CasePartyController::class, 'sync']);
 

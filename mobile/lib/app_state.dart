@@ -491,6 +491,28 @@ class AppState extends ChangeNotifier {
     await load();
   }
 
+  Future<void> requestCloneCase(String caseUniqueId) async {
+    await api.postJson('cases/clone', {
+      'case_unique_id': caseUniqueId.trim(),
+    });
+  }
+
+  Future<void> approveCaseClone(int inviteId) async {
+    final body =
+        await api.postJson('cases/clone-invites/$inviteId/approve', {});
+    final current = workspace;
+    if (body is Map<String, dynamic> && current != null) {
+      final rows = (body['notifications'] as List? ?? [])
+          .whereType<Map>()
+          .map((item) => AppNotification.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+      workspace = current.withNotifications(rows);
+      notifyListeners();
+      return;
+    }
+    await load();
+  }
+
   Future<void> assignPerson(int caseId, String email, String role) async {
     await api.postJson('cases/$caseId/assignees', {
       'email': email,

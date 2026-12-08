@@ -355,6 +355,7 @@ class CasePageState extends State<CasePage> {
             notifications: widget.state.workspace?.notifications ?? const [],
             onApproveShare: widget.state.approveShare,
             onApproveOfficeJoin: widget.state.approveOfficeJoin,
+            onApproveCaseClone: widget.state.approveCaseClone,
             searching: searching,
             searchController: searchBox,
             searchHint: current.isEmpty ? 'Search' : 'Search in $current...',

@@ -53,6 +53,7 @@ class CasebookTopBar extends StatelessWidget {
     this.notifications = const [],
     this.onApproveShare,
     this.onApproveOfficeJoin,
+    this.onApproveCaseClone,
     this.subtitle,
     this.menuIcon = Icons.menu,
     this.menuLabel,
@@ -81,6 +82,7 @@ class CasebookTopBar extends StatelessWidget {
   final List<AppNotification> notifications;
   final Future<void> Function(int caseId)? onApproveShare;
   final Future<void> Function(int officeId, int requesterId)? onApproveOfficeJoin;
+  final Future<void> Function(int inviteId)? onApproveCaseClone;
   final Widget? subtitle;
 
   Widget _searchField() {
@@ -229,6 +231,7 @@ class CasebookTopBar extends StatelessWidget {
                   items: notifications,
                   onApproveShare: onApproveShare,
                   onApproveOfficeJoin: onApproveOfficeJoin,
+                  onApproveCaseClone: onApproveCaseClone,
                 ),
                 if (onAvatar != null) _avatar(),
                 ...actions,
@@ -385,6 +388,7 @@ class CasebookTopBar extends StatelessWidget {
             items: notifications,
             onApproveShare: onApproveShare,
             onApproveOfficeJoin: onApproveOfficeJoin,
+            onApproveCaseClone: onApproveCaseClone,
           ),
           if (onAvatar != null)
             Padding(
@@ -419,11 +423,13 @@ class CasebookNotificationButton extends StatelessWidget {
     required this.items,
     this.onApproveShare,
     this.onApproveOfficeJoin,
+    this.onApproveCaseClone,
   });
 
   final List<AppNotification> items;
   final Future<void> Function(int caseId)? onApproveShare;
   final Future<void> Function(int officeId, int requesterId)? onApproveOfficeJoin;
+  final Future<void> Function(int inviteId)? onApproveCaseClone;
 
   @override
   Widget build(BuildContext context) {
@@ -442,6 +448,7 @@ class CasebookNotificationButton extends StatelessWidget {
             items: items,
             onApproveShare: onApproveShare,
             onApproveOfficeJoin: onApproveOfficeJoin,
+            onApproveCaseClone: onApproveCaseClone,
           ),
         );
       },
@@ -482,11 +489,13 @@ class _NotificationSheet extends StatefulWidget {
     required this.items,
     this.onApproveShare,
     this.onApproveOfficeJoin,
+    this.onApproveCaseClone,
   });
 
   final List<AppNotification> items;
   final Future<void> Function(int caseId)? onApproveShare;
   final Future<void> Function(int officeId, int requesterId)? onApproveOfficeJoin;
+  final Future<void> Function(int inviteId)? onApproveCaseClone;
 
   @override
   State<_NotificationSheet> createState() => _NotificationSheetState();
@@ -556,6 +565,36 @@ class _NotificationSheetState extends State<_NotificationSheet> {
         }
         rethrow;
       }
+      return;
+    }
+
+    if (item.canApproveCaseClone) {
+      final inviteId = item.inviteId;
+      final onApprove = widget.onApproveCaseClone;
+      if (inviteId == null || onApprove == null) {
+        return;
+      }
+      setState(() => approvingKey = 'clone-$inviteId');
+      try {
+        await onApprove(inviteId);
+        if (!mounted) {
+          return;
+        }
+        setState(() {
+          items = items
+              .where(
+                (row) =>
+                    !(row.canApproveCaseClone && row.inviteId == inviteId),
+              )
+              .toList();
+          approvingKey = null;
+        });
+      } catch (_) {
+        if (mounted) {
+          setState(() => approvingKey = null);
+        }
+        rethrow;
+      }
     }
   }
 
@@ -598,10 +637,13 @@ class _NotificationSheetState extends State<_NotificationSheet> {
                       ? 'case-${item.caseId}'
                       : item.canApproveOfficeJoin
                           ? 'office-${item.officeId}-${item.requesterId}'
-                          : null;
+                          : item.canApproveCaseClone
+                              ? 'clone-${item.inviteId}'
+                              : null;
                   final approving = key != null && approvingKey == key;
-                  final canApprove =
-                      item.canApproveShare || item.canApproveOfficeJoin;
+                  final canApprove = item.canApproveShare ||
+                      item.canApproveOfficeJoin ||
+                      item.canApproveCaseClone;
                   return ListTile(
                     title: Text(
                       item.title,

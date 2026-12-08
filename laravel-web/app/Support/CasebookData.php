@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\CaseCloneInvite;
 use App\Models\CaseEvent;
 use App\Models\CaseParty;
 use App\Models\CaseShareInvite;
@@ -193,6 +194,7 @@ class CasebookData
                 'case_id' => $reminder->case_id,
                 'office_id' => null,
                 'requester_id' => null,
+                'invite_id' => null,
                 'action' => null,
                 'sent_at' => $reminder->sent_at,
             ]);
@@ -213,6 +215,7 @@ class CasebookData
                     'case_id' => $invite->case_id,
                     'office_id' => null,
                     'requester_id' => null,
+                    'invite_id' => $invite->id,
                     'action' => 'approve_share',
                     'sent_at' => $invite->sent_at,
                 ]);
@@ -233,13 +236,36 @@ class CasebookData
                     'case_id' => null,
                     'office_id' => $invite->office_id,
                     'requester_id' => $invite->requester_id,
+                    'invite_id' => $invite->id,
                     'action' => 'approve_office_join',
+                    'sent_at' => $invite->sent_at,
+                ]);
+
+        $clones = $user === null
+            ? collect()
+            : CaseCloneInvite::query()
+                ->where('owner_id', $user->id)
+                ->whereNull('approved_at')
+                ->orderByDesc('sent_at')
+                ->orderByDesc('id')
+                ->get()
+                ->map(fn (CaseCloneInvite $invite) => [
+                    'id' => $invite->id,
+                    'type' => 'case_clone',
+                    'title' => $invite->title,
+                    'date' => $invite->sent_at?->format('d M Y') ?? '',
+                    'case_id' => $invite->case_id,
+                    'office_id' => null,
+                    'requester_id' => $invite->requester_id,
+                    'invite_id' => $invite->id,
+                    'action' => 'approve_case_clone',
                     'sent_at' => $invite->sent_at,
                 ]);
 
         return $hearings
             ->concat($shares)
             ->concat($officeJoins)
+            ->concat($clones)
             ->sortByDesc(fn (array $row) => [$row['sent_at']?->timestamp ?? 0, $row['id']])
             ->values()
             ->map(function (array $row) {

@@ -127,6 +127,7 @@ class PricesPage extends StatefulWidget {
     this.notifications = const [],
     this.onApproveShare,
     this.onApproveOfficeJoin,
+    this.onApproveCaseClone,
   });
 
   final ApiClient api;
@@ -134,6 +135,7 @@ class PricesPage extends StatefulWidget {
   final List<AppNotification> notifications;
   final Future<void> Function(int caseId)? onApproveShare;
   final Future<void> Function(int officeId, int requesterId)? onApproveOfficeJoin;
+  final Future<void> Function(int inviteId)? onApproveCaseClone;
 
   @override
   State<PricesPage> createState() => _PricesPageState();
@@ -361,6 +363,7 @@ class _PricesPageState extends State<PricesPage> {
             items: widget.notifications,
             onApproveShare: widget.onApproveShare,
             onApproveOfficeJoin: widget.onApproveOfficeJoin,
+            onApproveCaseClone: widget.onApproveCaseClone,
           ),
         ],
       ),

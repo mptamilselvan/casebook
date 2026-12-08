@@ -509,6 +509,7 @@ class AppNotification {
     this.caseId,
     this.officeId,
     this.requesterId,
+    this.inviteId,
     this.action,
   });
 
@@ -519,12 +520,16 @@ class AppNotification {
   final int? caseId;
   final int? officeId;
   final int? requesterId;
+  final int? inviteId;
   final String? action;
 
   bool get canApproveShare => action == 'approve_share' && caseId != null;
 
   bool get canApproveOfficeJoin =>
       action == 'approve_office_join' && officeId != null && requesterId != null;
+
+  bool get canApproveCaseClone =>
+      action == 'approve_case_clone' && inviteId != null;
 
   factory AppNotification.fromJson(Map<String, dynamic> json) {
     return AppNotification(
@@ -535,6 +540,7 @@ class AppNotification {
       caseId: (json['case_id'] as num?)?.toInt(),
       officeId: (json['office_id'] as num?)?.toInt(),
       requesterId: (json['requester_id'] as num?)?.toInt(),
+      inviteId: (json['invite_id'] as num?)?.toInt(),
       action: json['action'] as String?,
     );
   }

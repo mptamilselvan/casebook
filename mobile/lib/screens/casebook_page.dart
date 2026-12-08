@@ -10,7 +10,7 @@ import 'chrome.dart';
 import 'forms.dart';
 import 'prices_page.dart';
 
-enum _Screen { list, caseView, templates, calendar, offices }
+enum _Screen { list, caseView, templates, calendar, offices, clone }
 
 class CasebookPage extends StatefulWidget {
   const CasebookPage({
@@ -124,6 +124,7 @@ class _CasebookPageState extends State<CasebookPage> {
         return;
       case _Screen.templates:
       case _Screen.calendar:
+      case _Screen.clone:
         _goToCasesList();
         return;
       case _Screen.offices:
@@ -180,6 +181,10 @@ class _CasebookPageState extends State<CasebookPage> {
                     _closeMenu();
                     setState(() => screen = _Screen.templates);
                   },
+                  onCloneCase: () {
+                    _closeMenu();
+                    setState(() => screen = _Screen.clone);
+                  },
                   onPrices: () {
                     _closeMenu();
                     Navigator.of(context).push(
@@ -190,6 +195,7 @@ class _CasebookPageState extends State<CasebookPage> {
                               state.workspace?.notifications ?? const [],
                           onApproveShare: state.approveShare,
                           onApproveOfficeJoin: state.approveOfficeJoin,
+                          onApproveCaseClone: state.approveCaseClone,
                           onUser: (user) {
                             state.user = user;
                             state.notifyListeners();
@@ -211,7 +217,8 @@ class _CasebookPageState extends State<CasebookPage> {
         showOffices: state.mode == 'office',
         casesActive: screen == _Screen.list ||
             screen == _Screen.caseView ||
-            screen == _Screen.templates,
+            screen == _Screen.templates ||
+            screen == _Screen.clone,
         officesActive: screen == _Screen.offices,
         calendarActive: screen == _Screen.calendar,
         onCases: () => setState(() => screen = _Screen.list),
@@ -274,6 +281,11 @@ class _CasebookPageState extends State<CasebookPage> {
                     _run(state.load(caseId: item.id));
                   },
                 ),
+                _Screen.clone => _CloneCaseScreen(
+                  state: state,
+                  onMenu: _openMenu,
+                  onAccount: _account,
+                ),
               },
             if (state.busy && workspace != null)
               const ColoredBox(
@@ -288,12 +300,136 @@ class _CasebookPageState extends State<CasebookPage> {
   }
 }
 
+class _CloneCaseScreen extends StatefulWidget {
+  const _CloneCaseScreen({
+    required this.state,
+    required this.onMenu,
+    required this.onAccount,
+  });
+
+  final AppState state;
+  final VoidCallback onMenu;
+  final VoidCallback onAccount;
+
+  @override
+  State<_CloneCaseScreen> createState() => _CloneCaseScreenState();
+}
+
+class _CloneCaseScreenState extends State<_CloneCaseScreen> {
+  final uniqueId = TextEditingController();
+  String? error;
+  String? status;
+  bool busy = false;
+
+  @override
+  void dispose() {
+    uniqueId.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final value = uniqueId.text.trim();
+    if (value.isEmpty) {
+      setState(() {
+        error = 'Enter a case unique id.';
+        status = null;
+      });
+      return;
+    }
+
+    setState(() {
+      busy = true;
+      error = null;
+      status = null;
+    });
+    try {
+      await widget.state.requestCloneCase(value);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        status = 'Clone approval request sent.';
+        uniqueId.clear();
+      });
+    } catch (failure) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => error = '$failure');
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        CasebookTopBar(
+          title: 'Clone case',
+          onMenu: widget.onMenu,
+          onAvatar: widget.onAccount,
+          avatarLetter: avatarLetter(widget.state),
+          notifications: widget.state.workspace?.notifications ?? const [],
+          onApproveShare: widget.state.approveShare,
+          onApproveOfficeJoin: widget.state.approveOfficeJoin,
+          onApproveCaseClone: widget.state.approveCaseClone,
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            children: [
+              const Text(
+                'Enter a case unique id to request approval from the case creator. After approval, the case and documents are copied to your joined office.',
+                style: TextStyle(color: casebookMuted, fontSize: 14),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: uniqueId,
+                enabled: !busy,
+                decoration: casebookField('Case unique id'),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  error!,
+                  style: const TextStyle(color: Color(0xFFDC2626), fontSize: 13),
+                ),
+              ],
+              if (status != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  status!,
+                  style: const TextStyle(color: Color(0xFF047857), fontSize: 13),
+                ),
+              ],
+              const SizedBox(height: 16),
+              PurpleButton(
+                icon: Icons.send_outlined,
+                label: busy ? 'Sending…' : 'Send approval',
+                onPressed: () {
+                  if (!busy) {
+                    _submit();
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _Menu extends StatelessWidget {
   const _Menu({
     required this.state,
     required this.screen,
     required this.onNewCase,
     required this.onTemplates,
+    required this.onCloneCase,
     required this.onPrices,
     this.onSwitchMode,
   });
@@ -302,6 +438,7 @@ class _Menu extends StatelessWidget {
   final _Screen screen;
   final VoidCallback onNewCase;
   final VoidCallback onTemplates;
+  final VoidCallback onCloneCase;
   final VoidCallback onPrices;
   final VoidCallback? onSwitchMode;
 
@@ -350,6 +487,14 @@ class _Menu extends StatelessWidget {
             ),
             child: Column(
               children: [
+                if (workspace.allows('CASE', 'create'))
+                  _StatRow(
+                    icon: Icons.copy_outlined,
+                    label: 'Clone case',
+                    selected: screen == _Screen.clone,
+                    accent: const Color(0xFF6523EE),
+                    onTap: onCloneCase,
+                  ),
                 _StatRow(
                   icon: Icons.layers_outlined,
                   label: 'Saved Templates',
@@ -469,6 +614,7 @@ class _CaseListScreen extends StatelessWidget {
             notifications: state.workspace?.notifications ?? const [],
             onApproveShare: state.approveShare,
             onApproveOfficeJoin: state.approveOfficeJoin,
+            onApproveCaseClone: state.approveCaseClone,
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -2378,6 +2524,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
               notifications: widget.state.workspace?.notifications ?? const [],
               onApproveShare: widget.state.approveShare,
               onApproveOfficeJoin: widget.state.approveOfficeJoin,
+              onApproveCaseClone: widget.state.approveCaseClone,
               titleTrailing: onOffice && (canLeave || canEdit || canDelete)
                   ? Row(
                       mainAxisSize: MainAxisSize.min,
@@ -2686,6 +2833,7 @@ class _TemplatesScreen extends StatelessWidget {
             notifications: state.workspace?.notifications ?? const [],
             onApproveShare: state.approveShare,
             onApproveOfficeJoin: state.approveOfficeJoin,
+            onApproveCaseClone: state.approveCaseClone,
           ),
           Expanded(
             child: ListView(
@@ -2981,6 +3129,7 @@ class _CalendarScreenState extends State<_CalendarScreen> {
             notifications: widget.state.workspace?.notifications ?? const [],
             onApproveShare: widget.state.approveShare,
             onApproveOfficeJoin: widget.state.approveOfficeJoin,
+            onApproveCaseClone: widget.state.approveCaseClone,
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),

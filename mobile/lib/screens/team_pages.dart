@@ -13,12 +13,14 @@ class PeoplePage extends StatefulWidget {
     this.notifications = const [],
     this.onApproveShare,
     this.onApproveOfficeJoin,
+    this.onApproveCaseClone,
   });
 
   final ApiClient api;
   final List<AppNotification> notifications;
   final Future<void> Function(int caseId)? onApproveShare;
   final Future<void> Function(int officeId, int requesterId)? onApproveOfficeJoin;
+  final Future<void> Function(int inviteId)? onApproveCaseClone;
 
   @override
   State<PeoplePage> createState() => _PeoplePageState();
@@ -167,6 +169,7 @@ class _PeoplePageState extends State<PeoplePage> {
             items: widget.notifications,
             onApproveShare: widget.onApproveShare,
             onApproveOfficeJoin: widget.onApproveOfficeJoin,
+            onApproveCaseClone: widget.onApproveCaseClone,
           ),
         ],
       ),
@@ -346,12 +349,14 @@ class RolesPermissionsPage extends StatefulWidget {
     this.notifications = const [],
     this.onApproveShare,
     this.onApproveOfficeJoin,
+    this.onApproveCaseClone,
   });
 
   final ApiClient api;
   final List<AppNotification> notifications;
   final Future<void> Function(int caseId)? onApproveShare;
   final Future<void> Function(int officeId, int requesterId)? onApproveOfficeJoin;
+  final Future<void> Function(int inviteId)? onApproveCaseClone;
 
   @override
   State<RolesPermissionsPage> createState() => _RolesPermissionsPageState();
@@ -453,6 +458,7 @@ class _RolesPermissionsPageState extends State<RolesPermissionsPage> {
             items: widget.notifications,
             onApproveShare: widget.onApproveShare,
             onApproveOfficeJoin: widget.onApproveOfficeJoin,
+            onApproveCaseClone: widget.onApproveCaseClone,
           ),
         ],
       ),

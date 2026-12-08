@@ -103,12 +103,13 @@ class OfficeController extends Controller
             }
         }
 
-        $user->forceFill(['joined_office_id' => null])->save();
+        $user->clearJoinedOffice($office);
 
         if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'left',
                 'joined_office_id' => null,
+                'joined_office_role' => null,
             ]);
         }
 
@@ -408,7 +409,8 @@ class OfficeController extends Controller
                 'email' => $user->email,
                 'photo' => User::photoUrl($user->photo),
                 'mobile' => $user->mobile,
-                'role' => $user->roleName(),
+                'role' => $user->joinedOfficeRoleLabel(),
+                'joined_office_role' => $user->joined_office_role,
             ])->values(),
             'cases' => $cases->map(fn (CourtCase $case) => [
                 'id' => $case->id,

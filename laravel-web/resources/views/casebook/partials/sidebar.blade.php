@@ -95,6 +95,7 @@
                 $menuOnStyle = 'background:#E8EEF9;color:#1E3A5F';
                 $menuOnIcon = '#1E3A5F';
                 $casesOn = request()->routeIs('cases.index');
+                $cloneOn = request()->routeIs('cases.clone', 'cases.clone.store');
                 $plansOn = request()->routeIs('plans.index');
                 $officesOn = request()->routeIs('offices.*');
                 $inOfficeMode = \App\Enums\CaseMode::current() === \App\Enums\CaseMode::Office;
@@ -103,6 +104,12 @@
                 <x-icon name="briefcase" class="w-4 h-4" style="color:{{ $casesOn ? $menuOnIcon : '#6523ee' }}" />
                 <span class="text-sm">Cases</span>
             </a>
+            @if ($can['CASE']['create'])
+                <a href="{{ route('cases.clone') }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $cloneOn ? $menuOn : $menuOff }}" @if ($cloneOn) style="{{ $menuOnStyle }}" @endif>
+                    <x-icon name="copy" class="w-4 h-4" style="color:{{ $cloneOn ? $menuOnIcon : '#6523ee' }}" />
+                    <span class="text-sm">Clone case</span>
+                </a>
+            @endif
             <a href="{{ route('plans.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $plansOn ? $menuOn : $menuOff }}" @if ($plansOn) style="{{ $menuOnStyle }}" @endif>
                 <x-icon name="indian-rupee" class="w-4 h-4" style="color:{{ $plansOn ? $menuOnIcon : '#CA8A04' }}" />
                 <span class="text-sm">Prices</span>
