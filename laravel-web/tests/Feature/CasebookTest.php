@@ -1338,7 +1338,52 @@ class CasebookTest extends TestCase
 
         $this->assertSame([], $office->fresh()->members);
         $this->assertNull($joiner->fresh()->joined_office_id);
-        $this->actingAs($joiner)->get(route('offices.show', $office))->assertForbidden();
+        $this->actingAs($joiner)
+            ->get(route('offices.show', $office))
+            ->assertOk()
+            ->assertDontSee('Leave office')
+            ->assertDontSee('Delete office');
+        $this->actingAs($joiner)
+            ->get(route('offices.index'))
+            ->assertOk()
+            ->assertSee($office->name);
+    }
+
+    public function test_offices_list_includes_all_public_offices(): void
+    {
+        $mine = Office::query()->create([
+            'owner_id' => $this->user->id,
+            'name' => 'Mine Desk',
+            'city' => 'Chennai',
+            'address' => '',
+            'members' => [],
+            'join_requests' => [],
+        ]);
+        $other = User::factory()->create();
+        $theirs = Office::query()->create([
+            'owner_id' => $other->id,
+            'name' => 'Public Desk',
+            'city' => 'Madurai',
+            'address' => 'Town hall',
+            'members' => [],
+            'join_requests' => [],
+        ]);
+
+        $this->get(route('offices.index'))
+            ->assertOk()
+            ->assertSee('Mine Desk')
+            ->assertSee('Public Desk')
+            ->assertSee('Madurai')
+            ->assertSee($theirs->office_unique_id)
+            ->assertSee('offices/'.$mine->id.'/edit', false)
+            ->assertDontSee('offices/'.$theirs->id.'/edit', false);
+
+        $this->get(route('offices.show', $theirs))
+            ->assertOk()
+            ->assertSee('Public Desk')
+            ->assertDontSee('Delete office')
+            ->assertDontSee('>Edit<', false)
+            ->assertDontSee('offices/'.$theirs->id.'/edit', false);
     }
 
     public function test_office_owner_can_soft_delete_office_and_its_cases(): void

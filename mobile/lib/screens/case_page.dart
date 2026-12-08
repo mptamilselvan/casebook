@@ -1304,14 +1304,15 @@ class _TimelineState extends State<_Timeline> {
                                           onPressed: () async {
                                             final confirmed = await confirmDelete(
                                               context,
-                                              'Delete this event?',
+                                              'Delete this event from case history?',
                                             );
-                                            if (confirmed) {
-                                              await state.deleteEvent(
-                                                item.id,
-                                                event.id,
-                                              );
+                                            if (!confirmed || !mounted) {
+                                              return;
                                             }
+                                            await state.deleteEvent(
+                                              item.id,
+                                              event.id,
+                                            );
                                           },
                                           icon: const Icon(
                                             Icons.delete_outline,
@@ -1486,11 +1487,12 @@ class _DocumentsState extends State<_Documents> {
                           context,
                           'Delete this document?',
                         );
-                        if (confirmed) {
-                          await onRun(
-                            state.deleteDocument(item.id, document.id),
-                          );
+                        if (!confirmed || !mounted) {
+                          return;
                         }
+                        await onRun(
+                          state.deleteDocument(item.id, document.id),
+                        );
                       },
                       icon: const Icon(
                         Icons.delete_outline,

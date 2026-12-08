@@ -4,6 +4,7 @@ import '../api.dart';
 import '../models.dart';
 import '../theme.dart';
 import 'chrome.dart';
+import 'forms.dart';
 
 class PeoplePage extends StatefulWidget {
   const PeoplePage({
@@ -130,6 +131,16 @@ class _PeoplePageState extends State<PeoplePage> {
   }
 
   Future<void> _delete(Map<String, dynamic> person) async {
+    final label = (person['email'] as String?)?.trim();
+    final confirmed = await confirmDelete(
+      context,
+      label == null || label.isEmpty
+          ? 'Delete this person?'
+          : 'Delete $label?',
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
     setState(() {
       error = null;
       notice = null;

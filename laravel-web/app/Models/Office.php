@@ -59,15 +59,13 @@ class Office extends Model
     }
 
     /**
+     * Offices are public — every signed-in user can list and search them.
+     *
      * @return Collection<int, self>
      */
     public static function forUser(User $user): Collection
     {
         return static::query()
-            ->where(function ($query) use ($user) {
-                $query->where('owner_id', self::accountId($user))
-                    ->orWhere(fn ($approved) => self::whereApprovedMember($approved, $user->id));
-            })
             ->orderBy('name')
             ->get();
     }
@@ -168,7 +166,7 @@ class Office extends Model
 
     public function visibleTo(User $user): bool
     {
-        return $this->belongsToAccount($user) || $this->hasMember($user);
+        return true;
     }
 
     public function isAdmin(User $user): bool

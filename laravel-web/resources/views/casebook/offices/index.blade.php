@@ -84,7 +84,9 @@
                                 <x-icon name="check" class="w-5 h-5" stroke-width="2.75" />
                             </span>
                         @endif
-                        <a href="{{ route('offices.edit', $office) }}" class="text-sm font-semibold px-3 py-1.5 rounded-md hover:bg-gray-100" style="color:#0F766E">Edit</a>
+                        @if ($office->belongsToAccount(auth()->user()))
+                            <a href="{{ route('offices.edit', $office) }}" class="text-sm font-semibold px-3 py-1.5 rounded-md hover:bg-gray-100" style="color:#0F766E">Edit</a>
+                        @endif
                     </div>
                 @endforeach
             </div>

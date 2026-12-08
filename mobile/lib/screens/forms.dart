@@ -1006,23 +1006,29 @@ Future<bool> confirmCaseDelete(BuildContext context, String title) async {
 Future<bool> confirmDelete(BuildContext context, String message) async {
   final result = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
+    barrierDismissible: false,
+    useRootNavigator: true,
+    builder: (dialogContext) => AlertDialog(
       backgroundColor: Colors.white,
       title: const Text('Delete'),
       content: Text(message),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context, false),
+          onPressed: () => Navigator.pop(dialogContext, false),
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(context, true),
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFDC2626),
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () => Navigator.pop(dialogContext, true),
           child: const Text('Delete'),
         ),
       ],
     ),
   );
-  return result ?? false;
+  return result == true;
 }
 
 Future<void> openEventForm(
@@ -1163,12 +1169,26 @@ class _EventFormState extends State<_EventForm> {
             onPressed: busy
                 ? null
                 : () async {
-                    await widget.state.deleteEvent(
-                      widget.item.id,
-                      widget.event!.id,
+                    final confirmed = await confirmDelete(
+                      context,
+                      'Delete this event?',
                     );
-                    if (context.mounted) {
-                      Navigator.pop(context);
+                    if (!confirmed || !context.mounted) {
+                      return;
+                    }
+                    setState(() => busy = true);
+                    try {
+                      await widget.state.deleteEvent(
+                        widget.item.id,
+                        widget.event!.id,
+                      );
+                      if (context.mounted) {
+                        Navigator.pop(context);
+                      }
+                    } finally {
+                      if (mounted) {
+                        setState(() => busy = false);
+                      }
                     }
                   },
             child: const Text(
