@@ -2,32 +2,33 @@
 
 namespace Tests\Feature;
 
-use App\Mail\VerifyEmail;
+use App\Mail\VerifyOtp;
 use App\Models\CourtCase;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class ApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_unknown_email_is_not_given_a_token(): void
+    public function test_register_sends_otp_instead_of_a_token(): void
     {
         Mail::fake();
 
-        $this->postJson('/api/login', [
+        $this->postJson('/api/register', [
             'email' => 'new.advocate@firm.test',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
         ])->assertOk()
-            ->assertJsonPath('status', 'verification_sent');
+            ->assertJsonPath('status', 'otp_sent');
 
         $this->assertDatabaseHas('users', [
             'email' => 'new.advocate@firm.test',
             'email_verified_at' => null,
         ]);
-        Mail::assertSent(VerifyEmail::class);
+        Mail::assertSent(VerifyOtp::class);
         $this->getJson('/api/casebook')->assertUnauthorized();
     }
 
@@ -35,8 +36,10 @@ class ApiTest extends TestCase
     {
         Mail::fake();
 
-        $this->postJson('/api/login', [
+        $this->postJson('/api/register', [
             'email' => 'advocate@nodot',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors('email');
 
@@ -44,18 +47,28 @@ class ApiTest extends TestCase
         $this->assertDatabaseCount('users', 0);
     }
 
-    public function test_verification_link_returns_a_token_and_opens_the_casebook(): void
+    public function test_otp_verification_returns_a_token_and_opens_the_casebook(): void
     {
-        $user = User::factory()->unverified()->create([
+        Mail::fake();
+
+        $this->postJson('/api/register', [
             'email' => 'later@advocate.test',
-        ]);
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+        ])->assertOk();
 
-        $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
-            'id' => $user->id,
-            'hash' => sha1($user->email),
-        ]);
+        $user = User::query()->where('email', 'later@advocate.test')->firstOrFail();
+        $otp = null;
+        Mail::assertSent(VerifyOtp::class, function (VerifyOtp $mail) use (&$otp) {
+            $otp = $mail->otp;
 
-        $response = $this->postJson('/api/email/verify', ['url' => $url]);
+            return true;
+        });
+
+        $response = $this->postJson('/api/login/otp', [
+            'email' => 'later@advocate.test',
+            'otp' => $otp,
+        ]);
 
         $response->assertOk()
             ->assertJsonPath('status', 'authenticated')
@@ -75,10 +88,12 @@ class ApiTest extends TestCase
     {
         $user = User::factory()->create([
             'email' => 'meera@advocate.test',
+            'password' => 'password',
         ]);
 
         $token = $this->postJson('/api/login', [
             'email' => 'Meera@Advocate.test',
+            'password' => 'password',
         ])->assertOk()
             ->assertJsonPath('status', 'authenticated')
             ->json('token');
@@ -131,18 +146,23 @@ class ApiTest extends TestCase
             ->assertJsonPath('case', null);
     }
 
-    public function test_tampered_verification_link_is_rejected(): void
+    public function test_invalid_otp_is_rejected(): void
     {
-        $user = User::factory()->unverified()->create();
+        Mail::fake();
 
-        $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
-            'id' => $user->id,
-            'hash' => sha1($user->email),
-        ]);
+        $this->postJson('/api/register', [
+            'email' => 'later@advocate.test',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+        ])->assertOk();
 
-        $this->postJson('/api/email/verify', [
-            'url' => $url.'&extra=1',
-        ])->assertForbidden();
+        $user = User::query()->where('email', 'later@advocate.test')->firstOrFail();
+
+        $this->postJson('/api/login/otp', [
+            'email' => 'later@advocate.test',
+            'otp' => '000000',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('otp');
 
         $this->assertNull($user->fresh()->email_verified_at);
     }

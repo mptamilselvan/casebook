@@ -578,18 +578,22 @@ class OfficeRecord {
   const OfficeRecord({
     required this.id,
     required this.name,
+    this.ownerId,
     this.officeUniqueId,
     this.city,
     this.address,
     this.members = const [],
+    this.joinRequested = false,
   });
 
   final int id;
   final String name;
+  final int? ownerId;
   final String? officeUniqueId;
   final String? city;
   final String? address;
   final List<int> members;
+  final bool joinRequested;
 
   factory OfficeRecord.fromJson(Map<String, dynamic> json) {
     final city = (json['city'] as String?)?.trim();
@@ -598,6 +602,7 @@ class OfficeRecord {
     return OfficeRecord(
       id: (json['id'] as num).toInt(),
       name: json['name'] as String? ?? '',
+      ownerId: (json['owner_id'] as num?)?.toInt(),
       officeUniqueId: uniqueId == null || uniqueId.isEmpty ? null : uniqueId,
       city: city == null || city.isEmpty ? null : city,
       address: address == null || address.isEmpty ? null : address,
@@ -605,6 +610,9 @@ class OfficeRecord {
         for (final id in json['members'] as List? ?? const [])
           if (id is num) id.toInt(),
       ],
+      joinRequested: json['join_requested'] == true ||
+          json['join_requested'] == 1 ||
+          json['join_requested'] == '1',
     );
   }
 }
@@ -730,9 +738,12 @@ class OfficeDetail {
     required this.cases,
     this.roles = const [],
     this.joinRequests = const [],
+    this.promoteUsers = const [],
+    this.promoteRoles = const {},
     this.canLeave = false,
     this.canEdit = false,
     this.canDelete = false,
+    this.canPromote = false,
   });
 
   final int caseCount;
@@ -741,11 +752,15 @@ class OfficeDetail {
   final List<OfficeCaseRow> cases;
   final List<OfficeRole> roles;
   final List<OfficeJoinRequest> joinRequests;
+  final List<OfficeMember> promoteUsers;
+  final Map<String, String> promoteRoles;
   final bool canLeave;
   final bool canEdit;
   final bool canDelete;
+  final bool canPromote;
 
   factory OfficeDetail.fromJson(Map<String, dynamic> json) {
+    final promoteRolesRaw = json['promote_roles'];
     return OfficeDetail(
       caseCount: (json['case_count'] as num?)?.toInt() ?? 0,
       memberCount: (json['member_count'] as num?)?.toInt() ?? 0,
@@ -758,6 +773,9 @@ class OfficeDetail {
       canDelete: json['can_delete'] == true ||
           json['can_delete'] == 1 ||
           json['can_delete'] == '1',
+      canPromote: json['can_promote'] == true ||
+          json['can_promote'] == 1 ||
+          json['can_promote'] == '1',
       members: [
         for (final item in json['members'] as List? ?? const [])
           if (item is Map) OfficeMember.fromJson(Map<String, dynamic>.from(item)),
@@ -774,6 +792,15 @@ class OfficeDetail {
         for (final item in json['join_requests'] as List? ?? const [])
           OfficeJoinRequest.fromJson(item),
       ],
+      promoteUsers: [
+        for (final item in json['promote_users'] as List? ?? const [])
+          if (item is Map) OfficeMember.fromJson(Map<String, dynamic>.from(item)),
+      ],
+      promoteRoles: promoteRolesRaw is Map
+          ? promoteRolesRaw.map(
+              (key, value) => MapEntry(key.toString(), value.toString()),
+            )
+          : const {},
     );
   }
 }

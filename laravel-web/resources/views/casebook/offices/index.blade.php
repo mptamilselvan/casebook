@@ -53,6 +53,14 @@
             <div class="mt-4 border border-gray-200 rounded-xl overflow-hidden">
                 @foreach ($offices as $office)
                     @php
+                        $viewer = auth()->user();
+                        $isJoined = (int) $viewer?->joined_office_id === (int) $office->id;
+                        $isOwner = (int) $viewer?->id === (int) $office->owner_id;
+                        $canOpen = $isJoined || $isOwner;
+                        $joinPending = ! $isJoined
+                            && $viewer
+                            && $office->isListedMember($viewer)
+                            && ! $office->hasMember($viewer);
                         $haystack = strtolower(collect([
                             $office->name,
                             $office->city,
@@ -67,24 +75,57 @@
                         class="flex items-center gap-3 px-4 py-3 {{ $loop->last ? '' : 'border-b border-gray-200' }}"
                     >
                         <x-icon name="building" class="w-5 h-5 text-blue-500 shrink-0" />
-                        <a href="{{ route('offices.show', $office) }}" class="min-w-0 flex-1">
-                            <p class="text-sm font-semibold">{{ $office->name }}</p>
-                            @if ((int) auth()->user()?->joined_office_id === (int) $office->id)
-                                <p class="text-xs font-semibold mt-0.5" style="color:#0F766E">You joined this office</p>
-                            @endif
-                            @if (filled($office->office_unique_id))
-                                <p class="text-xs font-semibold text-gray-500 mt-0.5 break-all">{{ $office->office_unique_id }}</p>
-                            @endif
-                            @if (filled($office->city) || filled($office->address))
-                                <p class="text-xs text-gray-500 mt-0.5">{{ collect([$office->city, $office->address])->filter()->implode(', ') }}</p>
-                            @endif
-                        </a>
-                        @if ((int) auth()->user()?->joined_office_id === (int) $office->id)
+                        @if ($canOpen)
+                            <a href="{{ route('offices.show', $office) }}" class="min-w-0 flex-1">
+                                <p class="text-sm font-semibold">{{ $office->name }}</p>
+                                @if ($isJoined)
+                                    <p class="text-xs font-semibold mt-0.5" style="color:#0F766E">You joined this office</p>
+                                @elseif ($joinPending)
+                                    <p class="text-xs font-semibold mt-0.5 text-amber-700">Join request sent</p>
+                                @endif
+                                @if (filled($office->office_unique_id))
+                                    <p class="text-xs font-semibold text-gray-500 mt-0.5 break-all">{{ $office->office_unique_id }}</p>
+                                @endif
+                                @if (filled($office->city) || filled($office->address))
+                                    <p class="text-xs text-gray-500 mt-0.5">{{ collect([$office->city, $office->address])->filter()->implode(', ') }}</p>
+                                @endif
+                            </a>
+                        @else
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-semibold">{{ $office->name }}</p>
+                                @if ($joinPending)
+                                    <p class="text-xs font-semibold mt-0.5 text-amber-700">Join request sent</p>
+                                @endif
+                                @if (filled($office->office_unique_id))
+                                    <p class="text-xs font-semibold text-gray-500 mt-0.5 break-all">{{ $office->office_unique_id }}</p>
+                                @endif
+                                @if (filled($office->city) || filled($office->address))
+                                    <p class="text-xs text-gray-500 mt-0.5">{{ collect([$office->city, $office->address])->filter()->implode(', ') }}</p>
+                                @endif
+                            </div>
+                        @endif
+                        @if ($isJoined)
                             <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white shadow-sm" style="background:linear-gradient(145deg,#14B8A6,#0F766E)" title="You joined this office" aria-label="You joined this office">
                                 <x-icon name="check" class="w-5 h-5" stroke-width="2.75" />
                             </span>
+                        @elseif (filled($office->office_unique_id))
+                            <form method="POST" action="{{ route('offices.requestJoin') }}" class="shrink-0">
+                                @csrf
+                                <input type="hidden" name="email" value="{{ $viewer->email }}">
+                                <input type="hidden" name="office_unique_id" value="{{ $office->office_unique_id }}">
+                                @if ($joinPending)
+                                    <button type="submit" class="inline-flex items-center gap-1 text-sm font-semibold px-3 py-1.5 rounded-md text-white hover:opacity-90" style="background:#D97706">
+                                        Resend
+                                    </button>
+                                @else
+                                    <button type="submit" class="inline-flex items-center gap-1 text-sm font-semibold px-3 py-1.5 rounded-md text-white hover:opacity-90" style="background:#0F766E">
+                                        <x-icon name="plus" class="w-4 h-4" />
+                                        Join office
+                                    </button>
+                                @endif
+                            </form>
                         @endif
-                        @if ($office->belongsToAccount(auth()->user()))
+                        @if ($office->belongsToAccount($viewer))
                             <a href="{{ route('offices.edit', $office) }}" class="text-sm font-semibold px-3 py-1.5 rounded-md hover:bg-gray-100" style="color:#0F766E">Edit</a>
                         @endif
                     </div>

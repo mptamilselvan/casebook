@@ -29,8 +29,10 @@ class TeamTest extends TestCase
     {
         Mail::fake();
 
-        $this->post(route('login.store'), [
+        $this->post(route('register.store'), [
             'email' => 'new.advocate@firm.test',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
         ])->assertRedirect();
 
         $user = User::query()->where('email', 'new.advocate@firm.test')->first();

@@ -30,7 +30,7 @@ class OfficeController extends Controller
 
         if ($request->expectsJson()) {
             return response()->json([
-                'offices' => $offices->map->brief()->values(),
+                'offices' => $offices->map(fn (Office $office) => $office->brief($request->user()))->values(),
             ]);
         }
 
@@ -49,10 +49,9 @@ class OfficeController extends Controller
             'owner_id' => Office::accountId($user),
             ...$this->validated($request),
         ]);
-        $user->joinOffice($office);
 
         if ($request->expectsJson()) {
-            return response()->json($office->brief(), 201);
+            return response()->json($office->brief($user), 201);
         }
 
         return redirect()->route('offices.show', $office)->with('status', 'Office saved.');
@@ -60,23 +59,24 @@ class OfficeController extends Controller
 
     public function show(Request $request, Office $office): View|JsonResponse
     {
-        abort_unless($office->visibleTo($request->user()), 403);
+        $user = $request->user();
+        abort_unless($office->visibleTo($user), 403);
+        $this->ensureCanAccessOfficePages($user, $office);
 
         $overview = $this->overview($office);
         if ($request->expectsJson()) {
             return response()->json($overview);
         }
 
-        $user = $request->user();
         $canManage = $office->belongsToAccount($user);
 
         return view('casebook.offices.show', [
             'office' => $office,
             'caseCount' => $overview['case_count'],
             'memberCount' => $overview['member_count'],
-            'canLeave' => (int) $user?->joined_office_id === (int) $office->id,
+            'canLeave' => $this->hasJoinedOffice($user, $office),
             'canEdit' => $canManage,
-            'canDelete' => $canManage,
+            'canDelete' => (int) $office->owner_id === (int) $user->id,
         ]);
     }
 
@@ -118,7 +118,9 @@ class OfficeController extends Controller
 
     public function members(Request $request, Office $office): View
     {
-        abort_unless($office->visibleTo($request->user()), 403);
+        $user = $request->user();
+        abort_unless($office->visibleTo($user), 403);
+        $this->ensureCanAccessOfficePages($user, $office);
 
         return view('casebook.offices.members', [
             'office' => $office,
@@ -128,7 +130,9 @@ class OfficeController extends Controller
 
     public function cases(Request $request, Office $office): View
     {
-        abort_unless($office->visibleTo($request->user()), 403);
+        $user = $request->user();
+        abort_unless($office->visibleTo($user), 403);
+        $this->ensureCanAccessOfficePages($user, $office);
 
         return view('casebook.offices.cases', [
             'office' => $office,
@@ -138,17 +142,72 @@ class OfficeController extends Controller
 
     public function roles(Request $request, Office $office): View
     {
-        abort_unless($office->visibleTo($request->user()), 403);
+        $user = $request->user();
+        abort_unless($office->visibleTo($user), 403);
+        $this->ensureCanAccessOfficePages($user, $office);
+
+        $overview = $this->overview($office);
 
         return view('casebook.offices.roles', [
             'office' => $office,
-            'roles' => $this->overview($office)['roles'],
+            'roles' => $overview['roles'],
+            'canPromote' => $overview['can_promote'],
+            'promoteUsers' => $overview['promote_users'],
+            'promoteRoles' => $overview['promote_roles'],
         ]);
+    }
+
+    public function promote(Request $request, Office $office): JsonResponse|RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($this->canPromoteOfficeUsers($user, $office), 403);
+
+        $data = $request->validate([
+            'user_id' => ['required', 'integer'],
+            'role' => ['required', 'string', 'in:'.implode(',', User::OFFICE_ROLES)],
+        ]);
+
+        if ((int) $data['user_id'] === (int) $user->id) {
+            throw ValidationException::withMessages([
+                'user_id' => 'You cannot promote yourself.',
+            ]);
+        }
+
+        $target = User::query()
+            ->whereKey((int) $data['user_id'])
+            ->where('joined_office_id', $office->id)
+            ->first();
+
+        if ($target === null) {
+            throw ValidationException::withMessages([
+                'user_id' => 'Select a user who joined this office.',
+            ]);
+        }
+
+        $target->forceFill([
+            'joined_office_role' => strtolower(trim($data['role'])),
+        ])->save();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'promoted',
+                'user_id' => $target->id,
+                'joined_office_role' => $target->joined_office_role,
+                'role' => $target->joinedOfficeRoleLabel(),
+                ...$this->overview($office),
+            ]);
+        }
+
+        return redirect()
+            ->route('offices.roles', $office)
+            ->with('status', $target->name.' was promoted to '.$target->joinedOfficeRoleLabel().'.');
     }
 
     public function requests(Request $request, Office $office): View
     {
-        abort_unless($office->visibleTo($request->user()), 403);
+        $user = $request->user();
+        abort_unless($office->visibleTo($user), 403);
+        $this->ensureCanAccessOfficePages($user, $office);
 
         return view('casebook.offices.requests', [
             'office' => $office,
@@ -173,12 +232,16 @@ class OfficeController extends Controller
             return response()->json($office->brief());
         }
 
-        return redirect()->route('offices.show', $office)->with('status', 'Office updated.');
+        if ($this->canAccessOfficePages($request->user(), $office)) {
+            return redirect()->route('offices.show', $office)->with('status', 'Office updated.');
+        }
+
+        return redirect()->route('offices.index')->with('status', 'Office updated.');
     }
 
     public function destroy(Request $request, Office $office): JsonResponse|RedirectResponse
     {
-        abort_unless($office->belongsToAccount($request->user()), 403);
+        abort_unless((int) $office->owner_id === (int) $request->user()->id, 403);
 
         $name = $office->name;
 
@@ -357,7 +420,12 @@ class OfficeController extends Controller
             ]);
         }
 
-        return redirect()->route('offices.members', $office)
+        if ($this->canAccessOfficePages($admin, $office)) {
+            return redirect()->route('offices.members', $office)
+                ->with('status', $user->name.' was approved for '.$office->name.'.');
+        }
+
+        return redirect()->route('offices.index')
             ->with('status', $user->name.' was approved for '.$office->name.'.');
     }
 
@@ -378,6 +446,26 @@ class OfficeController extends Controller
         return redirect()->route('offices.cases', $office)->with('status', 'You joined '.$office->name.'.');
     }
 
+    private function hasJoinedOffice(?User $user, Office $office): bool
+    {
+        return $user !== null && (int) $user->joined_office_id === (int) $office->id;
+    }
+
+    private function isOfficeOwner(?User $user, Office $office): bool
+    {
+        return $user !== null && (int) $office->owner_id === (int) $user->id;
+    }
+
+    private function canAccessOfficePages(?User $user, Office $office): bool
+    {
+        return $this->hasJoinedOffice($user, $office) || $this->isOfficeOwner($user, $office);
+    }
+
+    private function ensureCanAccessOfficePages(?User $user, Office $office): void
+    {
+        abort_unless($this->canAccessOfficePages($user, $office), 403);
+    }
+
     /**
      * @return array{case_count: int, member_count: int, members: \Illuminate\Support\Collection<int, array{id: int, name: string, email: string, role: string}>, cases: \Illuminate\Support\Collection<int, array{id: int, title: ?string, parties_label: ?string, case_number: ?string, case_year: ?string, court: ?string, status: ?string, case_unique_id: ?string}>}
      */
@@ -396,13 +484,33 @@ class OfficeController extends Controller
             ->get();
 
         $viewer = request()->user();
+        $canPromote = $this->canPromoteOfficeUsers($viewer, $office);
+        $promoteUsers = $canPromote
+            ? User::query()
+                ->where('joined_office_id', $office->id)
+                ->when($viewer, fn ($query) => $query->where('id', '!=', $viewer->id))
+                ->orderBy('name')
+                ->get()
+                ->map(fn (User $user) => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'role' => $user->joinedOfficeRoleLabel(),
+                    'joined_office_role' => $user->joined_office_role,
+                ])->values()
+            : collect();
 
         return [
             'case_count' => $cases->count(),
             'member_count' => $people->count(),
             'can_leave' => $viewer ? (int) $viewer->joined_office_id === (int) $office->id : false,
             'can_edit' => $viewer ? $office->belongsToAccount($viewer) : false,
-            'can_delete' => $viewer ? $office->belongsToAccount($viewer) : false,
+            'can_delete' => $viewer ? (int) $office->owner_id === (int) $viewer->id : false,
+            'can_promote' => $canPromote,
+            'promote_users' => $promoteUsers,
+            'promote_roles' => collect(User::OFFICE_ROLES)
+                ->mapWithKeys(fn (string $slug) => [$slug => Role::SLUGS[$slug] ?? ucfirst($slug)])
+                ->all(),
             'members' => $people->map(fn (User $user) => [
                 'id' => $user->id,
                 'name' => $user->name,
@@ -431,6 +539,16 @@ class OfficeController extends Controller
             'roles' => $this->assignedRoles($office, $people),
             'join_requests' => $this->joinRequestRows($office),
         ];
+    }
+
+    private function canPromoteOfficeUsers(?User $user, Office $office): bool
+    {
+        if ($user === null) {
+            return false;
+        }
+
+        return (int) $user->joined_office_id === (int) $office->id
+            && strtolower(trim((string) $user->joined_office_role)) === User::ROLE_ADMIN;
     }
 
     /**

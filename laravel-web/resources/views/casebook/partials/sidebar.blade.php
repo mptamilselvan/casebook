@@ -120,23 +120,29 @@
                     <span class="text-sm">Offices</span>
                 </a>
                 @if (request()->routeIs('offices.show', 'offices.members', 'offices.cases', 'offices.roles', 'offices.requests') && request()->route('office') instanceof \App\Models\Office)
-                    @php $viewingOffice = request()->route('office'); @endphp
-                    <a href="{{ route('offices.members', $viewingOffice) }}" class="flex items-center gap-3 py-2 rounded-md {{ request()->routeIs('offices.members') ? $menuOn : $menuOff }}" style="padding-left:2.25rem;padding-right:0.75rem;{{ request()->routeIs('offices.members') ? $menuOnStyle : '' }}">
-                        <x-icon name="users" class="w-4 h-4" style="color:{{ request()->routeIs('offices.members') ? $menuOnIcon : '#6523ee' }}" />
-                        <span class="text-sm">Office members</span>
-                    </a>
-                    <a href="{{ route('offices.cases', $viewingOffice) }}" class="flex items-center gap-3 py-2 rounded-md {{ request()->routeIs('offices.cases') ? $menuOn : $menuOff }}" style="padding-left:2.25rem;padding-right:0.75rem;{{ request()->routeIs('offices.cases') ? $menuOnStyle : '' }}">
-                        <x-icon name="briefcase" class="w-4 h-4" style="color:{{ request()->routeIs('offices.cases') ? $menuOnIcon : '#6523ee' }}" />
-                        <span class="text-sm">Office cases</span>
-                    </a>
-                    <a href="{{ route('offices.roles', $viewingOffice) }}" class="flex items-center gap-3 py-2 rounded-md {{ request()->routeIs('offices.roles') ? $menuOn : $menuOff }}" style="padding-left:2.25rem;padding-right:0.75rem;{{ request()->routeIs('offices.roles') ? $menuOnStyle : '' }}">
-                        <x-icon name="list-todo" class="w-4 h-4" style="color:{{ request()->routeIs('offices.roles') ? $menuOnIcon : '#6523ee' }}" />
-                        <span class="text-sm">Roles</span>
-                    </a>
-                    <a href="{{ route('offices.requests', $viewingOffice) }}" class="flex items-center gap-3 py-2 rounded-md {{ request()->routeIs('offices.requests') ? $menuOn : $menuOff }}" style="padding-left:2.25rem;padding-right:0.75rem;{{ request()->routeIs('offices.requests') ? $menuOnStyle : '' }}">
-                        <x-icon name="mail" class="w-4 h-4" style="color:{{ request()->routeIs('offices.requests') ? $menuOnIcon : '#6523ee' }}" />
-                        <span class="text-sm">Joining requests</span>
-                    </a>
+                    @php
+                        $viewingOffice = request()->route('office');
+                        $canViewOfficePages = (int) auth()->user()?->joined_office_id === (int) $viewingOffice->id
+                            || (int) auth()->user()?->id === (int) $viewingOffice->owner_id;
+                    @endphp
+                    @if ($canViewOfficePages)
+                        <a href="{{ route('offices.members', $viewingOffice) }}" class="flex items-center gap-3 py-2 rounded-md {{ request()->routeIs('offices.members') ? $menuOn : $menuOff }}" style="padding-left:2.25rem;padding-right:0.75rem;{{ request()->routeIs('offices.members') ? $menuOnStyle : '' }}">
+                            <x-icon name="users" class="w-4 h-4" style="color:{{ request()->routeIs('offices.members') ? $menuOnIcon : '#6523ee' }}" />
+                            <span class="text-sm">Office members</span>
+                        </a>
+                        <a href="{{ route('offices.cases', $viewingOffice) }}" class="flex items-center gap-3 py-2 rounded-md {{ request()->routeIs('offices.cases') ? $menuOn : $menuOff }}" style="padding-left:2.25rem;padding-right:0.75rem;{{ request()->routeIs('offices.cases') ? $menuOnStyle : '' }}">
+                            <x-icon name="briefcase" class="w-4 h-4" style="color:{{ request()->routeIs('offices.cases') ? $menuOnIcon : '#6523ee' }}" />
+                            <span class="text-sm">Office cases</span>
+                        </a>
+                        <a href="{{ route('offices.roles', $viewingOffice) }}" class="flex items-center gap-3 py-2 rounded-md {{ request()->routeIs('offices.roles') ? $menuOn : $menuOff }}" style="padding-left:2.25rem;padding-right:0.75rem;{{ request()->routeIs('offices.roles') ? $menuOnStyle : '' }}">
+                            <x-icon name="list-todo" class="w-4 h-4" style="color:{{ request()->routeIs('offices.roles') ? $menuOnIcon : '#6523ee' }}" />
+                            <span class="text-sm">Roles</span>
+                        </a>
+                        <a href="{{ route('offices.requests', $viewingOffice) }}" class="flex items-center gap-3 py-2 rounded-md {{ request()->routeIs('offices.requests') ? $menuOn : $menuOff }}" style="padding-left:2.25rem;padding-right:0.75rem;{{ request()->routeIs('offices.requests') ? $menuOnStyle : '' }}">
+                            <x-icon name="mail" class="w-4 h-4" style="color:{{ request()->routeIs('offices.requests') ? $menuOnIcon : '#6523ee' }}" />
+                            <span class="text-sm">Joining requests</span>
+                        </a>
+                    @endif
                 @endif
             @endif
         </div>

@@ -126,9 +126,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<String> login(String email) async {
+  Future<String> login(String email, String password) async {
     final body = await api.postJson('login', {
       'email': email.trim(),
+      'password': password,
     }) as Map<String, dynamic>;
     if (body['status'] == 'authenticated') {
       await _storeSession(body);
@@ -136,9 +137,23 @@ class AppState extends ChangeNotifier {
     return body['status'] as String? ?? '';
   }
 
-  Future<void> verify(String url) async {
-    final body = await api.postJson('email/verify', {
-      'url': url.trim(),
+  Future<String> register(
+    String email,
+    String password,
+    String passwordConfirmation,
+  ) async {
+    final body = await api.postJson('register', {
+      'email': email.trim(),
+      'password': password,
+      'password_confirmation': passwordConfirmation,
+    }) as Map<String, dynamic>;
+    return body['status'] as String? ?? '';
+  }
+
+  Future<void> verifyOtp(String email, String otp) async {
+    final body = await api.postJson('login/otp', {
+      'email': email.trim(),
+      'otp': otp.trim(),
     }) as Map<String, dynamic>;
     await _storeSession(body);
   }
@@ -317,6 +332,22 @@ class AppState extends ChangeNotifier {
     await api.postJson('offices/$id/leave', {});
     await _refreshUser();
     await load(caseId: workspace?.active?.id);
+  }
+
+  Future<OfficeDetail> promoteOfficeUser({
+    required int officeId,
+    required int userId,
+    required String role,
+  }) async {
+    final body = await api.postJson('offices/$officeId/promote', {
+      'user_id': userId,
+      'role': role,
+    });
+    await _refreshUser();
+    if (body is Map<String, dynamic>) {
+      return OfficeDetail.fromJson(body);
+    }
+    return loadOffice(officeId);
   }
 
   Future<void> deleteOffice(int id) async {

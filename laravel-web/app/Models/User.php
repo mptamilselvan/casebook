@@ -18,8 +18,8 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'photo', 'mobile', 'password', 'role', 'owner_id', 'joined_office_id', 'joined_office_role', 'is_enabled', 'plan_id', 'price_id', 'plan_name', 'plan_created_date', 'billing_interval', 'razorpay_subscription_id', 'subscription_status', 'plan_renews_on'])]
-#[Hidden(['password', 'remember_token'])]
+#[Fillable(['name', 'email', 'photo', 'mobile', 'password', 'role', 'owner_id', 'joined_office_id', 'joined_office_role', 'is_enabled', 'plan_id', 'price_id', 'plan_name', 'plan_created_date', 'billing_interval', 'razorpay_subscription_id', 'subscription_status', 'plan_renews_on', 'email_otp', 'email_otp_expires_at'])]
+#[Hidden(['password', 'remember_token', 'email_otp'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     public const ROLE_SUPERADMIN = 'superadmin';
@@ -34,6 +34,14 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public const ROLES = [
         self::ROLE_SUPERADMIN,
+        self::ROLE_ADMIN,
+        self::ROLE_CO_ADMIN,
+        self::ROLE_ELDER,
+        self::ROLE_MEMBER,
+    ];
+
+    /** @var list<string> */
+    public const OFFICE_ROLES = [
         self::ROLE_ADMIN,
         self::ROLE_CO_ADMIN,
         self::ROLE_ELDER,
@@ -77,14 +85,19 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->belongsTo(Office::class, 'joined_office_id');
     }
 
-    public function joinOffice(Office $office): void
+    public function joinOffice(Office $office, ?string $role = null): void
     {
+        $role = strtolower(trim((string) ($role ?? ($office->belongsToAccount($this) ? 'admin' : 'member'))));
+        if ($role === '') {
+            $role = 'member';
+        }
+
         $updates = [];
         if ((int) $this->joined_office_id !== (int) $office->id) {
             $updates['joined_office_id'] = $office->id;
         }
-        if ((string) $this->joined_office_role !== 'member') {
-            $updates['joined_office_role'] = 'member';
+        if ((string) $this->joined_office_role !== $role) {
+            $updates['joined_office_role'] = $role;
         }
         if ($updates === []) {
             return;
@@ -246,6 +259,7 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'email_otp_expires_at' => 'datetime',
             'password' => 'hashed',
             'is_enabled' => 'boolean',
             'joined_office_id' => 'integer',

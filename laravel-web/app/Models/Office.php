@@ -384,17 +384,26 @@ class Office extends Model
     }
 
     /**
-     * @return array{id: int, office_unique_id: ?string, name: string, city: ?string, address: ?string, members: list<int>}
+     * @return array{id: int, owner_id: int, office_unique_id: ?string, name: string, city: ?string, address: ?string, members: list<int>, join_requested?: bool}
      */
-    public function brief(): array
+    public function brief(?User $viewer = null): array
     {
-        return [
+        $data = [
             'id' => $this->id,
+            'owner_id' => (int) $this->owner_id,
             'office_unique_id' => $this->office_unique_id,
             'name' => $this->name,
             'city' => $this->city,
             'address' => $this->address,
             'members' => $this->approvedMemberIds(),
         ];
+
+        if ($viewer !== null) {
+            $data['join_requested'] = (int) $viewer->joined_office_id !== (int) $this->id
+                && $this->isListedMember($viewer)
+                && ! $this->hasMember($viewer);
+        }
+
+        return $data;
     }
 }

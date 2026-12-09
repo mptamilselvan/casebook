@@ -17,7 +17,8 @@ use App\Http\Middleware\EnsureUserIsEnabled;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
-Route::post('/email/verify', [AuthController::class, 'verify'])->middleware('throttle:6,1');
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:6,1');
+Route::post('/login/otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:10,1');
 
 Route::middleware(['auth:sanctum', EnsureEmailIsVerified::class, EnsureUserIsEnabled::class])->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
@@ -41,6 +42,7 @@ Route::middleware(['auth:sanctum', EnsureEmailIsVerified::class, EnsureUserIsEna
     Route::post('/offices/{office}/join', [OfficeController::class, 'join']);
     Route::post('/offices/{office}/leave', [OfficeController::class, 'leave']);
     Route::post('/offices/{office}/approve-join/{user}', [OfficeController::class, 'approveJoin']);
+    Route::post('/offices/{office}/promote', [OfficeController::class, 'promote']);
     Route::get('/casebook', [CaseController::class, 'index']);
     Route::post('/cases', [CaseController::class, 'store']);
     Route::get('/cases/{case}', [CaseController::class, 'show']);

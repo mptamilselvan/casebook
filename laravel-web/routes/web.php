@@ -44,6 +44,8 @@ Route::view('/docs', 'api-docs');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1')->name('login.store');
+    Route::post('/register', [LoginController::class, 'register'])->middleware('throttle:6,1')->name('register.store');
+    Route::post('/login/otp', [LoginController::class, 'verifyOtp'])->middleware('throttle:10,1')->name('login.verifyOtp');
 });
 
 Route::prefix('admin')->name('admin.')->group(function () {
@@ -122,6 +124,7 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, EnsureUserIsEnabled::cl
     Route::get('/offices/{office}/members', [OfficeController::class, 'members'])->name('offices.members');
     Route::get('/offices/{office}/cases', [OfficeController::class, 'cases'])->name('offices.cases');
     Route::get('/offices/{office}/roles', [OfficeController::class, 'roles'])->name('offices.roles');
+    Route::post('/offices/{office}/promote', [OfficeController::class, 'promote'])->name('offices.promote');
     Route::get('/offices/{office}/requests', [OfficeController::class, 'requests'])->name('offices.requests');
     Route::get('/offices/{office}/edit', [OfficeController::class, 'edit'])->name('offices.edit');
     Route::put('/offices/{office}', [OfficeController::class, 'update'])->name('offices.update');

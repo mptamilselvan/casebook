@@ -7,7 +7,17 @@
 @endphp
 <div class="bg-white text-gray-800">
     <div class="p-6 max-w-xl">
-        <x-back-link :href="$office ? route('offices.show', $office) : route('offices.index')" :label="$office ? $office->name : 'Offices'" />
+        @php
+            $canOpenOffice = $office
+                && (
+                    (int) auth()->user()?->joined_office_id === (int) $office->id
+                    || (int) auth()->user()?->id === (int) $office->owner_id
+                );
+        @endphp
+        <x-back-link
+            :href="$canOpenOffice ? route('offices.show', $office) : route('offices.index')"
+            :label="$canOpenOffice ? $office->name : 'Offices'"
+        />
         <h1 class="text-2xl font-bold mt-2">{{ $office ? 'Edit office' : 'Create office' }}</h1>
 
         <form method="POST" action="{{ $office ? route('offices.update', $office) : route('offices.store') }}" class="mt-8 space-y-3">

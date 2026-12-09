@@ -138,7 +138,10 @@ class UserManagementTest extends TestCase
         ]);
 
         $this->from(route('login'))
-            ->post(route('login.store'), ['email' => $advocate->email])
+            ->post(route('login.store'), [
+                'email' => $advocate->email,
+                'password' => 'password',
+            ])
             ->assertRedirect(route('login'))
             ->assertSessionHasErrors('email');
 

@@ -164,16 +164,18 @@ class AdminTest extends TestCase
         $this->assertNull(Setting::maxStorageGb());
     }
 
-    public function test_superadmin_cannot_use_the_passwordless_sign_in(): void
+    public function test_superadmin_cannot_use_the_app_sign_in(): void
     {
         $superadmin = User::factory()->create([
             'email' => 'admin@casebook.test',
             'role' => User::ROLE_SUPERADMIN,
+            'password' => 'password',
         ]);
 
         $this->from(route('login'))
             ->post(route('login.store'), [
                 'email' => $superadmin->email,
+                'password' => 'password',
             ])
             ->assertRedirect(route('login'))
             ->assertSessionHasErrors('email');
@@ -182,20 +184,23 @@ class AdminTest extends TestCase
 
         $this->postJson('/api/login', [
             'email' => $superadmin->email,
-        ])->assertForbidden()
-            ->assertJsonPath('message', 'Superadmin accounts sign in from the admin page.');
+            'password' => 'password',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('email');
     }
 
-    public function test_app_roles_can_use_the_passwordless_sign_in(): void
+    public function test_app_roles_can_sign_in_with_password(): void
     {
         foreach ([User::ROLE_ADMIN, User::ROLE_CO_ADMIN, User::ROLE_ELDER, User::ROLE_MEMBER] as $role) {
             $user = User::factory()->create([
                 'email' => $role.'@casebook.test',
                 'role' => $role,
+                'password' => 'password',
             ]);
 
             $this->post(route('login.store'), [
                 'email' => $user->email,
+                'password' => 'password',
             ])->assertRedirect(route('cases.index'));
 
             $this->assertAuthenticatedAs($user);

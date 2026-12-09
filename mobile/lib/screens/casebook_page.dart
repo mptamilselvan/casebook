@@ -1745,6 +1745,8 @@ class _OfficesScreenState extends State<_OfficesScreen> {
   bool detailLoading = false;
   String? panel;
   String? error;
+  int? promoteUserId;
+  String? promoteRole;
 
   @override
   void initState() {
@@ -2015,6 +2017,45 @@ class _OfficesScreenState extends State<_OfficesScreen> {
     if (!mounted || message == null) {
       return;
     }
+    await _afterJoinRequest(message);
+  }
+
+  Future<void> _requestJoinForOffice(OfficeRecord office) async {
+    final uniqueId = office.officeUniqueId?.trim() ?? '';
+    if (uniqueId.isEmpty) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Office unique id is not available.')),
+      );
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final message = await widget.state.requestJoinOffice(
+        uniqueId,
+        refresh: false,
+      );
+      if (!mounted) {
+        return;
+      }
+      await _afterJoinRequest(message);
+    } catch (failure) {
+      if (mounted) {
+        setState(() => error = '$failure');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+      }
+    }
+  }
+
+  Future<void> _afterJoinRequest(String message) async {
     try {
       await widget.state.load(caseId: widget.state.workspace?.active?.id);
     } catch (_) {
@@ -2077,7 +2118,11 @@ class _OfficesScreenState extends State<_OfficesScreen> {
           _sectionLink(
             label: 'Roles',
             icon: Icons.admin_panel_settings_outlined,
-            onTap: () => setState(() => panel = 'roles'),
+            onTap: () => setState(() {
+              panel = 'roles';
+              promoteUserId = null;
+              promoteRole = null;
+            }),
           ),
           _sectionLink(
             label: 'Joining requests',
@@ -2133,19 +2178,20 @@ class _OfficesScreenState extends State<_OfficesScreen> {
       ];
     }
     if (panel == 'roles') {
-      if (loaded == null || loaded.roles.isEmpty) {
-        return const [Text('No roles assigned yet.')];
-      }
       return [
-        for (final role in loaded.roles)
-          _detailCard(
-            title: role.name,
-            subtitle: 'Assigned to ${role.people.join(', ')}',
-            extra: [
-              for (final permission in role.permissions)
-                '${permission.area}: ${permission.allowed.isEmpty ? 'None' : permission.allowed.join(', ')}',
-            ].join('\n'),
-          ),
+        if (loaded?.canPromote == true) _promoteUsersCard(loaded!),
+        if (loaded == null || loaded.roles.isEmpty)
+          const Text('No roles assigned yet.')
+        else
+          for (final role in loaded.roles)
+            _detailCard(
+              title: role.name,
+              subtitle: 'Assigned to ${role.people.join(', ')}',
+              extra: [
+                for (final permission in role.permissions)
+                  '${permission.area}: ${permission.allowed.isEmpty ? 'None' : permission.allowed.join(', ')}',
+              ].join('\n'),
+            ),
       ];
     }
     if (loaded == null || loaded.members.isEmpty) {
@@ -2161,6 +2207,142 @@ class _OfficesScreenState extends State<_OfficesScreen> {
           leading: _memberInitial(member.name, member.email, member.photo),
         ),
     ];
+  }
+
+  Future<void> _promoteUser(OfficeDetail loaded) async {
+    final office = selected;
+    final userId = promoteUserId;
+    final role = promoteRole;
+    if (office == null || userId == null || role == null || role.isEmpty) {
+      setState(() => error = 'Select a user and role.');
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final next = await widget.state.promoteOfficeUser(
+        officeId: office.id,
+        userId: userId,
+        role: role,
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        detail = next;
+        promoteUserId = null;
+        promoteRole = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('User promoted.')),
+      );
+    } catch (failure) {
+      if (mounted) {
+        setState(() => error = '$failure');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+      }
+    }
+  }
+
+  Widget _promoteUsersCard(OfficeDetail loaded) {
+    final users = loaded.promoteUsers;
+    final roles = loaded.promoteRoles.entries.toList();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFF0FDFA), Colors.white],
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF99F6E4)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.groups_outlined, color: Color(0xFF0F766E)),
+                SizedBox(width: 8),
+                Text(
+                  'Promote users',
+                  style: TextStyle(
+                    color: Color(0xFF0F766E),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Update the office role for a joined user.',
+              style: TextStyle(color: Color(0xFF0F766E), fontSize: 12),
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<int>(
+              initialValue: promoteUserId,
+              decoration: casebookField('Office user'),
+              items: [
+                for (final user in users)
+                  DropdownMenuItem(
+                    value: user.id,
+                    child: Text(
+                      user.name.trim().isEmpty
+                          ? user.email
+                          : '${user.name.trim()} (${user.email})'
+                              '${user.role.trim().isEmpty ? '' : ' · ${user.role}'}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: busy
+                  ? null
+                  : (value) => setState(() => promoteUserId = value),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: promoteRole,
+              decoration: casebookField('Role'),
+              items: [
+                for (final entry in roles)
+                  DropdownMenuItem(
+                    value: entry.key,
+                    child: Text(entry.value),
+                  ),
+              ],
+              onChanged: busy
+                  ? null
+                  : (value) => setState(() => promoteRole = value),
+            ),
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF0F766E),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: busy || users.isEmpty
+                    ? null
+                    : () => _promoteUser(loaded),
+                icon: const Icon(Icons.check, size: 18),
+                label: Text(busy ? 'Promoting…' : 'Promote'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _memberInitial(String name, String email, String? photo) {
@@ -2363,14 +2545,21 @@ class _OfficesScreenState extends State<_OfficesScreen> {
 
   Widget _officeCard(OfficeRecord item) {
     final place = _place(item);
+    final userId = widget.state.user?.id;
     final isJoined = widget.state.user?.joinedOfficeId == item.id;
+    final isOwner = userId != null && item.ownerId == userId;
+    final canOpen = isJoined || isOwner;
+    final canJoin = !isJoined &&
+        item.officeUniqueId != null &&
+        item.officeUniqueId!.trim().isNotEmpty;
+    final joinPending = canJoin && item.joinRequested;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
-          onTap: busy ? null : () => _openOffice(item),
+          onTap: busy || !canOpen ? null : () => _openOffice(item),
           borderRadius: BorderRadius.circular(16),
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -2400,6 +2589,16 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                           'You joined this office',
                           style: TextStyle(
                             color: Color(0xFF0F766E),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ] else if (joinPending) ...[
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Join request sent',
+                          style: TextStyle(
+                            color: Color(0xFFB45309),
                             fontWeight: FontWeight.w700,
                             fontSize: 12,
                           ),
@@ -2453,6 +2652,51 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                       size: 22,
                     ),
                   ),
+                ] else if (canJoin) ...[
+                  const SizedBox(width: 10),
+                  if (joinPending)
+                    FilledButton(
+                      onPressed: busy ? null : () => _requestJoinForOffice(item),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFD97706),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text(
+                        'Resend',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                    )
+                  else
+                    FilledButton.icon(
+                      onPressed: busy ? null : () => _requestJoinForOffice(item),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF0F766E),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.add, size: 16),
+                      label: const Text(
+                        'Join office',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
                 ],
               ],
             ),
