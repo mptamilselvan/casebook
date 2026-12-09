@@ -116,4 +116,35 @@ class ApiOfficeJoinTest extends TestCase
             ['user_id' => $member->id, 'approved' => true],
         ], $office->fresh()->members);
     }
+
+    public function test_office_owner_join_request_sets_joined_office_role_admin(): void
+    {
+        $owner = User::factory()->create([
+            'email' => 'owner@firm.test',
+            'role' => User::ROLE_ADMIN,
+        ]);
+        $office = Office::query()->create([
+            'owner_id' => $owner->id,
+            'name' => 'Owner Desk',
+            'city' => 'Chennai',
+            'address' => '',
+            'members' => [],
+        ]);
+
+        $this->assertNull($owner->fresh()->joined_office_id);
+        $this->assertNull($owner->fresh()->joined_office_role);
+
+        Sanctum::actingAs($owner);
+        $this->postJson('/api/offices/join-request', [
+            'email' => $owner->email,
+            'office_unique_id' => $office->office_unique_id,
+        ])
+            ->assertOk()
+            ->assertJsonPath('status', 'You already belong to this office.')
+            ->assertJsonPath('joined_office_id', $office->id)
+            ->assertJsonPath('joined_office_role', User::ROLE_ADMIN);
+
+        $this->assertSame($office->id, $owner->fresh()->joined_office_id);
+        $this->assertSame(User::ROLE_ADMIN, $owner->fresh()->joined_office_role);
+    }
 }

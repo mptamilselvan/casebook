@@ -34,6 +34,13 @@
                 <label for="profile-mobile" class="block text-xs font-semibold text-gray-500 mb-1">Mobile</label>
                 <input id="profile-mobile" name="mobile" type="text" value="{{ old('mobile', $account->mobile) }}" maxlength="20" class="{{ $profileInput }}">
             </div>
+            <div>
+                <label for="profile-password" class="block text-xs font-semibold text-gray-500 mb-1">New password</label>
+                <input id="profile-password" name="password" type="password" minlength="8" autocomplete="new-password" class="{{ $profileInput }}" placeholder="Leave blank to keep current password">
+                @error('password')
+                    <p class="mt-1 text-sm text-red-500">{{ $message }}</p>
+                @enderror
+            </div>
             @if ($errors->any())
                 <p class="text-sm text-red-500">{{ $errors->first() }}</p>
             @endif

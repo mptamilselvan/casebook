@@ -521,12 +521,7 @@ class _NotificationSheetState extends State<_NotificationSheet> {
         if (!mounted) {
           return;
         }
-        setState(() {
-          items = items
-              .where((row) => !(row.canApproveShare && row.caseId == caseId))
-              .toList();
-          approvingKey = null;
-        });
+        Navigator.pop(context);
       } catch (_) {
         if (mounted) {
           setState(() => approvingKey = null);
@@ -549,16 +544,7 @@ class _NotificationSheetState extends State<_NotificationSheet> {
         if (!mounted) {
           return;
         }
-        setState(() {
-          items = items
-              .where(
-                (row) => !(row.canApproveOfficeJoin &&
-                    row.officeId == officeId &&
-                    row.requesterId == requesterId),
-              )
-              .toList();
-          approvingKey = null;
-        });
+        Navigator.pop(context);
       } catch (_) {
         if (mounted) {
           setState(() => approvingKey = null);
@@ -580,15 +566,7 @@ class _NotificationSheetState extends State<_NotificationSheet> {
         if (!mounted) {
           return;
         }
-        setState(() {
-          items = items
-              .where(
-                (row) =>
-                    !(row.canApproveCaseClone && row.inviteId == inviteId),
-              )
-              .toList();
-          approvingKey = null;
-        });
+        Navigator.pop(context);
       } catch (_) {
         if (mounted) {
           setState(() => approvingKey = null);

@@ -87,9 +87,15 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function joinOffice(Office $office, ?string $role = null): void
     {
-        $role = strtolower(trim((string) ($role ?? ($office->belongsToAccount($this) ? 'admin' : 'member'))));
+        if ($role === null) {
+            $isOfficeOwner = (int) $office->owner_id === (int) $this->id
+                || $office->belongsToAccount($this);
+            $role = $isOfficeOwner ? self::ROLE_ADMIN : self::ROLE_MEMBER;
+        }
+
+        $role = strtolower(trim((string) $role));
         if ($role === '') {
-            $role = 'member';
+            $role = self::ROLE_MEMBER;
         }
 
         $updates = [];

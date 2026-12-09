@@ -122,9 +122,13 @@ class OfficeController extends Controller
         abort_unless($office->visibleTo($user), 403);
         $this->ensureCanAccessOfficePages($user, $office);
 
+        $overview = $this->overview($office);
+
         return view('casebook.offices.members', [
             'office' => $office,
-            'members' => $this->overview($office)['members'],
+            'members' => $overview['members'],
+            'canPromote' => $overview['can_promote'],
+            'promoteRoles' => $overview['promote_roles'],
         ]);
     }
 
@@ -198,8 +202,12 @@ class OfficeController extends Controller
             ]);
         }
 
+        $redirectRoute = $request->input('redirect_to') === 'members'
+            ? 'offices.members'
+            : 'offices.roles';
+
         return redirect()
-            ->route('offices.roles', $office)
+            ->route($redirectRoute, $office)
             ->with('status', $target->name.' was promoted to '.$target->joinedOfficeRoleLabel().'.');
     }
 
@@ -349,13 +357,14 @@ class OfficeController extends Controller
             throw new ValidationException($validator);
         }
 
-        if ($office->belongsToAccount($user) || $office->hasMember($user)) {
+        if ((int) $office->owner_id === (int) $user->id || $office->belongsToAccount($user) || $office->hasMember($user)) {
             $user->joinOffice($office);
             $message = 'You already belong to this office.';
             if ($request->expectsJson()) {
                 return response()->json([
                     'status' => $message,
                     'joined_office_id' => $office->id,
+                    'joined_office_role' => $user->fresh()->joined_office_role,
                 ]);
             }
 
@@ -545,6 +554,10 @@ class OfficeController extends Controller
     {
         if ($user === null) {
             return false;
+        }
+
+        if ($this->isOfficeOwner($user, $office)) {
+            return true;
         }
 
         return (int) $user->joined_office_id === (int) $office->id

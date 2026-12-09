@@ -151,9 +151,7 @@ class CasePageState extends State<CasePage> {
                 ),
                 actions: [
                   TextButton(
-                    onPressed: busy
-                        ? null
-                        : () => Navigator.pop(dialogContext),
+                    onPressed: busy ? null : () => Navigator.pop(dialogContext),
                     child: const Text('Cancel'),
                   ),
                   TextButton(
@@ -408,9 +406,7 @@ class CasePageState extends State<CasePage> {
               child: PageView(
                 controller: page,
                 onPageChanged: (index) => setState(() => tab = index),
-                children: [
-                  for (final label in labels) _tabPage(label, item),
-                ],
+                children: [for (final label in labels) _tabPage(label, item)],
               ),
             ),
           ],
@@ -693,9 +689,7 @@ class _CaseHeader extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      item.star
-                                          ? 'Unstar case'
-                                          : 'Star case',
+                                      item.star ? 'Unstar case' : 'Star case',
                                     ),
                                   ],
                                 ),
@@ -716,9 +710,7 @@ class _CaseHeader extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      item.isPinned
-                                          ? 'Unpin case'
-                                          : 'Pin case',
+                                      item.isPinned ? 'Unpin case' : 'Pin case',
                                     ),
                                   ],
                                 ),
@@ -793,10 +785,7 @@ class _CaseHeader extends StatelessWidget {
                 children: [
                   if (onShare != null) _ShareButton(onPressed: onShare!),
                   if (onToggleStar != null || item.star)
-                    _StarButton(
-                      starred: item.star,
-                      onPressed: onToggleStar,
-                    ),
+                    _StarButton(starred: item.star, onPressed: onToggleStar),
                 ],
               ),
             ),
@@ -1163,220 +1152,227 @@ class _TimelineState extends State<_Timeline> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-        if (widget.canCreate)
-          PurpleButton(
-            icon: Icons.add,
-            label: 'Add Event',
-            onPressed: () => openEventForm(context, state, item),
-          ),
-        if (events.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 12),
-            child: Text(
-              'No events on this case yet.',
-              style: TextStyle(color: casebookMuted),
+          if (widget.canCreate)
+            PurpleButton(
+              icon: Icons.add,
+              label: 'Add Event',
+              onPressed: () => openEventForm(context, state, item),
             ),
-          )
-        else
-          Stack(
-            children: [
-              const Positioned(
-                left: 6,
-                top: 8,
-                bottom: 0,
-                child: ColoredBox(
-                  color: casebookLine,
-                  child: SizedBox(width: 2),
-                ),
+          if (events.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Text(
+                'No events on this case yet.',
+                style: TextStyle(color: casebookMuted),
               ),
-              Column(
-                children: [
-                  for (final event in events)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 14,
-                                height: 14,
-                                decoration: BoxDecoration(
-                                  color: event.isHearing
-                                      ? casebookDanger
-                                      : casebookBlue,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 3,
+            )
+          else
+            Stack(
+              children: [
+                const Positioned(
+                  left: 6,
+                  top: 8,
+                  bottom: 0,
+                  child: ColoredBox(
+                    color: casebookLine,
+                    child: SizedBox(width: 2),
+                  ),
+                ),
+                Column(
+                  children: [
+                    for (final event in events)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 14,
+                                  height: 14,
+                                  decoration: BoxDecoration(
+                                    color: event.isHearing
+                                        ? casebookDanger
+                                        : casebookBlue,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 3,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Text(
-                                formatDay(event.date),
-                                style: const TextStyle(
-                                  color: casebookText,
-                                  fontSize: 13,
+                                const SizedBox(width: 12),
+                                Text(
+                                  formatDay(event.date),
+                                  style: const TextStyle(
+                                    color: casebookText,
+                                    fontSize: 13,
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(left: 26, top: 8),
-                            child: WhiteCard(
-                              margin: EdgeInsets.zero,
-                              radius: 16,
-                              child: Column(
-                                children: [
-                                  Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
+                              ],
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 26, top: 8),
+                              child: WhiteCard(
+                                margin: EdgeInsets.zero,
+                                radius: 16,
+                                child: Column(
+                                  children: [
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(10),
+                                          decoration: BoxDecoration(
+                                            color: event.isHearing
+                                                ? const Color(0xFFFEE2E2)
+                                                : const Color(0xFFDBEAFE),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                          ),
+                                          child: Icon(
+                                            event.isHearing
+                                                ? Icons.calendar_today
+                                                : Icons.description_outlined,
+                                            size: 16,
+                                            color: event.isHearing
+                                                ? casebookDanger
+                                                : casebookBlue,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                event.title,
+                                                style: const TextStyle(
+                                                  color: casebookText,
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                              if (event.description.isNotEmpty)
+                                                Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                        top: 4,
+                                                      ),
+                                                  child: Text(
+                                                    event.description,
+                                                    style: const TextStyle(
+                                                      color: casebookMuted,
+                                                      fontSize: 13,
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                        if (widget.canEdit)
+                                          IconButton(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            onPressed: () => openEventForm(
+                                              context,
+                                              state,
+                                              item,
+                                              event: event,
+                                            ),
+                                            icon: const Icon(
+                                              Icons.edit_outlined,
+                                              size: 18,
+                                              color: casebookMuted,
+                                            ),
+                                          ),
+                                        if (widget.canDelete)
+                                          IconButton(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            onPressed: () async {
+                                              final confirmed =
+                                                  await confirmDelete(
+                                                    context,
+                                                    'Delete this event from case history?',
+                                                  );
+                                              if (!confirmed || !mounted) {
+                                                return;
+                                              }
+                                              await state.deleteEvent(
+                                                item.id,
+                                                event.id,
+                                              );
+                                            },
+                                            icon: const Icon(
+                                              Icons.delete_outline,
+                                              size: 18,
+                                              color: casebookDanger,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    if (event.fileName != null)
                                       Container(
-                                        padding: const EdgeInsets.all(10),
+                                        margin: const EdgeInsets.only(top: 15),
+                                        padding: const EdgeInsets.all(12),
                                         decoration: BoxDecoration(
-                                          color: event.isHearing
-                                              ? const Color(0xFFFEE2E2)
-                                              : const Color(0xFFDBEAFE),
+                                          color: const Color(0xFFF9FAFB),
                                           borderRadius: BorderRadius.circular(
                                             10,
                                           ),
                                         ),
-                                        child: Icon(
-                                          event.isHearing
-                                              ? Icons.calendar_today
-                                              : Icons.description_outlined,
-                                          size: 16,
-                                          color: event.isHearing
-                                              ? casebookDanger
-                                              : casebookBlue,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
+                                        child: Row(
                                           children: [
-                                            Text(
-                                              event.title,
-                                              style: const TextStyle(
-                                                color: casebookText,
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w700,
+                                            const Icon(
+                                              Icons.insert_drive_file_outlined,
+                                              size: 16,
+                                              color: casebookMuted,
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Text(
+                                                event.fileName!,
+                                                style: const TextStyle(
+                                                  color: casebookText,
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                               ),
                                             ),
-                                            if (event.description.isNotEmpty)
-                                              Padding(
-                                                padding: const EdgeInsets.only(
-                                                  top: 4,
+                                            if (event.fileUrl != null)
+                                              IconButton(
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                onPressed: () => onOpenFile(
+                                                  event.fileUrl,
+                                                  event.fileName ??
+                                                      'event-file',
                                                 ),
-                                                child: Text(
-                                                  event.description,
-                                                  style: const TextStyle(
-                                                    color: casebookMuted,
-                                                    fontSize: 13,
-                                                  ),
+                                                icon: const Icon(
+                                                  Icons.visibility_outlined,
+                                                  size: 18,
+                                                  color: casebookBlue,
                                                 ),
                                               ),
                                           ],
                                         ),
                                       ),
-                                      if (widget.canEdit)
-                                        IconButton(
-                                          visualDensity: VisualDensity.compact,
-                                          onPressed: () => openEventForm(
-                                            context,
-                                            state,
-                                            item,
-                                            event: event,
-                                          ),
-                                          icon: const Icon(
-                                            Icons.edit_outlined,
-                                            size: 18,
-                                            color: casebookMuted,
-                                          ),
-                                        ),
-                                      if (widget.canDelete)
-                                        IconButton(
-                                          visualDensity: VisualDensity.compact,
-                                          onPressed: () async {
-                                            final confirmed = await confirmDelete(
-                                              context,
-                                              'Delete this event from case history?',
-                                            );
-                                            if (!confirmed || !mounted) {
-                                              return;
-                                            }
-                                            await state.deleteEvent(
-                                              item.id,
-                                              event.id,
-                                            );
-                                          },
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                            size: 18,
-                                            color: casebookDanger,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  if (event.fileName != null)
-                                    Container(
-                                      margin: const EdgeInsets.only(top: 15),
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF9FAFB),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.insert_drive_file_outlined,
-                                            size: 16,
-                                            color: casebookMuted,
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: Text(
-                                              event.fileName!,
-                                              style: const TextStyle(
-                                                color: casebookText,
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                          if (event.fileUrl != null)
-                                            IconButton(
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                              onPressed: () => onOpenFile(
-                                                event.fileUrl,
-                                                event.fileName ?? 'event-file',
-                                              ),
-                                              icon: const Icon(
-                                                Icons.visibility_outlined,
-                                                size: 18,
-                                                color: casebookBlue,
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                ],
-              ),
-            ],
-          ),
+                  ],
+                ),
+              ],
+            ),
         ],
       ),
     );
@@ -1426,84 +1422,84 @@ class _DocumentsState extends State<_Documents> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-        if (widget.canCreate)
-          PurpleButton(
-            icon: Icons.upload,
-            label: 'Add Document',
-            onPressed: () => openDocumentForm(context, state, item),
-          ),
-        if (documents.isEmpty)
-          const Text(
-            'No documents uploaded to this case.',
-            style: TextStyle(color: casebookMuted),
-          )
-        else
-          for (final document in documents)
-            WhiteCard(
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.description,
-                    size: 24,
-                    color: casebookDanger,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          document.name,
-                          style: const TextStyle(
-                            color: casebookText,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _documentMeta(document),
-                          style: const TextStyle(
-                            color: casebookMuted,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (document.fileUrl != null)
-                    IconButton(
-                      onPressed: () =>
-                          onOpenFile(document.fileUrl, document.name),
-                      icon: const Icon(
-                        Icons.visibility_outlined,
-                        size: 18,
-                        color: casebookBlue,
-                      ),
-                    ),
-                  if (widget.canDelete)
-                    IconButton(
-                      onPressed: () async {
-                        final confirmed = await confirmDelete(
-                          context,
-                          'Delete this document?',
-                        );
-                        if (!confirmed || !mounted) {
-                          return;
-                        }
-                        await onRun(
-                          state.deleteDocument(item.id, document.id),
-                        );
-                      },
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        size: 18,
-                        color: casebookDanger,
-                      ),
-                    ),
-                ],
-              ),
+          if (widget.canCreate)
+            PurpleButton(
+              icon: Icons.upload,
+              label: 'Add Document',
+              onPressed: () => openDocumentForm(context, state, item),
             ),
+          if (documents.isEmpty)
+            const Text(
+              'No documents uploaded to this case.',
+              style: TextStyle(color: casebookMuted),
+            )
+          else
+            for (final document in documents)
+              WhiteCard(
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.description,
+                      size: 24,
+                      color: casebookDanger,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            document.name,
+                            style: const TextStyle(
+                              color: casebookText,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _documentMeta(document),
+                            style: const TextStyle(
+                              color: casebookMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (document.fileUrl != null)
+                      IconButton(
+                        onPressed: () =>
+                            onOpenFile(document.fileUrl, document.name),
+                        icon: const Icon(
+                          Icons.visibility_outlined,
+                          size: 18,
+                          color: casebookBlue,
+                        ),
+                      ),
+                    if (widget.canDelete)
+                      IconButton(
+                        onPressed: () async {
+                          final confirmed = await confirmDelete(
+                            context,
+                            'Delete this document?',
+                          );
+                          if (!confirmed || !mounted) {
+                            return;
+                          }
+                          await onRun(
+                            state.deleteDocument(item.id, document.id),
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          size: 18,
+                          color: casebookDanger,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
         ],
       ),
     );

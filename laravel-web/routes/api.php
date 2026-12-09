@@ -10,6 +10,7 @@ use App\Http\Controllers\OfficeController;
 use App\Http\Controllers\Api\PersonController;
 use App\Http\Controllers\Api\PlanController;
 use App\Http\Controllers\PlanCheckoutController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Api\TeamPermissionController;
 use App\Http\Controllers\Api\TemplateController;
 use App\Http\Middleware\EnsureEmailIsVerified;
@@ -22,6 +23,7 @@ Route::post('/login/otp', [AuthController::class, 'verifyOtp'])->middleware('thr
 
 Route::middleware(['auth:sanctum', EnsureEmailIsVerified::class, EnsureUserIsEnabled::class])->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
+    Route::post('/profile', [ProfileController::class, 'update']);
     Route::post('/logout', [AuthController::class, 'logout']);
 
     Route::get('/plans', [PlanController::class, 'index']);

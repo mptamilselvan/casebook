@@ -623,6 +623,7 @@ class OfficeMember {
     required this.name,
     required this.email,
     required this.role,
+    this.joinedOfficeRole,
     this.photo,
   });
 
@@ -630,14 +631,18 @@ class OfficeMember {
   final String name;
   final String email;
   final String role;
+  final String? joinedOfficeRole;
   final String? photo;
 
   factory OfficeMember.fromJson(Map<String, dynamic> json) {
+    final joinedRole = (json['joined_office_role'] as String?)?.trim();
     return OfficeMember(
       id: (json['id'] as num).toInt(),
       name: json['name'] as String? ?? '',
       email: json['email'] as String? ?? '',
       role: json['role'] as String? ?? '',
+      joinedOfficeRole:
+          joinedRole == null || joinedRole.isEmpty ? null : joinedRole,
       photo: json['photo'] as String?,
     );
   }
