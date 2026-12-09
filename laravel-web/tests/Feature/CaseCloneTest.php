@@ -180,12 +180,12 @@ class CaseCloneTest extends TestCase
         Storage::disk(Casebook::FILE_DISK)->assertExists($document->file_path);
     }
 
-    public function test_signed_approve_clone_url_works(): void
+    public function test_signed_approve_clone_url_shows_confirm_and_does_not_clone_until_post(): void
     {
         Storage::fake(Casebook::FILE_DISK);
 
         $owner = User::factory()->create();
-        $requester = User::factory()->create();
+        $requester = User::factory()->create(['name' => 'Clone Seeker']);
         $office = Office::query()->create([
             'owner_id' => $requester->id,
             'name' => 'Clone Office',
@@ -213,9 +213,61 @@ class CaseCloneTest extends TestCase
         $this->actingAs($owner)
             ->withSession(['case_mode' => CaseMode::Personal->value])
             ->get($url)
+            ->assertOk()
+            ->assertSee('Approve case clone', false)
+            ->assertSee('Clone Seeker', false);
+
+        $this->assertNull($invite->fresh()->cloned_case_id);
+        $this->assertNull($invite->fresh()->approved_at);
+
+        $this->actingAs($owner)
+            ->withSession(['case_mode' => CaseMode::Personal->value])
+            ->post(route('cases.approveClonePost', $invite))
             ->assertRedirect();
 
         $this->assertNotNull($invite->fresh()->cloned_case_id);
+    }
+
+    public function test_clone_request_does_not_create_case_until_approved(): void
+    {
+        Mail::fake();
+
+        $owner = User::factory()->create();
+        $requester = User::factory()->create();
+        $office = Office::query()->create([
+            'owner_id' => $requester->id,
+            'name' => 'Clone Office',
+            'office_unique_id' => 'OFFCLONE5',
+        ]);
+        $requester->forceFill(['joined_office_id' => $office->id])->save();
+
+        $source = CourtCase::withoutGlobalScopes()->create([
+            'user_id' => $owner->id,
+            'title' => 'Pending Case',
+            'case_number' => 'C 6',
+            'case_year' => '2026',
+            'case_unique_id' => 'CLONEID006',
+            'court' => 'Madras High Court',
+            'mode' => CaseMode::Personal->value,
+        ]);
+
+        $before = CourtCase::withoutGlobalScopes()->count();
+
+        $this->actingAs($requester)
+            ->withSession(['case_mode' => CaseMode::Office->value])
+            ->post(route('cases.clone.store'), [
+                'case_unique_id' => $source->case_unique_id,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('status');
+
+        $this->assertSame($before, CourtCase::withoutGlobalScopes()->count());
+        $this->assertDatabaseHas('case_clone_invites', [
+            'case_id' => $source->id,
+            'requester_id' => $requester->id,
+            'approved_at' => null,
+            'cloned_case_id' => null,
+        ]);
     }
 
     public function test_api_clone_request_and_approve(): void

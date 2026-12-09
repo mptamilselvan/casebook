@@ -51,29 +51,40 @@ class CaseCloneController extends Controller
         return back()->with('status', 'Clone approval request sent.');
     }
 
-    public function approve(Request $request, CaseCloneInvite $invite): View|RedirectResponse
+    public function approve(Request $request, CaseCloneInvite $invite): View
     {
         $user = $request->user();
-        abort_unless((int) $invite->owner_id === (int) $user->id, 403);
+        $invite->loadMissing('requester');
+        $source = CourtCase::withoutGlobalScopes()->find($invite->case_id);
+        $requester = $invite->requester;
+        $requesterName = trim((string) ($requester?->name ?: $requester?->email ?: 'Someone'));
 
-        if ($invite->approved_at !== null) {
-            return redirect()->route('cases.index', ['filter' => 'All'])
-                ->with('status', 'Clone already approved.');
-        }
-
-        try {
-            $cloned = $this->approveInvite($invite);
-        } catch (ValidationException $exception) {
+        if ((int) $invite->owner_id !== (int) $user->id) {
             return view('casebook.cases.approve-clone', [
                 'invite' => $invite,
-                'error' => collect($exception->errors())->flatten()->first(),
+                'wrongUser' => true,
+                'caseTitle' => $source?->title ?: 'this case',
+                'caseUniqueId' => $source?->case_unique_id,
+                'requesterName' => $requesterName,
             ]);
         }
 
-        return redirect()->route('cases.index', [
-            'filter' => 'All',
-            'case' => $cloned->id,
-        ])->with('status', 'Case cloned.');
+        if ($invite->approved_at !== null) {
+            return view('casebook.cases.approve-clone', [
+                'invite' => $invite,
+                'alreadyApproved' => true,
+                'caseTitle' => $source?->title ?: 'this case',
+                'caseUniqueId' => $source?->case_unique_id,
+                'requesterName' => $requesterName,
+            ]);
+        }
+
+        return view('casebook.cases.approve-clone', [
+            'invite' => $invite,
+            'caseTitle' => $source?->title ?: 'this case',
+            'caseUniqueId' => $source?->case_unique_id,
+            'requesterName' => $requesterName,
+        ]);
     }
 
     public function approvePost(Request $request, CaseCloneInvite $invite): RedirectResponse|JsonResponse
