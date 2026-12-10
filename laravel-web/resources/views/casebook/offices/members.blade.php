@@ -35,7 +35,7 @@
             <p class="mt-6 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm px-4 py-3">{{ session('status') }}</p>
         @endif
 
-        <div class="mt-8 border border-gray-200 rounded-xl overflow-hidden">
+        <div class="mt-8 border border-gray-200 rounded-xl">
             @forelse ($members as $member)
                 @php
                     $memberName = trim((string) $member['name']);

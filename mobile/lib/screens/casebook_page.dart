@@ -231,12 +231,12 @@ class _CasebookPageState extends State<CasebookPage> {
       body: SafeArea(
         bottom: false,
         child: Stack(
-          children: [
+              children: [
             workspace == null
                 ? const CasebookLoadingView()
                 : switch (screen) {
                 _Screen.list => _CaseListScreen(
-                  state: state,
+                    state: state,
                   search: search,
                   onMenu: _openMenu,
                   onAccount: _account,
@@ -481,12 +481,12 @@ class _Menu extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 16),
             padding: const EdgeInsets.fromLTRB(15, 15, 15, 4),
             decoration: BoxDecoration(
-              color: Colors.white,
+        color: Colors.white,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: casebookLine),
-            ),
-            child: Column(
-              children: [
+      ),
+      child: Column(
+        children: [
                 if (workspace.allows('CASE', 'create'))
                   _StatRow(
                     icon: Icons.copy_outlined,
@@ -524,8 +524,8 @@ class _Menu extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 child: Padding(
                   padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
+              child: Row(
+                children: [
                       Container(
                         width: 36,
                         height: 36,
@@ -541,9 +541,9 @@ class _Menu extends StatelessWidget {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Column(
+            child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+              children: [
                             Text(
                               inOffice ? 'Office mode' : 'Personal mode',
                               style: const TextStyle(
@@ -757,7 +757,7 @@ class _CaseListScrollerState extends State<_CaseListScroller> {
       controller: _controller,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       itemCount: widget.cases.length + (widget.hasMore ? 1 : 0),
-      itemBuilder: (context, index) {
+              itemBuilder: (context, index) {
         if (index >= widget.cases.length) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
@@ -800,7 +800,7 @@ class _ModeBadge extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
+                    decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: border),
@@ -1236,7 +1236,7 @@ class _CaseTile extends StatelessWidget {
       child: Material(
         color: selected ? const Color(0xFFF5F3FF) : Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(12),
           side: BorderSide(color: selected ? casebookPurple : casebookLine),
         ),
         child: InkWell(
@@ -1253,12 +1253,12 @@ class _CaseTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
+                          children: [
                           if (item.star) ...[
                             const SizedBox(
                               width: 22,
@@ -1286,7 +1286,7 @@ class _CaseTile extends StatelessWidget {
                             ),
                             const SizedBox(width: 6),
                           ],
-                          Expanded(
+                            Expanded(
                             child: Text.rich(
                               TextSpan(
                                 style: const TextStyle(
@@ -1316,8 +1316,8 @@ class _CaseTile extends StatelessWidget {
                         ],
                       ),
                       if (item.court.trim().isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
                           child: Text(
                             item.court,
                             maxLines: 1,
@@ -1466,9 +1466,9 @@ class _CaseTile extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
+                    ),
+                  ),
+                );
   }
 }
 
@@ -1747,11 +1747,32 @@ class _OfficesScreenState extends State<_OfficesScreen> {
   String? error;
   int? promoteUserId;
   String? promoteRole;
+  bool suppressJoinedAutoOpen = false;
 
   @override
   void initState() {
     super.initState();
     widget.state.addListener(_refresh);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      _openJoinedOfficeIfNeeded();
+    });
+  }
+
+  void _openJoinedOfficeIfNeeded() {
+    if (suppressJoinedAutoOpen || selected != null || creating || editing) {
+      return;
+    }
+    final joinedId = widget.state.user?.joinedOfficeId;
+    if (joinedId == null) {
+      return;
+    }
+    final match = offices.where((office) => office.id == joinedId).firstOrNull;
+    if (match != null) {
+      _openOffice(match);
+    }
   }
 
   @override
@@ -1765,8 +1786,12 @@ class _OfficesScreenState extends State<_OfficesScreen> {
   }
 
   void _refresh() {
-    if (mounted) {
-      setState(() {});
+    if (!mounted) {
+      return;
+    }
+    setState(() {});
+    if (selected == null && !creating && !editing) {
+      _openJoinedOfficeIfNeeded();
     }
   }
 
@@ -1800,8 +1825,11 @@ class _OfficesScreenState extends State<_OfficesScreen> {
   void _showCreate() {
     setState(() {
       selected = null;
+      detail = null;
+      panel = null;
       creating = true;
       editing = false;
+      suppressJoinedAutoOpen = true;
       error = null;
       name.clear();
       city.clear();
@@ -1870,10 +1898,26 @@ class _OfficesScreenState extends State<_OfficesScreen> {
       if (creating || editing) {
         creating = false;
         editing = false;
+        final joinedId = widget.state.user?.joinedOfficeId;
+        if (joinedId != null) {
+          suppressJoinedAutoOpen = false;
+          final match =
+              offices.where((office) => office.id == joinedId).firstOrNull;
+          if (match != null) {
+            selected = match;
+            detail = null;
+            _loadDetail(match.id);
+          }
+        }
         return;
       }
+      final leavingJoined = selected != null &&
+          widget.state.user?.joinedOfficeId == selected!.id;
       selected = null;
       detail = null;
+      if (leavingJoined) {
+        suppressJoinedAutoOpen = true;
+      }
     });
   }
 
@@ -1908,7 +1952,14 @@ class _OfficesScreenState extends State<_OfficesScreen> {
       if (!mounted) {
         return;
       }
-      _back();
+      setState(() {
+        suppressJoinedAutoOpen = false;
+        selected = null;
+        detail = null;
+        panel = null;
+        creating = false;
+        editing = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('You left ${office.name}.')),
       );
@@ -1972,6 +2023,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
 
   Future<void> _save() async {
     final savedId = editing ? selected?.id : null;
+    final creatingOffice = !editing;
     setState(() {
       busy = true;
       error = null;
@@ -1987,10 +2039,22 @@ class _OfficesScreenState extends State<_OfficesScreen> {
         setState(() {
           creating = false;
           editing = false;
+          suppressJoinedAutoOpen = false;
           if (savedId != null) {
-            selected = offices.where((office) => office.id == savedId).firstOrNull;
+            selected =
+                offices.where((office) => office.id == savedId).firstOrNull;
+          } else if (creatingOffice) {
+            final joinedId = widget.state.user?.joinedOfficeId;
+            selected = joinedId == null
+                ? null
+                : offices.where((office) => office.id == joinedId).firstOrNull;
+            detail = null;
+            panel = null;
           }
         });
+        if (creatingOffice && selected != null) {
+          _loadDetail(selected!.id);
+        }
       }
     } catch (failure) {
       if (mounted) {
@@ -2064,6 +2128,8 @@ class _OfficesScreenState extends State<_OfficesScreen> {
     if (!mounted) {
       return;
     }
+    setState(() => suppressJoinedAutoOpen = false);
+    _openJoinedOfficeIfNeeded();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );
@@ -2205,8 +2271,81 @@ class _OfficesScreenState extends State<_OfficesScreen> {
               : '${member.name.trim()} (${member.email})',
           subtitle: member.role,
           leading: _memberInitial(member.name, member.email, member.photo),
+          trailing: loaded.canPromote && member.id != widget.state.user?.id
+              ? PopupMenuButton<String>(
+                  tooltip: 'Member actions',
+                  icon: const Icon(Icons.more_vert, color: casebookMuted),
+                  onSelected: (value) {
+                    if (value == 'promote') {
+                      _promoteMember(loaded, member);
+                    }
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(
+                      value: 'promote',
+                      child: Text('Promote'),
+                    ),
+                  ],
+                )
+              : null,
         ),
     ];
+  }
+
+  Future<void> _promoteMember(OfficeDetail loaded, OfficeMember member) async {
+    final roles = loaded.promoteRoles.entries.toList();
+    if (roles.isEmpty) {
+      setState(() => error = 'No office roles are available.');
+      return;
+    }
+
+    var selectedRole = member.joinedOfficeRole ?? '';
+    if (!loaded.promoteRoles.containsKey(selectedRole)) {
+      selectedRole = '';
+    }
+    final role = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Promote user'),
+          content: DropdownButtonFormField<String>(
+            initialValue: selectedRole.isEmpty ? null : selectedRole,
+            decoration: casebookField('Role'),
+            items: [
+              for (final entry in roles)
+                DropdownMenuItem(
+                  value: entry.key,
+                  child: Text(entry.value),
+                ),
+            ],
+            onChanged: busy
+                ? null
+                : (value) => setDialogState(() => selectedRole = value ?? ''),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: selectedRole.isEmpty || busy
+                  ? null
+                  : () => Navigator.pop(context, selectedRole),
+              child: const Text('Promote'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || role == null) {
+      return;
+    }
+
+    setState(() {
+      promoteUserId = member.id;
+      promoteRole = role;
+    });
+    await _promoteUser(loaded);
   }
 
   Future<void> _promoteUser(OfficeDetail loaded) async {
@@ -2448,6 +2587,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
     String? subtitle,
     String? extra,
     Widget? leading,
+    Widget? trailing,
     VoidCallback? onTap,
   }) {
     return Padding(
@@ -2488,6 +2628,10 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                     ],
                   ),
                 ),
+                if (trailing != null) ...[
+                  const SizedBox(width: 8),
+                  trailing,
+                ],
               ],
             ),
           ),
@@ -2769,7 +2913,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
               onApproveShare: widget.state.approveShare,
               onApproveOfficeJoin: widget.state.approveOfficeJoin,
               onApproveCaseClone: widget.state.approveCaseClone,
-              titleTrailing: onOffice && (canLeave || canEdit || canDelete)
+              titleTrailing: onOffice
                   ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -2938,9 +3082,9 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                           ? const CasebookLoadingView()
                           : _officeBody(office))
                       : _detailBody(),
-            ),
-          ],
-        ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -3089,8 +3233,8 @@ class _TemplatesScreen extends StatelessWidget {
                   onPressed: () =>
                       onRun(openTemplateForm(context, state).then((_) {})),
                 ),
-                        Row(
-                          children: [
+                Row(
+                  children: [
                     const Icon(
                       Icons.folder,
                       size: 20,
@@ -3128,7 +3272,7 @@ class _TemplatesScreen extends StatelessWidget {
                     WhiteCard(
                       child: Row(
                         children: [
-                            Expanded(
+                          Expanded(
                             child: Text(
                               template.title,
                               style: const TextStyle(

@@ -4,7 +4,7 @@
 @include('casebook.partials.frame-open')
 <div class="bg-white text-gray-800">
     <div class="p-6 max-w-6xl">
-        <x-back-link :href="route('offices.index')" label="Back" />
+        <x-back-link :href="$canLeave ? route('cases.index') : route('offices.index')" :label="$canLeave ? 'Cases' : 'Back'" />
         <div class="mt-3 flex items-center justify-between gap-3">
             <h1 class="min-w-0 text-2xl font-bold truncate">{{ $office->name }}</h1>
             <div class="flex shrink-0 items-center gap-2">

@@ -24,13 +24,32 @@ use Illuminate\Validation\ValidationException;
 
 class OfficeController extends Controller
 {
-    public function index(Request $request): JsonResponse|View
+    public function index(Request $request): JsonResponse|View|RedirectResponse
     {
-        $offices = Office::forUser($request->user());
+        $user = $request->user();
+        $offices = Office::forUser($user);
+        $joinedId = (int) ($user?->joined_office_id ?? 0);
+
+        if ($joinedId > 0) {
+            $joinedOffice = $offices->firstWhere('id', $joinedId)
+                ?? Office::query()->find($joinedId);
+
+            if ($joinedOffice !== null) {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'offices' => [$joinedOffice->brief($user)],
+                        'joined_office_id' => $joinedId,
+                    ]);
+                }
+
+                return redirect()->route('offices.show', $joinedOffice);
+            }
+        }
 
         if ($request->expectsJson()) {
             return response()->json([
-                'offices' => $offices->map(fn (Office $office) => $office->brief($request->user()))->values(),
+                'offices' => $offices->map(fn (Office $office) => $office->brief($user))->values(),
+                'joined_office_id' => null,
             ]);
         }
 
@@ -49,9 +68,14 @@ class OfficeController extends Controller
             'owner_id' => Office::accountId($user),
             ...$this->validated($request),
         ]);
+        $user->joinOffice($office);
 
         if ($request->expectsJson()) {
-            return response()->json($office->brief($user), 201);
+            return response()->json([
+                ...$office->brief($user),
+                'joined_office_id' => $office->id,
+                'joined_office_role' => $user->fresh()->joined_office_role,
+            ], 201);
         }
 
         return redirect()->route('offices.show', $office)->with('status', 'Office saved.');
