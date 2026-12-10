@@ -4,13 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Enums\CaseMode;
 use App\Http\Controllers\Concerns\RedirectsToCasebook;
+use App\Mail\ShareCase;
+use App\Models\CaseShareInvite;
 use App\Models\CaseType;
 use App\Models\CourtCase;
 use App\Models\Office;
 use App\Models\Template;
 use App\Models\User;
-use App\Mail\ShareCase;
-use App\Models\CaseShareInvite;
 use App\Support\Casebook;
 use App\Support\CasebookData;
 use App\Support\IndiaLocations;
@@ -19,6 +19,7 @@ use App\Support\TeamDirectory;
 use App\Support\Usage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -53,8 +54,10 @@ class CaseController extends Controller
             : null;
         $cases = $list
             ? Casebook::listPage($list, Casebook::PER_PAGE)
-            : new \Illuminate\Pagination\LengthAwarePaginator([], 0, Casebook::PER_PAGE);
-        $cases->getCollection()->load('caseType');
+            : new LengthAwarePaginator([], 0, Casebook::PER_PAGE);
+        if ($list !== null) {
+            $cases->getCollection()->load('caseType');
+        }
         $active?->load([
             'caseParties',
             'events',

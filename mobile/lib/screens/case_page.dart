@@ -387,8 +387,8 @@ class CasePageState extends State<CasePage> {
                   : null,
               onEdit: widget.state.allows('CASE', 'edit')
                   ? () async {
-                await editCase(context, widget.state, item);
-                widget.onChanged();
+                      await editCase(context, widget.state, item);
+                      widget.onChanged();
                     }
                   : null,
               onToggleStar: widget.state.allows('STAR_CASE', 'edit')
@@ -399,6 +399,12 @@ class CasePageState extends State<CasePage> {
                   : null,
               onShare: widget.state.allows('CASE', 'edit')
                   ? () => _share(item)
+                  : null,
+              showPriority:
+                  widget.state.allows('PROMOTE_CASE', 'view') ||
+                  widget.state.allows('PROMOTE_CASE', 'edit'),
+              onPriority: widget.state.allows('PROMOTE_CASE', 'edit')
+                  ? (value) => _run(widget.state.updatePriority(item.id, value))
                   : null,
             ),
             _TabBar(labels: labels, index: tab, onTap: _goTo),
@@ -425,6 +431,8 @@ class _CaseHeader extends StatelessWidget {
     required this.onToggleStar,
     required this.onTogglePin,
     required this.onShare,
+    required this.showPriority,
+    required this.onPriority,
   });
 
   final CaseDetail item;
@@ -434,6 +442,8 @@ class _CaseHeader extends StatelessWidget {
   final VoidCallback? onToggleStar;
   final VoidCallback? onTogglePin;
   final VoidCallback? onShare;
+  final bool showPriority;
+  final ValueChanged<String>? onPriority;
 
   @override
   Widget build(BuildContext context) {
@@ -555,7 +565,7 @@ class _CaseHeader extends StatelessWidget {
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
-        children: [
+                                  children: [
                                     const Icon(
                                       Icons.apartment,
                                       size: 14,
@@ -578,11 +588,11 @@ class _CaseHeader extends StatelessWidget {
                           ],
                         ),
                       ),
-          Padding(
+                      Padding(
                         padding: const EdgeInsets.only(top: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             const Text(
                               'Counsel',
                               style: TextStyle(
@@ -601,10 +611,10 @@ class _CaseHeader extends StatelessWidget {
                                 ),
                               )
                             else
-                Wrap(
+                              Wrap(
                                 spacing: 6,
                                 runSpacing: 6,
-                  children: [
+                                children: [
                                   for (final name in item.counsel)
                                     Container(
                                       padding: const EdgeInsets.symmetric(
@@ -711,10 +721,10 @@ class _CaseHeader extends StatelessWidget {
                                     const SizedBox(width: 8),
                                     Text(
                                       item.isPinned ? 'Unpin case' : 'Pin case',
-                ),
-              ],
-            ),
-          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             if (onEdit != null)
                               const PopupMenuItem(
                                 value: 'edit',
@@ -743,6 +753,34 @@ class _CaseHeader extends StatelessWidget {
                     foreground: casebookText,
                     expand: true,
                   ),
+                if (showPriority && onPriority != null)
+                  DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: item.priority,
+                      isDense: true,
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'low',
+                          child: Text('Low priority'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'medium',
+                          child: Text('Medium priority'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'high',
+                          child: Text('High priority'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          onPriority!(value);
+                        }
+                      },
+                    ),
+                  )
+                else if (showPriority)
+                  PriorityLabel(priority: item.priority),
                 if (onStatus != null)
                   PopupMenuButton<String>(
                     onSelected: onStatus,
@@ -787,8 +825,8 @@ class _CaseHeader extends StatelessWidget {
                   if (onToggleStar != null || item.star)
                     _StarButton(starred: item.star, onPressed: onToggleStar),
                 ],
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -828,7 +866,7 @@ class _Tag extends StatelessWidget {
       ),
       child: Text.rich(
         TextSpan(
-        children: [
+          children: [
             if (icon != null)
               WidgetSpan(
                 alignment: PlaceholderAlignment.middle,
@@ -890,9 +928,9 @@ class _StarButton extends StatelessWidget {
             starred ? Icons.star : Icons.star_border,
             size: 22,
             color: color,
-              ),
-            ),
           ),
+        ),
+      ),
     );
   }
 }
@@ -1011,7 +1049,7 @@ class _SettingsState extends State<_Settings> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: busy
-                  ? null
+                            ? null
                             : () => setState(() => confirming = false),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: casebookText,
@@ -1185,9 +1223,9 @@ class _TimelineState extends State<_Timeline> {
                         padding: const EdgeInsets.only(bottom: 24),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
+                          children: [
+                            Row(
+                              children: [
                                 Container(
                                   width: 14,
                                   height: 14,
@@ -1294,7 +1332,7 @@ class _TimelineState extends State<_Timeline> {
                                           IconButton(
                                             visualDensity:
                                                 VisualDensity.compact,
-                onPressed: () async {
+                                            onPressed: () async {
                                               final confirmed =
                                                   await confirmDelete(
                                                     context,
@@ -1313,9 +1351,9 @@ class _TimelineState extends State<_Timeline> {
                                               size: 18,
                                               color: casebookDanger,
                                             ),
-              ),
-          ],
-        ),
+                                          ),
+                                      ],
+                                    ),
                                     if (event.fileName != null)
                                       Container(
                                         margin: const EdgeInsets.only(top: 15),
@@ -1327,7 +1365,7 @@ class _TimelineState extends State<_Timeline> {
                                           ),
                                         ),
                                         child: Row(
-          children: [
+                                          children: [
                                             const Icon(
                                               Icons.insert_drive_file_outlined,
                                               size: 16,
@@ -1358,9 +1396,9 @@ class _TimelineState extends State<_Timeline> {
                                                   size: 18,
                                                   color: casebookBlue,
                                                 ),
-              ),
-          ],
-        ),
+                                              ),
+                                          ],
+                                        ),
                                       ),
                                   ],
                                 ),
@@ -1820,7 +1858,7 @@ class _TasksState extends State<_Tasks> {
       onPointerDown: (event) => _saveIfOutside(event.position),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-      children: [
+        children: [
           const Text(
             'Quick Notes / Tasks',
             style: TextStyle(color: casebookMuted, fontSize: 12),

@@ -161,141 +161,144 @@ class _CasebookPageState extends State<CasebookPage> {
         _onSystemBack();
       },
       child: Scaffold(
-      key: scaffoldKey,
-      backgroundColor: Colors.white,
-      drawerEdgeDragWidth: 12,
-      drawer: Drawer(
-        width: MediaQuery.sizeOf(context).width * 0.82,
+        key: scaffoldKey,
         backgroundColor: Colors.white,
-        child: SafeArea(
-          child: workspace == null
-              ? const SizedBox.shrink()
-              : _Menu(
-                  state: state,
-                  screen: screen,
-                  onNewCase: () {
-                    _closeMenu();
-                    _openCreatedCase();
-                  },
-                  onTemplates: () {
-                    _closeMenu();
-                    setState(() => screen = _Screen.templates);
-                  },
-                  onCloneCase: () {
-                    _closeMenu();
-                    setState(() => screen = _Screen.clone);
-                  },
-                  onPrices: () {
-                    _closeMenu();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => PricesPage(
-                          api: state.api,
-                          notifications:
-                              state.workspace?.notifications ?? const [],
-                          onApproveShare: state.approveShare,
-                          onApproveOfficeJoin: state.approveOfficeJoin,
-                          onApproveCaseClone: state.approveCaseClone,
-                          onUser: (user) {
-                            state.user = user;
-                            state.notifyListeners();
-                          },
-                        ),
-                      ),
-                    );
-                  },
-                  onSwitchMode: widget.onSwitchMode == null
-          ? null
-                      : () {
-                          _closeMenu();
-                          widget.onSwitchMode!();
-                        },
-                ),
-        ),
-      ),
-      bottomNavigationBar: _BottomNav(
-        showOffices: state.mode == 'office',
-        casesActive: screen == _Screen.list ||
-            screen == _Screen.caseView ||
-            screen == _Screen.templates ||
-            screen == _Screen.clone,
-        officesActive: screen == _Screen.offices,
-        calendarActive: screen == _Screen.calendar,
-        onCases: () => setState(() => screen = _Screen.list),
-        onOffices: _openOffices,
-        onCalendar: () {
-          setState(() => screen = _Screen.calendar);
-          _run(state.loadCalendar());
-        },
-      ),
-      body: SafeArea(
-        bottom: false,
-        child: Stack(
-              children: [
-            workspace == null
-                ? const CasebookLoadingView()
-                : switch (screen) {
-                _Screen.list => _CaseListScreen(
+        drawerEdgeDragWidth: 12,
+        drawer: Drawer(
+          width: MediaQuery.sizeOf(context).width * 0.82,
+          backgroundColor: Colors.white,
+          child: SafeArea(
+            child: workspace == null
+                ? const SizedBox.shrink()
+                : _Menu(
                     state: state,
-                  search: search,
-                  onMenu: _openMenu,
-                  onAccount: _account,
-                  onFilter: (filter) => _run(state.setFilter(filter)),
-                  onLoadMore: () => _loadMoreCases(),
-                  onChanged: _rebuild,
-                  onOpenCase: (item) {
-                    setState(() => screen = _Screen.caseView);
-                    _run(state.load(caseId: item.id));
-                  },
+                    screen: screen,
+                    onNewCase: () {
+                      _closeMenu();
+                      _openCreatedCase();
+                    },
+                    onTemplates: () {
+                      _closeMenu();
+                      setState(() => screen = _Screen.templates);
+                    },
+                    onCloneCase: () {
+                      _closeMenu();
+                      setState(() => screen = _Screen.clone);
+                    },
+                    onPrices: () {
+                      _closeMenu();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => PricesPage(
+                            api: state.api,
+                            notifications:
+                                state.workspace?.notifications ?? const [],
+                            onApproveShare: state.approveShare,
+                            onApproveOfficeJoin: state.approveOfficeJoin,
+                            onApproveCaseClone: state.approveCaseClone,
+                            onUser: (user) {
+                              state.user = user;
+                              state.notifyListeners();
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                    onSwitchMode: widget.onSwitchMode == null
+                        ? null
+                        : () {
+                            _closeMenu();
+                            widget.onSwitchMode!();
+                          },
+                  ),
+          ),
+        ),
+        bottomNavigationBar: _BottomNav(
+          showCases:
+              state.allows('CASE', 'view') || state.allows('CASE', 'create'),
+          showOffices: state.mode == 'office',
+          casesActive:
+              screen == _Screen.list ||
+              screen == _Screen.caseView ||
+              screen == _Screen.templates ||
+              screen == _Screen.clone,
+          officesActive: screen == _Screen.offices,
+          calendarActive: screen == _Screen.calendar,
+          onCases: () => setState(() => screen = _Screen.list),
+          onOffices: _openOffices,
+          onCalendar: () {
+            setState(() => screen = _Screen.calendar);
+            _run(state.loadCalendar());
+          },
+        ),
+        body: SafeArea(
+          bottom: false,
+          child: Stack(
+            children: [
+              workspace == null
+                  ? const CasebookLoadingView()
+                  : switch (screen) {
+                      _Screen.list => _CaseListScreen(
+                        state: state,
+                        search: search,
+                        onMenu: _openMenu,
+                        onAccount: _account,
+                        onFilter: (filter) => _run(state.setFilter(filter)),
+                        onLoadMore: () => _loadMoreCases(),
+                        onChanged: _rebuild,
+                        onOpenCase: (item) {
+                          setState(() => screen = _Screen.caseView);
+                          _run(state.load(caseId: item.id));
+                        },
+                      ),
+                      _Screen.caseView => CasePage(
+                        key: casePageKey,
+                        state: state,
+                        onChanged: _rebuild,
+                        onMenu: _openMenu,
+                        onAccount: _account,
+                        onBack: _leaveCase,
+                      ),
+                      _Screen.templates => _TemplatesScreen(
+                        state: state,
+                        onMenu: _openMenu,
+                        onAccount: _account,
+                        onRun: _run,
+                      ),
+                      _Screen.offices => _OfficesScreen(
+                        key: officesKey,
+                        state: state,
+                        onMenu: _openMenu,
+                        onAccount: _account,
+                        onOpenCase: (id) {
+                          setState(() => screen = _Screen.caseView);
+                          _run(state.load(caseId: id));
+                        },
+                      ),
+                      _Screen.calendar => _CalendarScreen(
+                        state: state,
+                        onMenu: _openMenu,
+                        onAccount: _account,
+                        onOpen: (item) {
+                          setState(() => screen = _Screen.caseView);
+                          _run(state.load(caseId: item.id));
+                        },
+                      ),
+                      _Screen.clone => _CloneCaseScreen(
+                        state: state,
+                        onMenu: _openMenu,
+                        onAccount: _account,
+                      ),
+                    },
+              if (state.busy && workspace != null)
+                const ColoredBox(
+                  color: Color(0x8FFFFFFF),
+                  child: CasebookLoadingView(),
                 ),
-                _Screen.caseView => CasePage(
-                  key: casePageKey,
-                  state: state,
-                  onChanged: _rebuild,
-                  onMenu: _openMenu,
-                  onAccount: _account,
-                  onBack: _leaveCase,
-                ),
-                _Screen.templates => _TemplatesScreen(
-                  state: state,
-                  onMenu: _openMenu,
-                  onAccount: _account,
-                  onRun: _run,
-                ),
-                _Screen.offices => _OfficesScreen(
-                  key: officesKey,
-                  state: state,
-                  onMenu: _openMenu,
-                  onAccount: _account,
-                  onOpenCase: (id) {
-                    setState(() => screen = _Screen.caseView);
-                    _run(state.load(caseId: id));
-                  },
-                ),
-                _Screen.calendar => _CalendarScreen(
-                  state: state,
-                  onMenu: _openMenu,
-                  onAccount: _account,
-                  onOpen: (item) {
-                    setState(() => screen = _Screen.caseView);
-                    _run(state.load(caseId: item.id));
-                  },
-                ),
-                _Screen.clone => _CloneCaseScreen(
-                  state: state,
-                  onMenu: _openMenu,
-                  onAccount: _account,
-                ),
-              },
-            if (state.busy && workspace != null)
-              const ColoredBox(
-                color: Color(0x8FFFFFFF),
-                child: CasebookLoadingView(),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
     );
   }
 }
@@ -395,14 +398,20 @@ class _CloneCaseScreenState extends State<_CloneCaseScreen> {
                 const SizedBox(height: 10),
                 Text(
                   error!,
-                  style: const TextStyle(color: Color(0xFFDC2626), fontSize: 13),
+                  style: const TextStyle(
+                    color: Color(0xFFDC2626),
+                    fontSize: 13,
+                  ),
                 ),
               ],
               if (status != null) ...[
                 const SizedBox(height: 10),
                 Text(
                   status!,
-                  style: const TextStyle(color: Color(0xFF047857), fontSize: 13),
+                  style: const TextStyle(
+                    color: Color(0xFF047857),
+                    fontSize: 13,
+                  ),
                 ),
               ],
               const SizedBox(height: 16),
@@ -450,128 +459,128 @@ class _Menu extends StatelessWidget {
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Menu',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: casebookText,
-                  ),
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Menu',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: casebookText,
                 ),
               ),
-              IconButton(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close, color: casebookText),
+            ),
+            IconButton(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close, color: casebookText),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (workspace.allows('CASE', 'create'))
+          PurpleButton(
+            icon: Icons.add,
+            label: 'New Case',
+            onPressed: onNewCase,
+          ),
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.fromLTRB(15, 15, 15, 4),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: casebookLine),
+          ),
+          child: Column(
+            children: [
+              if (workspace.allows('CASE', 'create'))
+                _StatRow(
+                  icon: Icons.copy_outlined,
+                  label: 'Clone case',
+                  selected: screen == _Screen.clone,
+                  accent: const Color(0xFF6523EE),
+                  onTap: onCloneCase,
+                ),
+              _StatRow(
+                icon: Icons.layers_outlined,
+                label: 'Saved Templates',
+                selected: screen == _Screen.templates,
+                accent: const Color(0xFFD97706),
+                onTap: onTemplates,
+              ),
+              _StatRow(
+                icon: Icons.currency_rupee,
+                label: 'Prices',
+                selected: false,
+                accent: const Color(0xFFCA8A04),
+                onTap: onPrices,
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          if (workspace.allows('CASE', 'create'))
-            PurpleButton(
-              icon: Icons.add,
-              label: 'New Case',
-              onPressed: onNewCase,
-            ),
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.only(bottom: 16),
-            padding: const EdgeInsets.fromLTRB(15, 15, 15, 4),
-            decoration: BoxDecoration(
-        color: Colors.white,
+        ),
+        if (onSwitchMode != null)
+          Material(
+            color: const Color(0xFFEFF6FF),
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: casebookLine),
-      ),
-      child: Column(
-        children: [
-                if (workspace.allows('CASE', 'create'))
-                  _StatRow(
-                    icon: Icons.copy_outlined,
-                    label: 'Clone case',
-                    selected: screen == _Screen.clone,
-                    accent: const Color(0xFF6523EE),
-                    onTap: onCloneCase,
-                  ),
-                _StatRow(
-                  icon: Icons.layers_outlined,
-                  label: 'Saved Templates',
-                  selected: screen == _Screen.templates,
-                  accent: const Color(0xFFD97706),
-                  onTap: onTemplates,
+              side: const BorderSide(color: Color(0xFFBFDBFE)),
+            ),
+            child: InkWell(
+              onTap: onSwitchMode,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: casebookBlue,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.swap_horiz,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            inOffice ? 'Office mode' : 'Personal mode',
+                            style: const TextStyle(
+                              color: casebookMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            inOffice
+                                ? 'Switch to Personal'
+                                : 'Switch to Office',
+                            style: const TextStyle(
+                              color: casebookBlue,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right, color: casebookBlue),
+                  ],
                 ),
-                _StatRow(
-                  icon: Icons.currency_rupee,
-                  label: 'Prices',
-                  selected: false,
-                  accent: const Color(0xFFCA8A04),
-                  onTap: onPrices,
-                ),
-              ],
+              ),
             ),
           ),
-          if (onSwitchMode != null)
-            Material(
-              color: const Color(0xFFEFF6FF),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: Color(0xFFBFDBFE)),
-              ),
-              child: InkWell(
-                onTap: onSwitchMode,
-                borderRadius: BorderRadius.circular(12),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: casebookBlue,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(
-                          Icons.swap_horiz,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-            child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                            Text(
-                              inOffice ? 'Office mode' : 'Personal mode',
-                              style: const TextStyle(
-                                color: casebookMuted,
-                                fontSize: 12,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              inOffice
-                                  ? 'Switch to Personal'
-                                  : 'Switch to Office',
-                              style: const TextStyle(
-                                color: casebookBlue,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, color: casebookBlue),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
+      ],
     );
   }
 }
@@ -648,7 +657,8 @@ class _CaseListScreen extends StatelessWidget {
           const SizedBox(height: 12),
           Expanded(
             child: _FilterSwipe(
-              onSwipe: (direction) => _moveFilter(state.filter, direction, onFilter),
+              onSwipe: (direction) =>
+                  _moveFilter(state.filter, direction, onFilter),
               child: cases.isEmpty
                   ? const Center(
                       child: Text(
@@ -660,7 +670,8 @@ class _CaseListScreen extends StatelessWidget {
                       cases: cases,
                       hasMore: state.hasMoreCases,
                       loadingMore: state.loadingMore,
-                      canLoadMore: state.hasMoreCases &&
+                      canLoadMore:
+                          state.hasMoreCases &&
                           !state.loadingMore &&
                           !state.busy,
                       onLoadMore: onLoadMore,
@@ -757,7 +768,7 @@ class _CaseListScrollerState extends State<_CaseListScroller> {
       controller: _controller,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       itemCount: widget.cases.length + (widget.hasMore ? 1 : 0),
-              itemBuilder: (context, index) {
+      itemBuilder: (context, index) {
         if (index >= widget.cases.length) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
@@ -794,13 +805,11 @@ class _ModeBadge extends StatelessWidget {
     final background = office
         ? const Color(0xFFECFDF5)
         : const Color(0xFFF4F0FC);
-    final border = office
-        ? const Color(0xFF5EEAD4)
-        : const Color(0xFFDDD0FB);
+    final border = office ? const Color(0xFF5EEAD4) : const Color(0xFFDDD0FB);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
+      decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: border),
@@ -871,7 +880,10 @@ class _AccountSubtitle extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (identity.isNotEmpty)
-            Text(identity, style: const TextStyle(color: casebookMuted, fontSize: 12)),
+            Text(
+              identity,
+              style: const TextStyle(color: casebookMuted, fontSize: 12),
+            ),
           if (plan.isNotEmpty)
             Text(
               plan,
@@ -882,9 +894,15 @@ class _AccountSubtitle extends StatelessWidget {
               ),
             ),
           if (storage != null)
-            Text(storage, style: const TextStyle(color: casebookMuted, fontSize: 12)),
+            Text(
+              storage,
+              style: const TextStyle(color: casebookMuted, fontSize: 12),
+            ),
           if (cases != null)
-            Text(cases, style: const TextStyle(color: casebookMuted, fontSize: 12)),
+            Text(
+              cases,
+              style: const TextStyle(color: casebookMuted, fontSize: 12),
+            ),
           if (office != null)
             Text(
               office,
@@ -1119,48 +1137,50 @@ class _CaseListTabsState extends State<_CaseListTabs> {
               child: Row(
                 children: [
                   for (final label in _CaseListTabs.labels)
-                SizedBox(
+                    SizedBox(
                       width: tabWidth,
                       child: InkWell(
-                      onTap: () => widget.onFilter(label),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
+                        onTap: () => widget.onFilter(label),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color:
+                                    _CaseListTabs.matches(label, widget.filter)
+                                    ? casebookMenu
+                                    : casebookMuted,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '${_count(label)}',
+                              style: TextStyle(
+                                color:
+                                    _CaseListTabs.matches(label, widget.filter)
+                                    ? casebookMenu
+                                    : casebookMuted,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              height: 2,
+                              width: 36,
                               color: _CaseListTabs.matches(label, widget.filter)
                                   ? casebookMenu
-                                  : casebookMuted,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
+                                  : Colors.transparent,
                             ),
-                          ),
-                          Text(
-                            '${_count(label)}',
-                            style: TextStyle(
-                              color: _CaseListTabs.matches(label, widget.filter)
-                                  ? casebookMenu
-                                  : casebookMuted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Container(
-                            height: 2,
-                            width: 36,
-                            color: _CaseListTabs.matches(label, widget.filter)
-                                ? casebookMenu
-                                : Colors.transparent,
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -1197,7 +1217,7 @@ class _StatRow extends StatelessWidget {
           children: [
             Icon(icon, size: 16, color: color),
             const SizedBox(width: 12),
-                  Expanded(
+            Expanded(
               child: Text(
                 label,
                 style: TextStyle(
@@ -1236,7 +1256,7 @@ class _CaseTile extends StatelessWidget {
       child: Material(
         color: selected ? const Color(0xFFF5F3FF) : Colors.white,
         shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(12),
           side: BorderSide(color: selected ? casebookPurple : casebookLine),
         ),
         child: InkWell(
@@ -1253,12 +1273,12 @@ class _CaseTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
+                        children: [
                           if (item.star) ...[
                             const SizedBox(
                               width: 22,
@@ -1286,7 +1306,7 @@ class _CaseTile extends StatelessWidget {
                             ),
                             const SizedBox(width: 6),
                           ],
-                            Expanded(
+                          Expanded(
                             child: Text.rich(
                               TextSpan(
                                 style: const TextStyle(
@@ -1316,8 +1336,8 @@ class _CaseTile extends StatelessWidget {
                         ],
                       ),
                       if (item.court.trim().isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
                           child: Text(
                             item.court,
                             maxLines: 1,
@@ -1381,9 +1401,7 @@ class _CaseTile extends StatelessWidget {
                                     Color(0xFFE0E7FF),
                                   ],
                                 ),
-                                border: Border.all(
-                                  color: Color(0xFFA5B4FC),
-                                ),
+                                border: Border.all(color: Color(0xFFA5B4FC)),
                               ),
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -1466,9 +1484,9 @@ class _CaseTile extends StatelessWidget {
               ],
             ),
           ),
-                    ),
-                  ),
-                );
+        ),
+      ),
+    );
   }
 }
 
@@ -1592,10 +1610,7 @@ class _ListChip extends StatelessWidget {
 }
 
 class _JoinOfficeDialog extends StatefulWidget {
-  const _JoinOfficeDialog({
-    required this.email,
-    required this.onSubmit,
-  });
+  const _JoinOfficeDialog({required this.email, required this.onSubmit});
 
   final String email;
   final Future<String> Function(String uniqueId) onSubmit;
@@ -1682,10 +1697,7 @@ class _JoinOfficeDialogState extends State<_JoinOfficeDialog> {
             ),
             if (error.isNotEmpty) ...[
               const SizedBox(height: 10),
-              Text(
-                error,
-                style: const TextStyle(color: Color(0xFFDC2626)),
-              ),
+              Text(error, style: const TextStyle(color: Color(0xFFDC2626))),
             ],
           ],
         ),
@@ -1747,6 +1759,8 @@ class _OfficesScreenState extends State<_OfficesScreen> {
   String? error;
   int? promoteUserId;
   String? promoteRole;
+  String? selectedOfficeRoleSlug;
+  Set<int> selectedOfficePermissionIds = {};
   bool suppressJoinedAutoOpen = false;
 
   @override
@@ -1810,8 +1824,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
   }
 
   bool _officeMatches(OfficeRecord office, String query) {
-    bool has(String? value) =>
-        (value ?? '').toLowerCase().contains(query);
+    bool has(String? value) => (value ?? '').toLowerCase().contains(query);
     return has(office.name) ||
         has(office.city) ||
         has(office.address) ||
@@ -1857,6 +1870,8 @@ class _OfficesScreenState extends State<_OfficesScreen> {
       editing = false;
       panel = null;
       error = null;
+      selectedOfficeRoleSlug = null;
+      selectedOfficePermissionIds = {};
     });
     _loadDetail(office.id);
   }
@@ -1901,8 +1916,9 @@ class _OfficesScreenState extends State<_OfficesScreen> {
         final joinedId = widget.state.user?.joinedOfficeId;
         if (joinedId != null) {
           suppressJoinedAutoOpen = false;
-          final match =
-              offices.where((office) => office.id == joinedId).firstOrNull;
+          final match = offices
+              .where((office) => office.id == joinedId)
+              .firstOrNull;
           if (match != null) {
             selected = match;
             detail = null;
@@ -1911,8 +1927,8 @@ class _OfficesScreenState extends State<_OfficesScreen> {
         }
         return;
       }
-      final leavingJoined = selected != null &&
-          widget.state.user?.joinedOfficeId == selected!.id;
+      final leavingJoined =
+          selected != null && widget.state.user?.joinedOfficeId == selected!.id;
       selected = null;
       detail = null;
       if (leavingJoined) {
@@ -1927,7 +1943,9 @@ class _OfficesScreenState extends State<_OfficesScreen> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Colors.white,
         title: const Text('Leave office'),
-        content: Text('Leave ${office.name}? You will be removed from this office.'),
+        content: Text(
+          'Leave ${office.name}? You will be removed from this office.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -1960,9 +1978,8 @@ class _OfficesScreenState extends State<_OfficesScreen> {
         creating = false;
         editing = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('You left ${office.name}.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('You left ${office.name}.')));
     } catch (failure) {
       if (mounted) {
         setState(() => error = '$failure');
@@ -1988,7 +2005,9 @@ class _OfficesScreenState extends State<_OfficesScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            style: TextButton.styleFrom(foregroundColor: const Color(0xFFDC2626)),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFDC2626),
+            ),
             child: const Text('Delete'),
           ),
         ],
@@ -2007,9 +2026,8 @@ class _OfficesScreenState extends State<_OfficesScreen> {
         return;
       }
       _back();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${office.name} was deleted.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('${office.name} was deleted.')));
     } catch (failure) {
       if (mounted) {
         setState(() => error = '$failure');
@@ -2041,8 +2059,9 @@ class _OfficesScreenState extends State<_OfficesScreen> {
           editing = false;
           suppressJoinedAutoOpen = false;
           if (savedId != null) {
-            selected =
-                offices.where((office) => office.id == savedId).firstOrNull;
+            selected = offices
+                .where((office) => office.id == savedId)
+                .firstOrNull;
           } else if (creatingOffice) {
             final joinedId = widget.state.user?.joinedOfficeId;
             selected = joinedId == null
@@ -2072,10 +2091,8 @@ class _OfficesScreenState extends State<_OfficesScreen> {
       context: context,
       builder: (dialogContext) => _JoinOfficeDialog(
         email: widget.state.user?.email ?? '',
-        onSubmit: (uniqueId) => widget.state.requestJoinOffice(
-          uniqueId,
-          refresh: false,
-        ),
+        onSubmit: (uniqueId) =>
+            widget.state.requestJoinOffice(uniqueId, refresh: false),
       ),
     );
     if (!mounted || message == null) {
@@ -2130,9 +2147,8 @@ class _OfficesScreenState extends State<_OfficesScreen> {
     }
     setState(() => suppressJoinedAutoOpen = false);
     _openJoinedOfficeIfNeeded();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   bool get _atList => selected == null && !creating;
@@ -2184,11 +2200,19 @@ class _OfficesScreenState extends State<_OfficesScreen> {
           _sectionLink(
             label: 'Roles',
             icon: Icons.admin_panel_settings_outlined,
-            onTap: () => setState(() {
-              panel = 'roles';
-              promoteUserId = null;
-              promoteRole = null;
-            }),
+            onTap: () {
+              final loaded = detail;
+              final role = loaded?.rolePermissionRoles.firstOrNull;
+              setState(() {
+                panel = 'roles';
+                promoteUserId = null;
+                promoteRole = null;
+                selectedOfficeRoleSlug = role?.slug;
+                selectedOfficePermissionIds = {
+                  ...(loaded?.rolePermissionMap[role?.slug] ?? const <int>[]),
+                };
+              });
+            },
           ),
           _sectionLink(
             label: 'Joining requests',
@@ -2224,10 +2248,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
       if (loaded == null || loaded.cases.isEmpty) {
         return const [Text('No cases yet.')];
       }
-      return [
-        for (final item in loaded.cases)
-          _officeCaseCard(item),
-      ];
+      return [for (final item in loaded.cases) _officeCaseCard(item)];
     }
     if (panel == 'requests') {
       if (loaded == null || loaded.joinRequests.isEmpty) {
@@ -2244,21 +2265,12 @@ class _OfficesScreenState extends State<_OfficesScreen> {
       ];
     }
     if (panel == 'roles') {
-      return [
-        if (loaded?.canPromote == true) _promoteUsersCard(loaded!),
-        if (loaded == null || loaded.roles.isEmpty)
-          const Text('No roles assigned yet.')
-        else
-          for (final role in loaded.roles)
-            _detailCard(
-              title: role.name,
-              subtitle: 'Assigned to ${role.people.join(', ')}',
-              extra: [
-                for (final permission in role.permissions)
-                  '${permission.area}: ${permission.allowed.isEmpty ? 'None' : permission.allowed.join(', ')}',
-              ].join('\n'),
-            ),
-      ];
+      if (loaded == null) {
+        return const [CasebookLoadingView()];
+      }
+      return loaded.rolePermissionRoles.isEmpty
+          ? const [Text('No roles are available for this office.')]
+          : [_rolePermissionEditor(loaded)];
     }
     if (loaded == null || loaded.members.isEmpty) {
       return const [Text('No members yet.')];
@@ -2281,15 +2293,189 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                     }
                   },
                   itemBuilder: (context) => const [
-                    PopupMenuItem(
-                      value: 'promote',
-                      child: Text('Promote'),
-                    ),
+                    PopupMenuItem(value: 'promote', child: Text('Promote')),
                   ],
                 )
               : null,
         ),
     ];
+  }
+
+  Widget _rolePermissionEditor(OfficeDetail loaded) {
+    final roles = loaded.rolePermissionRoles;
+    final selectedRole =
+        roles.any((role) => role.slug == selectedOfficeRoleSlug)
+        ? selectedOfficeRoleSlug
+        : roles.first.slug;
+    final permissionsByGroup = <String, List<OfficePermissionOption>>{};
+    for (final permission in loaded.rolePermissions) {
+      permissionsByGroup
+          .putIfAbsent(permission.group, () => [])
+          .add(permission);
+    }
+    const actions = ['view', 'create', 'edit', 'delete'];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DropdownButtonFormField<String>(
+          initialValue: selectedRole,
+          decoration: casebookField('Role'),
+          items: [
+            for (final role in roles)
+              DropdownMenuItem(value: role.slug, child: Text(role.name)),
+          ],
+          onChanged: !loaded.canManageRolePermissions || busy
+              ? null
+              : (value) {
+                  if (value == null) {
+                    return;
+                  }
+                  setState(() {
+                    selectedOfficeRoleSlug = value;
+                    selectedOfficePermissionIds = {
+                      ...(loaded.rolePermissionMap[value] ?? const <int>[]),
+                    };
+                  });
+                },
+        ),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 520),
+            child: DataTable(
+              headingRowColor: const WidgetStatePropertyAll(Color(0xFFF9FAFB)),
+              headingTextStyle: const TextStyle(
+                color: casebookMuted,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+              dataTextStyle: const TextStyle(color: casebookText, fontSize: 14),
+              columns: [
+                const DataColumn(label: Text('Modules/Pages')),
+                for (final action in actions)
+                  DataColumn(
+                    label: Text(
+                      '${action[0].toUpperCase()}${action.substring(1)}',
+                    ),
+                  ),
+              ],
+              rows: [
+                for (final entry in permissionsByGroup.entries)
+                  DataRow(
+                    cells: [
+                      DataCell(
+                        Text(
+                          _rolePermissionGroupLabel(entry.key),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      for (final action in actions)
+                        DataCell(() {
+                          final permission = entry.value
+                              .where((item) => item.action == action)
+                              .firstOrNull;
+                          if (permission == null) {
+                            return const Text('—');
+                          }
+                          return Tooltip(
+                            message:
+                                '${_rolePermissionGroupLabel(entry.key)} $action',
+                            child: Checkbox(
+                              value: selectedOfficePermissionIds.contains(
+                                permission.id,
+                              ),
+                              activeColor: const Color(0xFF059669),
+                              onChanged:
+                                  !loaded.canManageRolePermissions || busy
+                                  ? null
+                                  : (enabled) => setState(() {
+                                      if (enabled == true) {
+                                        selectedOfficePermissionIds.add(
+                                          permission.id,
+                                        );
+                                      } else {
+                                        selectedOfficePermissionIds.remove(
+                                          permission.id,
+                                        );
+                                      }
+                                    }),
+                            ),
+                          );
+                        }()),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (loaded.canManageRolePermissions)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              onPressed: busy || selectedRole == null
+                  ? null
+                  : () => _saveOfficeRolePermissions(loaded, selectedRole),
+              icon: const Icon(Icons.save_outlined, size: 18),
+              label: Text(busy ? 'Saving…' : 'Save permissions'),
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _rolePermissionGroupLabel(String group) {
+    return group
+        .replaceAll('_', ' ')
+        .split(' ')
+        .map(
+          (word) => word.isEmpty
+              ? word
+              : '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}',
+        )
+        .join(' ');
+  }
+
+  Future<void> _saveOfficeRolePermissions(
+    OfficeDetail loaded,
+    String role,
+  ) async {
+    final office = selected;
+    if (office == null || !loaded.canManageRolePermissions) {
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final next = await widget.state.saveOfficeRolePermissions(
+        officeId: office.id,
+        role: role,
+        permissionIds: selectedOfficePermissionIds.toList(),
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        detail = next;
+        selectedOfficePermissionIds = {
+          ...(next.rolePermissionMap[role] ?? const <int>[]),
+        };
+      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Role permissions saved.')));
+    } catch (failure) {
+      if (mounted) {
+        setState(() => error = '$failure');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+      }
+    }
   }
 
   Future<void> _promoteMember(OfficeDetail loaded, OfficeMember member) async {
@@ -2313,10 +2499,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
             decoration: casebookField('Role'),
             items: [
               for (final entry in roles)
-                DropdownMenuItem(
-                  value: entry.key,
-                  child: Text(entry.value),
-                ),
+                DropdownMenuItem(value: entry.key, child: Text(entry.value)),
             ],
             onChanged: busy
                 ? null
@@ -2374,9 +2557,8 @@ class _OfficesScreenState extends State<_OfficesScreen> {
         promoteUserId = null;
         promoteRole = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('User promoted.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('User promoted.')));
     } catch (failure) {
       if (mounted) {
         setState(() => error = '$failure');
@@ -2386,102 +2568,6 @@ class _OfficesScreenState extends State<_OfficesScreen> {
         setState(() => busy = false);
       }
     }
-  }
-
-  Widget _promoteUsersCard(OfficeDetail loaded) {
-    final users = loaded.promoteUsers;
-    final roles = loaded.promoteRoles.entries.toList();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFF0FDFA), Colors.white],
-          ),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFF99F6E4)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.groups_outlined, color: Color(0xFF0F766E)),
-                SizedBox(width: 8),
-                Text(
-                  'Promote users',
-                  style: TextStyle(
-                    color: Color(0xFF0F766E),
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Update the office role for a joined user.',
-              style: TextStyle(color: Color(0xFF0F766E), fontSize: 12),
-            ),
-            const SizedBox(height: 14),
-            DropdownButtonFormField<int>(
-              initialValue: promoteUserId,
-              decoration: casebookField('Office user'),
-              items: [
-                for (final user in users)
-                  DropdownMenuItem(
-                    value: user.id,
-                    child: Text(
-                      user.name.trim().isEmpty
-                          ? user.email
-                          : '${user.name.trim()} (${user.email})'
-                              '${user.role.trim().isEmpty ? '' : ' · ${user.role}'}',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-              onChanged: busy
-                  ? null
-                  : (value) => setState(() => promoteUserId = value),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: promoteRole,
-              decoration: casebookField('Role'),
-              items: [
-                for (final entry in roles)
-                  DropdownMenuItem(
-                    value: entry.key,
-                    child: Text(entry.value),
-                  ),
-              ],
-              onChanged: busy
-                  ? null
-                  : (value) => setState(() => promoteRole = value),
-            ),
-            const SizedBox(height: 14),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F766E),
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: busy || users.isEmpty
-                    ? null
-                    : () => _promoteUser(loaded),
-                icon: const Icon(Icons.check, size: 18),
-                label: Text(busy ? 'Promoting…' : 'Promote'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Widget _memberInitial(String name, String email, String? photo) {
@@ -2608,18 +2694,21 @@ class _OfficesScreenState extends State<_OfficesScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (leading != null) ...[
-                  leading,
-                  const SizedBox(width: 12),
-                ],
+                if (leading != null) ...[leading, const SizedBox(width: 12)],
                 Expanded(
-      child: Column(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-                      Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                       if (subtitle != null && subtitle.isNotEmpty) ...[
                         const SizedBox(height: 4),
-                        Text(subtitle, style: const TextStyle(color: casebookMuted)),
+                        Text(
+                          subtitle,
+                          style: const TextStyle(color: casebookMuted),
+                        ),
                       ],
                       if (extra != null && extra.isNotEmpty) ...[
                         const SizedBox(height: 8),
@@ -2628,10 +2717,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                     ],
                   ),
                 ),
-                if (trailing != null) ...[
-                  const SizedBox(width: 8),
-                  trailing,
-                ],
+                if (trailing != null) ...[const SizedBox(width: 8), trailing],
               ],
             ),
           ),
@@ -2659,8 +2745,8 @@ class _OfficesScreenState extends State<_OfficesScreen> {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: casebookLine),
             ),
-              child: Row(
-                children: [
+            child: Row(
+              children: [
                 Container(
                   width: 36,
                   height: 36,
@@ -2679,9 +2765,9 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                   ),
                 ),
                 const Icon(Icons.chevron_right, color: casebookMuted),
-                ],
-              ),
+              ],
             ),
+          ),
         ),
       ),
     );
@@ -2693,7 +2779,8 @@ class _OfficesScreenState extends State<_OfficesScreen> {
     final isJoined = widget.state.user?.joinedOfficeId == item.id;
     final isOwner = userId != null && item.ownerId == userId;
     final canOpen = isJoined || isOwner;
-    final canJoin = !isJoined &&
+    final canJoin =
+        !isJoined &&
         item.officeUniqueId != null &&
         item.officeUniqueId!.trim().isNotEmpty;
     final joinPending = canJoin && item.joinRequested;
@@ -2800,7 +2887,9 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                   const SizedBox(width: 10),
                   if (joinPending)
                     FilledButton(
-                      onPressed: busy ? null : () => _requestJoinForOffice(item),
+                      onPressed: busy
+                          ? null
+                          : () => _requestJoinForOffice(item),
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFFD97706),
                         foregroundColor: Colors.white,
@@ -2821,7 +2910,9 @@ class _OfficesScreenState extends State<_OfficesScreen> {
                     )
                   else
                     FilledButton.icon(
-                      onPressed: busy ? null : () => _requestJoinForOffice(item),
+                      onPressed: busy
+                          ? null
+                          : () => _requestJoinForOffice(item),
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF0F766E),
                         foregroundColor: Colors.white,
@@ -2861,7 +2952,10 @@ class _OfficesScreenState extends State<_OfficesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: casebookMuted, fontSize: 13)),
+          Text(
+            label,
+            style: const TextStyle(color: casebookMuted, fontSize: 13),
+          ),
           const SizedBox(height: 8),
           Text(
             '$count',
@@ -2890,198 +2984,199 @@ class _OfficesScreenState extends State<_OfficesScreen> {
     final office = selected;
     final formOpen = creating || editing;
     final onOffice = office != null && !formOpen && panel == null;
-    final canLeave = onOffice &&
+    final canLeave =
+        onOffice &&
         (widget.state.user?.joinedOfficeId == office.id ||
             detail?.canLeave == true);
     final canEdit = onOffice && (detail?.canEdit ?? false);
     final canDelete = onOffice && (detail?.canDelete ?? false);
 
     return ColoredBox(
-        color: Colors.white,
-        child: Column(
-          children: [
-            CasebookTopBar(
-              title: _screenTitle(office, formOpen),
-              onMenu: _atList ? widget.onMenu : _back,
-              menuIcon: _atList ? Icons.menu : Icons.arrow_back,
-              menuLabel: onOffice ? 'Back' : null,
-              menuColor: onOffice ? casebookBlue : null,
-              menuButtonStyle: false,
-              onAvatar: widget.onAccount,
-              avatarLetter: avatarLetter(widget.state),
-              notifications: widget.state.workspace?.notifications ?? const [],
-              onApproveShare: widget.state.approveShare,
-              onApproveOfficeJoin: widget.state.approveOfficeJoin,
-              onApproveCaseClone: widget.state.approveCaseClone,
-              titleTrailing: onOffice
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (canLeave)
-                          Material(
-                            color: const Color(0xFF0F766E),
+      color: Colors.white,
+      child: Column(
+        children: [
+          CasebookTopBar(
+            title: _screenTitle(office, formOpen),
+            onMenu: _atList ? widget.onMenu : _back,
+            menuIcon: _atList ? Icons.menu : Icons.arrow_back,
+            menuLabel: onOffice ? 'Back' : null,
+            menuColor: onOffice ? casebookBlue : null,
+            menuButtonStyle: false,
+            onAvatar: widget.onAccount,
+            avatarLetter: avatarLetter(widget.state),
+            notifications: widget.state.workspace?.notifications ?? const [],
+            onApproveShare: widget.state.approveShare,
+            onApproveOfficeJoin: widget.state.approveOfficeJoin,
+            onApproveCaseClone: widget.state.approveCaseClone,
+            titleTrailing: onOffice
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (canLeave)
+                        Material(
+                          color: const Color(0xFF0F766E),
+                          borderRadius: BorderRadius.circular(10),
+                          child: InkWell(
+                            onTap: busy ? null : () => _leaveOffice(office),
                             borderRadius: BorderRadius.circular(10),
-                            child: InkWell(
-                              onTap: busy ? null : () => _leaveOffice(office),
-                              borderRadius: BorderRadius.circular(10),
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.arrow_back,
-                                      size: 18,
-                                      color: Colors.white,
-                                    ),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'Leave office',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
                               ),
-                            ),
-                          ),
-                        if (canEdit || canDelete)
-                          PopupMenuButton<String>(
-                            icon: const Icon(
-                              Icons.more_vert,
-                              color: casebookText,
-                            ),
-                            onSelected: (value) {
-                              if (value == 'edit') {
-                                _showEdit(office);
-                              } else if (value == 'delete') {
-                                _deleteOffice(office);
-                              }
-                            },
-                            itemBuilder: (context) => [
-                              if (canEdit)
-                                const PopupMenuItem(
-                                  value: 'edit',
-                                  child: Text('Edit office'),
-                                ),
-                              if (canDelete)
-                                const PopupMenuItem(
-                                  value: 'delete',
-                                  child: Text(
-                                    'Delete office',
-                                    style: TextStyle(color: Color(0xFFDC2626)),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.arrow_back,
+                                    size: 18,
+                                    color: Colors.white,
                                   ),
-                                ),
-                            ],
-                          ),
-                      ],
-                    )
-                  : null,
-            ),
-            if (_atList)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: busy ? null : _openJoinByUniqueId,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF0F766E),
-                        foregroundColor: Colors.white,
-                      ),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Join office'),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton.icon(
-                      onPressed: busy ? null : _showCreate,
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Create office'),
-                    ),
-                  ],
-                ),
-              ),
-          Expanded(
-              child: formOpen || office == null
-                  ? ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                      children: [
-                        if (formOpen) ...[
-                          TextField(
-                            controller: name,
-                            decoration: casebookField('Office name'),
-                          ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: city,
-                            decoration: casebookField('City'),
-                          ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: address,
-                            decoration: casebookField('Address'),
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              TextButton(
-                                onPressed: busy ? null : _back,
-                                child: const Text('Cancel'),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'Leave office',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: CasebookSubmitButton(
-                                  label: 'Save',
-                                  busy: busy,
-                                  onPressed: _save,
-                                  expanded: false,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ] else ...[
-                          TextField(
-                            controller: search,
-                            textInputAction: TextInputAction.search,
-                            decoration: casebookField('Search offices').copyWith(
-                              prefixIcon: const Icon(
-                                Icons.search,
-                                color: casebookMuted,
-                              ),
-                              hintText: 'Search by name, city, or address',
-                              labelText: null,
                             ),
-                            onChanged: _setOfficeQuery,
                           ),
-                          const SizedBox(height: 12),
-                          if (offices.isEmpty)
-                            const Text('No offices yet.')
-                          else if (filteredOffices.isEmpty)
-                            const Text('No offices match your search.')
-                          else
-                            for (final item in filteredOffices) _officeCard(item),
-                        ],
-                        if (error != null) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            error!,
-                            style: const TextStyle(color: Color(0xFFDC2626)),
+                        ),
+                      if (canEdit || canDelete)
+                        PopupMenuButton<String>(
+                          icon: const Icon(
+                            Icons.more_vert,
+                            color: casebookText,
                           ),
-                        ],
+                          onSelected: (value) {
+                            if (value == 'edit') {
+                              _showEdit(office);
+                            } else if (value == 'delete') {
+                              _deleteOffice(office);
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            if (canEdit)
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Edit office'),
+                              ),
+                            if (canDelete)
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Text(
+                                  'Delete office',
+                                  style: TextStyle(color: Color(0xFFDC2626)),
+                                ),
+                              ),
+                          ],
+                        ),
+                    ],
+                  )
+                : null,
+          ),
+          if (_atList)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  FilledButton.icon(
+                    onPressed: busy ? null : _openJoinByUniqueId,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF0F766E),
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Join office'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: busy ? null : _showCreate,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Create office'),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: formOpen || office == null
+                ? ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                    children: [
+                      if (formOpen) ...[
+                        TextField(
+                          controller: name,
+                          decoration: casebookField('Office name'),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: city,
+                          decoration: casebookField('City'),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: address,
+                          decoration: casebookField('Address'),
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            TextButton(
+                              onPressed: busy ? null : _back,
+                              child: const Text('Cancel'),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: CasebookSubmitButton(
+                                label: 'Save',
+                                busy: busy,
+                                onPressed: _save,
+                                expanded: false,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ] else ...[
+                        TextField(
+                          controller: search,
+                          textInputAction: TextInputAction.search,
+                          decoration: casebookField('Search offices').copyWith(
+                            prefixIcon: const Icon(
+                              Icons.search,
+                              color: casebookMuted,
+                            ),
+                            hintText: 'Search by name, city, or address',
+                            labelText: null,
+                          ),
+                          onChanged: _setOfficeQuery,
+                        ),
+                        const SizedBox(height: 12),
+                        if (offices.isEmpty)
+                          const Text('No offices yet.')
+                        else if (filteredOffices.isEmpty)
+                          const Text('No offices match your search.')
+                        else
+                          for (final item in filteredOffices) _officeCard(item),
                       ],
-                    )
-                  : panel == null
-                      ? (detailLoading && detail == null
-                          ? const CasebookLoadingView()
-                          : _officeBody(office))
-                      : _detailBody(),
+                      if (error != null) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          error!,
+                          style: const TextStyle(color: Color(0xFFDC2626)),
+                        ),
+                      ],
+                    ],
+                  )
+                : panel == null
+                ? (detailLoading && detail == null
+                      ? const CasebookLoadingView()
+                      : _officeBody(office))
+                : _detailBody(),
           ),
         ],
       ),
@@ -3091,6 +3186,7 @@ class _OfficesScreenState extends State<_OfficesScreen> {
 
 class _BottomNav extends StatelessWidget {
   const _BottomNav({
+    required this.showCases,
     required this.showOffices,
     required this.casesActive,
     required this.officesActive,
@@ -3100,6 +3196,7 @@ class _BottomNav extends StatelessWidget {
     required this.onCalendar,
   });
 
+  final bool showCases;
   final bool showOffices;
   final bool casesActive;
   final bool officesActive;
@@ -3121,12 +3218,13 @@ class _BottomNav extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _NavItem(
-              icon: Icons.folder_outlined,
-              label: 'Cases',
-              active: casesActive,
-              onTap: onCases,
-            ),
+            if (showCases)
+              _NavItem(
+                icon: Icons.folder_outlined,
+                label: 'Cases',
+                active: casesActive,
+                onTap: onCases,
+              ),
             if (showOffices)
               _NavItem(
                 icon: Icons.domain,
@@ -3420,9 +3518,7 @@ class _CalendarScreenState extends State<_CalendarScreen> {
                 ),
                 actions: [
                   TextButton(
-                    onPressed: busy
-                        ? null
-                        : () => Navigator.pop(dialogContext),
+                    onPressed: busy ? null : () => Navigator.pop(dialogContext),
                     child: const Text('Cancel'),
                   ),
                   TextButton(
@@ -3665,10 +3761,10 @@ class _CalendarScreenState extends State<_CalendarScreen> {
                                         fontWeight: FontWeight.w700,
                                         color: casebookText,
                                       ),
-                        ),
-                        if (item.partiesLabel.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
+                                    ),
+                                    if (item.partiesLabel.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
                                         child: Text(
                                           item.partiesLabel,
                                           style: const TextStyle(
@@ -3676,9 +3772,9 @@ class _CalendarScreenState extends State<_CalendarScreen> {
                                             fontSize: 12,
                                           ),
                                         ),
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
+                                      ),
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
                                       child: Text(
                                         item.court,
                                         style: const TextStyle(
@@ -3697,7 +3793,7 @@ class _CalendarScreenState extends State<_CalendarScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   for (final person in item.assignedPeople)
-                          Padding(
+                                    Padding(
                                       padding: const EdgeInsets.only(bottom: 4),
                                       child: Text(
                                         person.email,
@@ -3727,12 +3823,12 @@ class _CalendarScreenState extends State<_CalendarScreen> {
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                          ),
-                      ],
-                    ),
+                                    ),
+                                ],
+                              ),
                             ],
                           ],
-                  ),
+                        ),
                       ),
                 ],
               ],
@@ -3773,7 +3869,7 @@ class _DayCell extends StatelessWidget {
           : const Color(0xFFF7F5FB),
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
-      onTap: onTap,
+        onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

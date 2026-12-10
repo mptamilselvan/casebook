@@ -25,6 +25,22 @@
                     {{ $label }}
                 </a>
             @endforeach
+
+            <details class="group" @if (request()->routeIs('admin.states.*')) open @endif>
+                <summary class="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">
+                    <x-icon name="map" class="w-4 h-4" />
+                    <span class="flex-1">Court Management</span>
+                    <x-icon name="chevron-down" class="h-4 w-4 transition-transform group-open:rotate-180" />
+                </summary>
+                <div class="ml-5 mt-1 space-y-1 border-l border-gray-200 pl-3">
+                    <a href="{{ route('admin.states.index') }}" class="block rounded-lg px-3 py-2 text-sm font-semibold {{ request()->routeIs('admin.states.*') ? 'text-white' : 'text-gray-600 hover:bg-gray-50' }}" @if (request()->routeIs('admin.states.*')) style="background:#6523ee" @endif>
+                        State Management
+                    </a>
+                    <span class="block cursor-not-allowed rounded-lg px-3 py-2 text-sm text-gray-400" aria-disabled="true">City Management</span>
+                    <span class="block cursor-not-allowed rounded-lg px-3 py-2 text-sm text-gray-400" aria-disabled="true">District Management</span>
+                    <span class="block cursor-not-allowed rounded-lg px-3 py-2 text-sm text-gray-400" aria-disabled="true">Area Management</span>
+                </div>
+            </details>
         </nav>
 
         <form method="POST" action="{{ route('admin.logout') }}" class="p-4 border-t border-gray-200">

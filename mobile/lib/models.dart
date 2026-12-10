@@ -735,6 +735,46 @@ class OfficeRole {
   }
 }
 
+class OfficeRoleOption {
+  const OfficeRoleOption({
+    required this.id,
+    required this.slug,
+    required this.name,
+  });
+
+  final int id;
+  final String slug;
+  final String name;
+
+  factory OfficeRoleOption.fromJson(Map<String, dynamic> json) {
+    return OfficeRoleOption(
+      id: (json['id'] as num).toInt(),
+      slug: json['slug'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+    );
+  }
+}
+
+class OfficePermissionOption {
+  const OfficePermissionOption({
+    required this.id,
+    required this.group,
+    required this.action,
+  });
+
+  final int id;
+  final String group;
+  final String action;
+
+  factory OfficePermissionOption.fromJson(Map<String, dynamic> json) {
+    return OfficePermissionOption(
+      id: (json['id'] as num).toInt(),
+      group: json['group'] as String? ?? '',
+      action: json['action'] as String? ?? '',
+    );
+  }
+}
+
 class OfficeDetail {
   const OfficeDetail({
     required this.caseCount,
@@ -745,10 +785,14 @@ class OfficeDetail {
     this.joinRequests = const [],
     this.promoteUsers = const [],
     this.promoteRoles = const {},
+    this.rolePermissionRoles = const [],
+    this.rolePermissions = const [],
+    this.rolePermissionMap = const {},
     this.canLeave = false,
     this.canEdit = false,
     this.canDelete = false,
     this.canPromote = false,
+    this.canManageRolePermissions = false,
   });
 
   final int caseCount;
@@ -759,13 +803,18 @@ class OfficeDetail {
   final List<OfficeJoinRequest> joinRequests;
   final List<OfficeMember> promoteUsers;
   final Map<String, String> promoteRoles;
+  final List<OfficeRoleOption> rolePermissionRoles;
+  final List<OfficePermissionOption> rolePermissions;
+  final Map<String, List<int>> rolePermissionMap;
   final bool canLeave;
   final bool canEdit;
   final bool canDelete;
   final bool canPromote;
+  final bool canManageRolePermissions;
 
   factory OfficeDetail.fromJson(Map<String, dynamic> json) {
     final promoteRolesRaw = json['promote_roles'];
+    final rolePermissionMapRaw = json['role_permission_map'];
     return OfficeDetail(
       caseCount: (json['case_count'] as num?)?.toInt() ?? 0,
       memberCount: (json['member_count'] as num?)?.toInt() ?? 0,
@@ -781,6 +830,9 @@ class OfficeDetail {
       canPromote: json['can_promote'] == true ||
           json['can_promote'] == 1 ||
           json['can_promote'] == '1',
+        canManageRolePermissions: json['can_manage_role_permissions'] == true ||
+          json['can_manage_role_permissions'] == 1 ||
+          json['can_manage_role_permissions'] == '1',
       members: [
         for (final item in json['members'] as List? ?? const [])
           if (item is Map) OfficeMember.fromJson(Map<String, dynamic>.from(item)),
@@ -806,6 +858,25 @@ class OfficeDetail {
               (key, value) => MapEntry(key.toString(), value.toString()),
             )
           : const {},
+      rolePermissionRoles: [
+        for (final item in json['role_permission_roles'] as List? ?? const [])
+          if (item is Map)
+            OfficeRoleOption.fromJson(Map<String, dynamic>.from(item)),
+      ],
+      rolePermissions: [
+        for (final item in json['role_permissions'] as List? ?? const [])
+          if (item is Map)
+            OfficePermissionOption.fromJson(Map<String, dynamic>.from(item)),
+      ],
+      rolePermissionMap: {
+        if (rolePermissionMapRaw is Map)
+          for (final entry in rolePermissionMapRaw.entries)
+            entry.key.toString(): [
+              if (entry.value is List)
+                for (final id in entry.value)
+                  if (id is num) id.toInt(),
+            ],
+      },
     );
   }
 }

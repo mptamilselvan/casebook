@@ -10,16 +10,18 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\CasebookData;
+use App\Support\RoleAccess;
 use App\Support\TeamDirectory;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class OfficeController extends Controller
@@ -89,7 +91,10 @@ class OfficeController extends Controller
 
         $overview = $this->overview($office);
         if ($request->expectsJson()) {
-            return response()->json($overview);
+            return response()->json([
+                ...$overview,
+                ...$this->rolePermissionApiData($office, $user),
+            ]);
         }
 
         $canManage = $office->belongsToAccount($user);
@@ -176,13 +181,71 @@ class OfficeController extends Controller
 
         $overview = $this->overview($office);
 
+        $rolePermissionData = $this->rolePermissionData($office, $user);
+        $selectedRole = $rolePermissionData['permissionRoles']->firstWhere('slug', $request->query('role'))
+            ?? $rolePermissionData['permissionRoles']->first();
+
         return view('casebook.offices.roles', [
             'office' => $office,
             'roles' => $overview['roles'],
-            'canPromote' => $overview['can_promote'],
-            'promoteUsers' => $overview['promote_users'],
-            'promoteRoles' => $overview['promote_roles'],
+            'permissionRoles' => $rolePermissionData['permissionRoles'],
+            'permissionGroups' => $rolePermissionData['permissions']->groupBy('group'),
+            'selectedRole' => $selectedRole,
+            'enabledPermissionIds' => collect($rolePermissionData['rolePermissionMap'][$selectedRole?->slug ?? ''] ?? []),
+            'canManageRolePermissions' => $rolePermissionData['canManage'],
         ]);
+    }
+
+    public function updateRolePermissions(Request $request, Office $office): JsonResponse|RedirectResponse
+    {
+        abort_unless((int) $request->user()->id === (int) $office->owner_id, 403);
+
+        $data = $request->validate([
+            'role' => [
+                'required',
+                'string',
+                Rule::exists('roles', 'slug')->where('owner_id', $office->owner_id),
+            ],
+            'permissions' => ['nullable', 'array'],
+            'permissions.*' => ['integer', 'exists:permissions,id'],
+        ]);
+
+        $permissions = Permission::query()
+            ->whereIn('id', array_unique($data['permissions'] ?? []))
+            ->get(['id', 'group']);
+
+        DB::transaction(function () use ($office, $data, $permissions): void {
+            DB::table('role_map')
+                ->where('joined_user_id', $office->owner_id)
+                ->where('joined_office_role', $data['role'])
+                ->delete();
+
+            $rows = $permissions->map(fn (Permission $permission): array => [
+                'joined_user_id' => $office->owner_id,
+                'joined_office_role' => $data['role'],
+                'permission_id' => $permission->id,
+                'group' => $permission->group,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ])->all();
+
+            if ($rows !== []) {
+                DB::table('role_map')->insert($rows);
+            }
+        });
+        RoleAccess::flush();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'saved',
+                ...$this->overview($office),
+                ...$this->rolePermissionApiData($office, $request->user()),
+            ]);
+        }
+
+        return redirect()
+            ->route('offices.roles', ['office' => $office->id, 'role' => $data['role']])
+            ->with('status', 'Role permissions saved.');
     }
 
     public function promote(Request $request, Office $office): JsonResponse|RedirectResponse
@@ -500,7 +563,7 @@ class OfficeController extends Controller
     }
 
     /**
-     * @return array{case_count: int, member_count: int, members: \Illuminate\Support\Collection<int, array{id: int, name: string, email: string, role: string}>, cases: \Illuminate\Support\Collection<int, array{id: int, title: ?string, parties_label: ?string, case_number: ?string, case_year: ?string, court: ?string, status: ?string, case_unique_id: ?string}>}
+     * @return array{case_count: int, member_count: int, members: Collection<int, array{id: int, name: string, email: string, role: string}>, cases: Collection<int, array{id: int, title: ?string, parties_label: ?string, case_number: ?string, case_year: ?string, court: ?string, status: ?string, case_unique_id: ?string}>}
      */
     private function overview(Office $office): array
     {
@@ -637,33 +700,41 @@ class OfficeController extends Controller
             TeamDirectory::ensurePermissionSet($owner);
         }
 
-        $roles = Role::query()->whereIn('slug', $people->pluck('role')->unique()->all())->get()->keyBy('slug');
+        $roleSlugs = $people
+            ->map(fn (User $person): string => $person->joined_office_role ?: User::ROLE_MEMBER)
+            ->unique()
+            ->values();
+        $roles = $owner
+            ? Role::query()
+                ->where('owner_id', $owner->id)
+                ->whereIn('slug', $roleSlugs)
+                ->get()
+                ->keyBy('slug')
+            : collect();
         $grants = $owner === null
             ? collect()
-            : DB::table('owner_role_permission')
-                ->join('permissions', 'permissions.id', '=', 'owner_role_permission.permission_id')
-                ->where('owner_id', $owner->id)
-                ->whereIn('owner_role_permission.role_id', $roles->pluck('id'))
-                ->get(['owner_role_permission.role_id', 'permissions.group', 'permissions.action'])
-                ->groupBy('role_id');
+            : DB::table('role_map')
+                ->join('permissions', 'permissions.id', '=', 'role_map.permission_id')
+                ->where('role_map.joined_user_id', $owner->id)
+                ->whereIn('role_map.joined_office_role', $roleSlugs)
+                ->get(['role_map.joined_office_role', 'permissions.group', 'permissions.action'])
+                ->groupBy('joined_office_role');
 
         return $people
-            ->groupBy('role')
+            ->groupBy(fn (User $person): string => $person->joined_office_role ?: User::ROLE_MEMBER)
             ->map(function (Collection $group, string $slug) use ($roles, $grants) {
                 $role = $roles->get($slug);
-                $allowed = collect($grants[$role?->id] ?? [])->groupBy('group');
+                $allowed = collect($grants[$slug] ?? [])->groupBy('group');
                 $fullAccess = $slug === User::ROLE_SUPERADMIN;
 
                 return [
                     'name' => $role?->name ?? $group->first()->roleName(),
                     'people' => $group->pluck('name')->values()->all(),
                     'permissions' => collect(Permission::GROUPS)->map(function (string $label, string $group) use ($allowed, $fullAccess) {
-                        $actions = $fullAccess
-                            ? Permission::ACTIONS
-                            : array_values(array_intersect(
-                                Permission::ACTIONS,
-                                $allowed->get($group, collect())->pluck('action')->all(),
-                            ));
+                        $actions = array_values(array_filter(
+                            Permission::ACTIONS[$group] ?? [],
+                            fn (string $action): bool => $fullAccess || $allowed->get($group, collect())->contains('action', $action),
+                        ));
 
                         return [
                             'area' => $label,
@@ -674,6 +745,62 @@ class OfficeController extends Controller
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * @return array{permissionRoles: Collection, permissions: Collection, rolePermissionMap: array<string, list<int>>, canManage: bool}
+     */
+    private function rolePermissionData(Office $office, ?User $viewer): array
+    {
+        $owner = User::query()->find($office->owner_id);
+        if ($owner) {
+            TeamDirectory::ensurePermissionSet($owner);
+        }
+
+        $permissionRoles = Role::query()
+            ->where('owner_id', $office->owner_id)
+            ->orderBy('id')
+            ->get();
+        $permissions = Permission::query()
+            ->orderBy('group')
+            ->orderBy('id')
+            ->get();
+        $rolePermissionMap = DB::table('role_map')
+            ->where('joined_user_id', $office->owner_id)
+            ->get(['joined_office_role', 'permission_id'])
+            ->groupBy('joined_office_role')
+            ->map(fn (Collection $rows): array => $rows->pluck('permission_id')->map(fn ($id): int => (int) $id)->all())
+            ->all();
+
+        return [
+            'permissionRoles' => $permissionRoles,
+            'permissions' => $permissions,
+            'rolePermissionMap' => $rolePermissionMap,
+            'canManage' => $viewer !== null && (int) $viewer->id === (int) $office->owner_id,
+        ];
+    }
+
+    /**
+     * @return array{role_permission_roles: list<array{id: int, slug: string, name: string}>, role_permissions: list<array{id: int, group: string, action: string}>, role_permission_map: array<string, list<int>>, can_manage_role_permissions: bool}
+     */
+    private function rolePermissionApiData(Office $office, ?User $viewer): array
+    {
+        $data = $this->rolePermissionData($office, $viewer);
+
+        return [
+            'role_permission_roles' => $data['permissionRoles']->map(fn (Role $role): array => [
+                'id' => $role->id,
+                'slug' => $role->slug,
+                'name' => $role->name,
+            ])->values()->all(),
+            'role_permissions' => $data['permissions']->map(fn (Permission $permission): array => [
+                'id' => $permission->id,
+                'group' => $permission->group,
+                'action' => $permission->action,
+            ])->values()->all(),
+            'role_permission_map' => $data['rolePermissionMap'],
+            'can_manage_role_permissions' => $data['canManage'],
+        ];
     }
 
     /**

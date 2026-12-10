@@ -6,6 +6,7 @@ use App\Models\CourtCase;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -163,7 +164,7 @@ class TeamDirectory
     }
 
     /**
-     * @return array{owner: User, can_edit: bool, roles: \Illuminate\Support\Collection, groups: array<string, string>, actions: list<string>, permissions: \Illuminate\Support\Collection}
+     * @return array{owner: User, can_edit: bool, roles: Collection, groups: array<string, string>, actions: array<string, list<string>>, permissions: Collection}
      */
     public static function permissionMatrix(User $actor, ?string $roleSlug = null): array
     {
@@ -171,19 +172,20 @@ class TeamDirectory
         self::ensurePermissionSet($owner);
 
         $roles = Role::query()
+            ->where('owner_id', $owner->id)
             ->whereIn('slug', self::ASSIGNABLE)
             ->orderBy('id')
             ->get();
         $selected = $roles->firstWhere('slug', $roleSlug) ?? $roles->first();
-        $grants = DB::table('owner_role_permission')
+        $grants = DB::table('role_map')
             ->where('owner_id', $owner->id)
-            ->get(['role_id', 'permission_id'])
-            ->groupBy('role_id');
+            ->get(['joined_office_role', 'permission_id'])
+            ->groupBy('joined_office_role');
 
         $roles->each(function (Role $role) use ($grants) {
             $role->setAttribute(
                 'grant_ids',
-                ($grants[$role->id] ?? collect())->pluck('permission_id')->map(fn ($id) => (int) $id)->all(),
+                ($grants[$role->slug] ?? collect())->pluck('permission_id')->map(fn ($id) => (int) $id)->all(),
             );
         });
 
@@ -207,12 +209,15 @@ class TeamDirectory
 
         self::ensurePermissionSet($owner);
 
-        $role = Role::query()->findOrFail($roleId);
+        $role = Role::query()
+            ->where('owner_id', $owner->id)
+            ->findOrFail($roleId);
         if (! in_array($role->slug, self::ASSIGNABLE, true)) {
             abort(404);
         }
 
-        $ids = Permission::query()->whereIn('id', $permissionIds)->pluck('id');
+        $permissions = Permission::query()->whereIn('id', $permissionIds)->get(['id', 'group']);
+        $ids = $permissions->pluck('id');
 
         DB::table('owner_role_permission')
             ->where('owner_id', $owner->id)
@@ -229,42 +234,92 @@ class TeamDirectory
             DB::table('owner_role_permission')->insert($rows);
         }
 
+        DB::table('role_map')
+            ->where('joined_user_id', $owner->id)
+            ->where('joined_office_role', $role->slug)
+            ->delete();
+
+        $roleMapRows = $permissions->map(fn (Permission $permission): array => [
+            'joined_user_id' => $owner->id,
+            'joined_office_role' => $role->slug,
+            'permission_id' => $permission->id,
+            'group' => $permission->group,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ])->all();
+
+        if ($roleMapRows !== []) {
+            DB::table('role_map')->insert($roleMapRows);
+        }
+
+        RoleAccess::flush();
+
         return $role;
     }
 
     public static function ensurePermissionSet(User $owner): void
     {
         $ready = DB::table('owner_permission_sets')->where('owner_id', $owner->id)->exists();
-        if ($ready) {
-            return;
-        }
+        $defaultRoles = Role::query()
+            ->whereNull('owner_id')
+            ->whereIn('slug', self::ASSIGNABLE)
+            ->with('permissions')
+            ->get()
+            ->keyBy('slug');
 
-        $roles = Role::query()->whereIn('slug', self::ASSIGNABLE)->with('permissions')->get();
-        $rows = [];
-        foreach ($roles as $role) {
-            foreach ($role->permissions as $permission) {
-                $rows[] = [
+        DB::transaction(function () use ($owner, $ready, $defaultRoles) {
+            foreach (self::ASSIGNABLE as $slug) {
+                $defaultRole = $defaultRoles->get($slug);
+                $role = Role::query()->firstOrCreate(
+                    ['owner_id' => $owner->id, 'slug' => $slug],
+                    ['name' => $defaultRole?->name ?? Role::SLUGS[$slug]],
+                );
+                $created = $role->wasRecentlyCreated;
+
+                if (! $created || $defaultRole === null) {
+                    continue;
+                }
+
+                $permissionIds = $ready
+                    ? DB::table('owner_role_permission')
+                        ->where('owner_id', $owner->id)
+                        ->where('role_id', $defaultRole->id)
+                        ->pluck('permission_id')
+                    : $defaultRole->permissions->pluck('id');
+
+                $rows = $permissionIds->map(fn ($permissionId) => [
                     'owner_id' => $owner->id,
                     'role_id' => $role->id,
-                    'permission_id' => $permission->id,
-                ];
-            }
-        }
+                    'permission_id' => $permissionId,
+                ])->all();
 
-        DB::transaction(function () use ($owner, $rows) {
-            if (DB::table('owner_permission_sets')->where('owner_id', $owner->id)->exists()) {
-                return;
+                if ($rows !== []) {
+                    DB::table('owner_role_permission')->insert($rows);
+                }
+
+                $roleMapRows = Permission::query()
+                    ->whereIn('id', $permissionIds)
+                    ->get(['id', 'group'])
+                    ->map(fn (Permission $permission): array => [
+                        'joined_user_id' => $owner->id,
+                        'joined_office_role' => $slug,
+                        'permission_id' => $permission->id,
+                        'group' => $permission->group,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ])
+                    ->all();
+
+                if ($roleMapRows !== []) {
+                    DB::table('role_map')->insert($roleMapRows);
+                }
             }
 
-            DB::table('owner_permission_sets')->insert([
+            DB::table('owner_permission_sets')->insertOrIgnore([
                 'owner_id' => $owner->id,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-
-            foreach (array_chunk($rows, 100) as $chunk) {
-                DB::table('owner_role_permission')->insert($chunk);
-            }
         });
     }
 }

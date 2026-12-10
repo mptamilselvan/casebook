@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PermissionController extends Controller
@@ -24,12 +25,12 @@ class PermissionController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'role_id' => ['required', 'integer', 'exists:roles,id'],
+            'role_id' => ['required', 'integer', Rule::exists('roles', 'id')->whereNull('owner_id')],
             'grants' => ['array'],
             'grants.*' => ['integer', 'exists:permissions,id'],
         ]);
 
-        $role = Role::query()->findOrFail($data['role_id']);
+        $role = Role::query()->whereNull('owner_id')->findOrFail($data['role_id']);
 
         if ($role->slug === User::ROLE_SUPERADMIN) {
             $role->permissions()->sync(Permission::query()->pluck('id'));

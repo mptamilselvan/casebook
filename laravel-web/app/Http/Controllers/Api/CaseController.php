@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\CaseMode;
 use App\Http\Controllers\Controller;
+use App\Mail\ShareCase;
+use App\Models\CaseShareInvite;
 use App\Models\CaseType;
 use App\Models\CourtCase;
 use App\Models\Office;
 use App\Models\Template;
-use App\Mail\ShareCase;
-use App\Models\CaseShareInvite;
 use App\Support\Casebook;
 use App\Support\CasebookData;
 use App\Support\EmailLogin;
@@ -17,11 +17,12 @@ use App\Support\IndiaLocations;
 use App\Support\RoleAccess;
 use App\Support\TeamDirectory;
 use App\Support\Usage;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class CaseController extends Controller
 {
@@ -40,11 +41,13 @@ class CaseController extends Controller
             : null;
         $cases = $list
             ? Casebook::listPage($list, $perPage)
-            : new \Illuminate\Pagination\LengthAwarePaginator([], 0, Casebook::PER_PAGE);
-        $cases->getCollection()->load([
-            'caseType',
-            'viewers' => fn ($query) => $query->orderBy('email'),
-        ]);
+            : new LengthAwarePaginator([], 0, Casebook::PER_PAGE);
+        if ($list !== null) {
+            $cases->getCollection()->load([
+                'caseType',
+                'viewers' => fn ($query) => $query->orderBy('email'),
+            ]);
+        }
         if ($active === null && $perPage > 0) {
             $active = $cases->getCollection()->first();
         }

@@ -350,6 +350,18 @@ class AppState extends ChangeNotifier {
     return loadOffice(officeId);
   }
 
+  Future<OfficeDetail> saveOfficeRolePermissions({
+    required int officeId,
+    required String role,
+    required List<int> permissionIds,
+  }) async {
+    await api.putJson('offices/$officeId/roles/permissions', {
+      'role': role,
+      'permissions': permissionIds,
+    });
+    return loadOffice(officeId);
+  }
+
   Future<void> deleteOffice(int id) async {
     await api.deleteJson('offices/$id');
     await _refreshUser();

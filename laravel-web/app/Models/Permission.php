@@ -17,7 +17,15 @@ class Permission extends Model
         'STAR_CASE' => 'Star case',
     ];
 
-    public const ACTIONS = ['view', 'create', 'edit', 'delete'];
+    public const ACTIONS = [
+        'CASE' => ['view', 'create', 'edit', 'delete'],
+        'PIN_CASE' => ['view', 'create', 'edit', 'delete'],
+        'PROMOTE_CASE' => ['view', 'create', 'edit', 'delete'],
+        'EVENT' => ['view', 'create', 'edit', 'delete'],
+        'TIMELINE' => ['view', 'create', 'edit', 'delete'],
+        'DOCUMENT' => ['view', 'create', 'edit', 'delete'],
+        'STAR_CASE' => ['view', 'create', 'edit', 'delete'],
+    ];
 
     protected $fillable = [
         'group',

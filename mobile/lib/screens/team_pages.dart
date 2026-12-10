@@ -365,7 +365,7 @@ class RolesPermissionsPage extends StatefulWidget {
 class _RolesPermissionsPageState extends State<RolesPermissionsPage> {
   List<Map<String, dynamic>> roles = const [];
   List<Map<String, dynamic>> groups = const [];
-  List<String> actions = const [];
+  Map<String, List<String>> actions = const {};
   int? selectedId;
   bool canEdit = false;
   bool loading = true;
@@ -386,6 +386,12 @@ class _RolesPermissionsPageState extends State<RolesPermissionsPage> {
         for (final item in map['roles'] as List? ?? [])
           Map<String, dynamic>.from(item as Map),
       ];
+      final nextActions = (map['actions'] as Map? ?? {}).map(
+        (group, values) => MapEntry(
+          group.toString(),
+          [for (final action in values as List? ?? []) action.toString()],
+        ),
+      );
       if (!mounted) return;
       setState(() {
         roles = nextRoles;
@@ -393,9 +399,7 @@ class _RolesPermissionsPageState extends State<RolesPermissionsPage> {
           for (final item in map['groups'] as List? ?? [])
             Map<String, dynamic>.from(item as Map),
         ];
-        actions = [
-          for (final item in map['actions'] as List? ?? []) item.toString(),
-        ];
+        actions = nextActions;
         canEdit = map['can_edit'] == true;
         selectedId ??= nextRoles.isEmpty ? null : (nextRoles.first['id'] as num).toInt();
         loading = false;
@@ -494,7 +498,7 @@ class _RolesPermissionsPageState extends State<RolesPermissionsPage> {
                     group['label'] as String? ?? '',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  for (final action in actions)
+                  for (final action in actions[group['key']] ?? const [])
                     if ((group['permissions'] as Map?)?[action] != null)
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,

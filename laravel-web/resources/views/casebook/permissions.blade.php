@@ -39,7 +39,7 @@
                     <thead class="text-left text-gray-500">
                         <tr>
                             <th class="px-4 py-3 font-semibold">Area</th>
-                            @foreach ($actions as $action)
+                            @foreach (collect($actions)->flatten()->unique() as $action)
                                 <th class="px-4 py-3 font-semibold capitalize">{{ $action }}</th>
                             @endforeach
                         </tr>
@@ -48,9 +48,11 @@
                         @foreach ($groups as $group => $label)
                             <tr class="border-t border-gray-200">
                                 <td class="px-4 py-3 font-semibold text-gray-800">{{ $label }}</td>
-                                @foreach ($actions as $action)
+                                @foreach (collect($actions)->flatten()->unique() as $action)
                                     @php
-                                        $permission = ($permissions[$group] ?? collect())->firstWhere('action', $action);
+                                        $permission = in_array($action, $actions[$group] ?? [], true)
+                                            ? ($permissions[$group] ?? collect())->firstWhere('action', $action)
+                                            : null;
                                     @endphp
                                     <td class="px-4 py-3">
                                         @if ($permission)

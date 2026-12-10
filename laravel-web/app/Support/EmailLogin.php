@@ -92,6 +92,11 @@ class EmailLogin
             ])->save();
         }
 
+        if ($user->owner_id === null && ! $user->isSuperAdmin()) {
+            $user->forceFill(['role' => User::ROLE_ADMIN])->save();
+            TeamDirectory::ensurePermissionSet($user);
+        }
+
         self::sendOtp($user);
 
         return ['user' => $user, 'otp_sent' => true];

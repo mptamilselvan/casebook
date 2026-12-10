@@ -168,7 +168,6 @@ class TeamTest extends TestCase
             'role' => User::ROLE_ELDER,
             'owner_id' => $owner->id,
         ]);
-        $member = Role::query()->where('slug', User::ROLE_MEMBER)->first();
         $viewCase = Permission::query()->where('group', 'CASE')->where('action', 'view')->first();
 
         $this->actingAs($owner)
@@ -176,6 +175,11 @@ class TeamTest extends TestCase
             ->assertOk()
             ->assertSee('Save permissions')
             ->assertSee('Member');
+
+        $member = Role::query()
+            ->where('owner_id', $owner->id)
+            ->where('slug', User::ROLE_MEMBER)
+            ->firstOrFail();
 
         $this->actingAs($owner)
             ->put(route('team.permissions.update'), [
@@ -304,7 +308,11 @@ class TeamTest extends TestCase
         $junior->assignedCases()->sync([$shared->id]);
 
         $viewCase = Permission::query()->where('group', 'CASE')->where('action', 'view')->first();
-        $member = Role::query()->where('slug', User::ROLE_MEMBER)->first();
+        TeamDirectory::ensurePermissionSet($owner);
+        $member = Role::query()
+            ->where('owner_id', $owner->id)
+            ->where('slug', User::ROLE_MEMBER)
+            ->firstOrFail();
         TeamDirectory::savePermissions($owner, $member->id, [$viewCase->id]);
         RoleAccess::flush();
 

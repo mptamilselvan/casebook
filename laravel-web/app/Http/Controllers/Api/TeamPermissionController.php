@@ -19,7 +19,7 @@ class TeamPermissionController extends Controller
             'actions' => $matrix['actions'],
             'groups' => collect($matrix['groups'])->map(function (string $label, string $group) use ($matrix) {
                 $permissions = [];
-                foreach ($matrix['actions'] as $action) {
+                foreach ($matrix['actions'][$group] ?? [] as $action) {
                     $permission = ($matrix['permissions'][$group] ?? collect())->firstWhere('action', $action);
                     if ($permission) {
                         $permissions[$action] = $permission->id;

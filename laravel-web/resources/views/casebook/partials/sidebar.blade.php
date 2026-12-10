@@ -100,10 +100,14 @@
                 $officesOn = request()->routeIs('offices.*');
                 $inOfficeMode = \App\Enums\CaseMode::current() === \App\Enums\CaseMode::Office;
             @endphp
-            <a href="{{ route('cases.index', ['filter' => $filter ?? 'All']) }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $casesOn ? $menuOn : $menuOff }}" @if ($casesOn) style="{{ $menuOnStyle }}" @endif>
-                <x-icon name="briefcase" class="w-4 h-4" style="color:{{ $casesOn ? $menuOnIcon : '#6523ee' }}" />
-                <span class="text-sm">Cases</span>
-            </a>
+            @if ($can['CASE']['view'] || $can['CASE']['create'])
+                @if ($can['CASE']['view'] || $can['CASE']['create'])
+                    <a href="{{ route('cases.index', ['filter' => $filter ?? 'All']) }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $casesOn ? $menuOn : $menuOff }}" @if ($casesOn) style="{{ $menuOnStyle }}" @endif>
+                        <x-icon name="briefcase" class="w-4 h-4" style="color:{{ $casesOn ? $menuOnIcon : '#6523ee' }}" />
+                        <span class="text-sm">Cases</span>
+                    </a>
+                @endif
+            @endif
             @if ($can['CASE']['create'])
                 <a href="{{ route('cases.clone') }}" class="flex items-center gap-3 px-3 py-2 rounded-md {{ $cloneOn ? $menuOn : $menuOff }}" @if ($cloneOn) style="{{ $menuOnStyle }}" @endif>
                     <x-icon name="copy" class="w-4 h-4" style="color:{{ $cloneOn ? $menuOnIcon : '#6523ee' }}" />

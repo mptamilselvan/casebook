@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\District;
 use App\Models\Setting;
+use App\Models\State;
 use App\Models\User;
 use App\Models\UserUsage;
 use Database\Seeders\SuperAdminUserSeeder;
@@ -223,5 +225,71 @@ class AdminTest extends TestCase
             'email' => SuperAdminUserSeeder::EMAIL,
             'password' => 'password',
         ])->assertRedirect(route('admin.dashboard'));
+    }
+
+    public function test_superadmin_can_search_create_update_and_delete_states(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_SUPERADMIN]);
+        State::query()->create(['name' => 'Karnataka']);
+        State::query()->create(['name' => 'Kerala']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.states.index', ['search' => 'Karna']))
+            ->assertOk()
+            ->assertSee('Karnataka')
+            ->assertDontSee('Kerala')
+            ->assertSee('Add state')
+            ->assertSee('Court Management')
+            ->assertSee('State Management')
+            ->assertSee('City Management')
+            ->assertSee('District Management')
+            ->assertSee('Area Management');
+
+        $this->post(route('admin.states.store'), ['name' => 'Goa'])
+            ->assertRedirect()
+            ->assertSessionHas('status', 'State added.');
+
+        $state = State::query()->where('name', 'Goa')->firstOrFail();
+        $this->put(route('admin.states.update', $state), ['name' => 'Goa North'])
+            ->assertRedirect()
+            ->assertSessionHas('status', 'State updated.');
+
+        $state->refresh();
+        $this->delete(route('admin.states.destroy', $state))
+            ->assertRedirect()
+            ->assertSessionHas('status', 'State deleted.');
+
+        $this->assertDatabaseMissing('states', ['id' => $state->id]);
+    }
+
+    public function test_state_search_results_are_paginated(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_SUPERADMIN]);
+        foreach (range(1, 11) as $number) {
+            State::query()->create(['name' => 'State '.$number]);
+        }
+
+        $this->actingAs($admin)
+            ->get(route('admin.states.index', ['search' => 'State']))
+            ->assertOk()
+            ->assertSee('Page 1 of 2')
+            ->assertSee('search=State');
+    }
+
+    public function test_state_with_districts_cannot_be_deleted(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_SUPERADMIN]);
+        $state = State::query()->create(['name' => 'Karnataka']);
+        District::query()->create([
+            'state_id' => $state->id,
+            'name' => 'Bengaluru',
+        ]);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.states.destroy', $state))
+            ->assertRedirect()
+            ->assertSessionHasErrors('state');
+
+        $this->assertDatabaseHas('states', ['id' => $state->id]);
     }
 }

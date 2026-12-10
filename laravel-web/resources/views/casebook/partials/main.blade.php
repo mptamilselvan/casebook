@@ -121,6 +121,20 @@
                             @else
                             <span class="rounded-full px-3 py-1 text-xs font-bold uppercase" style="background: {{ $statusBg }}; color: {{ $statusFg }}">{{ \App\Support\Casebook::STATUSES[$caseStatus] }}</span>
                             @endif
+                            @if ($can['PROMOTE_CASE']['edit'])
+                            <form method="POST" action="{{ route('cases.priority', $active) }}" class="inline-flex items-center gap-2">
+                                @csrf
+                                @include('casebook.partials.return-fields')
+                                <label for="case-priority" class="text-xs font-semibold text-gray-500">Priority</label>
+                                <select id="case-priority" name="priority" onchange="this.form.submit()" class="rounded-full border-0 px-3 py-1 text-xs font-bold uppercase outline-none" style="background:#EFF6FF;color:#1D4ED8">
+                                    @foreach (['low' => 'Low', 'medium' => 'Medium', 'high' => 'High'] as $value => $label)
+                                        <option value="{{ $value }}" @selected($active->priority === $value)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </form>
+                            @elseif ($can['PROMOTE_CASE']['view'])
+                            <span class="rounded-full px-3 py-1 text-xs font-bold uppercase" style="background:#EFF6FF;color:#1D4ED8">Priority: {{ ucfirst($active->priority ?: 'medium') }}</span>
+                            @endif
                         </div>
                         @if ($can['CASE']['edit'] || $can['STAR_CASE']['edit'] || $can['PIN_CASE']['edit'] || (($active->star || $active->is_pinned) && ($can['STAR_CASE']['view'] || $can['PIN_CASE']['view'])))
                         <div class="mt-4 flex flex-wrap items-center gap-2">

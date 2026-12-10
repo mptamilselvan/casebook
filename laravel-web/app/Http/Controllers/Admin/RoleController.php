@@ -31,7 +31,11 @@ class RoleController extends Controller
 
         return view('admin.roles.index', [
             'users' => $users,
-            'roles' => Role::query()->where('slug', '!=', User::ROLE_SUPERADMIN)->orderBy('id')->get(),
+            'roles' => Role::query()
+                ->whereNull('owner_id')
+                ->where('slug', '!=', User::ROLE_SUPERADMIN)
+                ->orderBy('id')
+                ->get(),
             'search' => $search,
         ]);
     }

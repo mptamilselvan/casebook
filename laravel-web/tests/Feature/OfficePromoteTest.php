@@ -37,13 +37,8 @@ class OfficePromoteTest extends TestCase
             ->withSession(['case_mode' => CaseMode::Office->value])
             ->get(route('offices.roles', $office))
             ->assertOk()
-            ->assertSee('Promote users', false)
-            ->assertSee($member->email, false)
-            ->assertViewHas('promoteUsers', function ($users) use ($admin, $member) {
-                $ids = collect($users)->pluck('id');
-
-                return $ids->contains($member->id) && ! $ids->contains($admin->id);
-            });
+            ->assertSee('Roles')
+            ->assertDontSee('Promote users', false);
 
         $this->actingAs($admin)
             ->withSession(['case_mode' => CaseMode::Office->value])

@@ -2,17 +2,17 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CaseController;
-use App\Http\Controllers\CaseCloneController;
 use App\Http\Controllers\Api\CaseEventController;
 use App\Http\Controllers\Api\CasePartyController;
 use App\Http\Controllers\Api\DocumentController;
-use App\Http\Controllers\OfficeController;
 use App\Http\Controllers\Api\PersonController;
 use App\Http\Controllers\Api\PlanController;
-use App\Http\Controllers\PlanCheckoutController;
-use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Api\TeamPermissionController;
 use App\Http\Controllers\Api\TemplateController;
+use App\Http\Controllers\CaseCloneController;
+use App\Http\Controllers\OfficeController;
+use App\Http\Controllers\PlanCheckoutController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsureUserIsEnabled;
 use Illuminate\Support\Facades\Route;
@@ -45,6 +45,7 @@ Route::middleware(['auth:sanctum', EnsureEmailIsVerified::class, EnsureUserIsEna
     Route::post('/offices/{office}/leave', [OfficeController::class, 'leave']);
     Route::post('/offices/{office}/approve-join/{user}', [OfficeController::class, 'approveJoin']);
     Route::post('/offices/{office}/promote', [OfficeController::class, 'promote']);
+    Route::put('/offices/{office}/roles/permissions', [OfficeController::class, 'updateRolePermissions']);
     Route::get('/casebook', [CaseController::class, 'index']);
     Route::post('/cases', [CaseController::class, 'store']);
     Route::get('/cases/{case}', [CaseController::class, 'show']);
